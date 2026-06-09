@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { toast } from "sonner";
 import {
   Camera,
@@ -110,8 +111,8 @@ function HeroCard() {
             { label: "STREAK", value: "0 days" },
             { label: "RANK", value: "Starter" },
           ].map((p, i, arr) => (
-            <>
-              <div key={p.label} style={{ flex: 1 }}>
+            <Fragment key={p.label}>
+              <div style={{ flex: 1 }}>
                 <p style={{ fontFamily: "Inter", fontSize: 9, color: "#A0A0A0", letterSpacing: 2 }}>
                   {p.label}
                 </p>
@@ -120,12 +121,9 @@ function HeroCard() {
                 </p>
               </div>
               {i < arr.length - 1 && (
-                <div
-                  key={`${p.label}-div`}
-                  style={{ width: 1, height: 32, background: "rgba(212,175,55,0.25)" }}
-                />
+                <div style={{ width: 1, height: 32, background: "rgba(212,175,55,0.25)" }} />
               )}
-            </>
+            </Fragment>
           ))}
         </div>
 
