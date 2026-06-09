@@ -1,4 +1,12 @@
 import { BottomNav } from "./BottomNav";
+import { TrendingUp, Target, BarChart2, Briefcase } from "lucide-react";
+
+const previewCards = [
+  { icon: TrendingUp, label: "Track Income" },
+  { icon: Target, label: "Savings Goals" },
+  { icon: BarChart2, label: "Wealth Projector" },
+  { icon: Briefcase, label: "Portfolio" },
+];
 
 export function HomePlaceholder({ title }: { title: string }) {
   return (
@@ -21,11 +29,27 @@ export function HomePlaceholder({ title }: { title: string }) {
         </p>
       </div>
 
-      <div className="card-premium mt-4">
-        <p className="text-white font-semibold">Coming soon</p>
-        <p className="text-text-secondary text-sm mt-1" style={{ lineHeight: 1.6 }}>
-          Your dashboard, goals, projections and portfolio will live here.
-        </p>
+      <div className="grid grid-cols-2 gap-3 mt-6">
+        {previewCards.map(({ icon: Icon, label }) => (
+          <div
+            key={label}
+            className="flex flex-col gap-2"
+            style={{
+              background: "#1A1A1A",
+              border: "1px solid rgba(212,175,55,0.15)",
+              borderRadius: 12,
+              padding: 16,
+            }}
+          >
+            <Icon className="text-gold" style={{ width: 24, height: 24 }} strokeWidth={1.5} />
+            <p className="text-white font-bold" style={{ fontSize: 13 }}>
+              {label}
+            </p>
+            <p className="text-text-secondary" style={{ fontSize: 11 }}>
+              Coming in Phase 2
+            </p>
+          </div>
+        ))}
       </div>
 
       <BottomNav />
