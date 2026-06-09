@@ -24,8 +24,8 @@ export function SplashScreen() {
         </div>
 
         <h1
-          className="font-display font-black text-gold-gradient"
-          style={{ fontSize: 42, letterSpacing: "6px" }}
+          className="font-display font-black"
+          style={{ fontSize: 38, letterSpacing: "6px", color: "#D4AF37" }}
         >
           MILIKI
         </h1>
@@ -43,7 +43,10 @@ export function SplashScreen() {
       </div>
 
       <div className="absolute bottom-[15%] flex justify-center w-full">
-        <div className="w-[6px] h-[6px] rounded-full bg-gold animate-shimmer-pulse" />
+        <div
+          className="rounded-full bg-gold animate-pulse"
+          style={{ width: 6, height: 6 }}
+        />
       </div>
     </div>
   );
