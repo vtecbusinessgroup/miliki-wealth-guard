@@ -261,7 +261,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                 lineHeight: 1,
               }}
             >
-              --
+              —
             </p>
             <p
               style={{
