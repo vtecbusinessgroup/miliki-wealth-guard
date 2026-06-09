@@ -28,10 +28,15 @@ const QUICK_ACTIONS = [
 ];
 
 export function HomePlaceholder(_props: { title?: string }) {
-  const tip = useMemo(
-    () => WEALTH_TIPS[Math.floor(Math.random() * WEALTH_TIPS.length)],
-    [],
-  );
+  // Deterministic daily tip to avoid SSR/CSR hydration mismatch
+  const tip = useMemo(() => {
+    const d = new Date();
+    const dayIndex = Math.floor(
+      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) /
+        86400000,
+    );
+    return WEALTH_TIPS[dayIndex % WEALTH_TIPS.length];
+  }, []);
 
   const handleAction = () => toast("Coming in Phase 2");
 
