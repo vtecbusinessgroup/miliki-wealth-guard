@@ -37,7 +37,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
   return (
     <div
-      className="flex flex-col min-h-screen bg-background pb-28 animate-fade-in"
+      className="flex flex-col h-[100dvh] overflow-y-auto bg-background pb-20 animate-fade-in"
       style={{ paddingTop: 20 }}
     >
       {/* SECTION 1 — Header */}
@@ -261,7 +261,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                 lineHeight: 1,
               }}
             >
-              --
+              —
             </p>
             <p
               style={{
