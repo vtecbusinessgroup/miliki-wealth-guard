@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Camera,
@@ -27,7 +28,15 @@ const RANKS = [
   { name: "Financial Free", current: false },
 ];
 
-const SETTINGS = [
+type SettingItem = {
+  icon: typeof Bell;
+  label: string;
+  badge?: string;
+  to?: string;
+};
+
+const SETTINGS: SettingItem[] = [
+  { icon: Crown, label: "Subscription & Billing", to: "/subscription" },
   { icon: Bell, label: "Notifications" },
   { icon: Lock, label: "Security & Privacy" },
   { icon: Smartphone, label: "Connected Accounts" },
@@ -264,6 +273,7 @@ function SnapshotCard() {
 }
 
 function SettingsMenu() {
+  const navigate = useNavigate();
   return (
     <div className="px-5" style={{ marginTop: 24 }}>
       <p
@@ -281,7 +291,7 @@ function SettingsMenu() {
         {SETTINGS.map((item, i) => (
           <button
             key={item.label}
-            onClick={() => toast("Coming soon")}
+            onClick={() => (item.to ? navigate({ to: item.to }) : toast("Coming soon"))}
             className="flex items-center justify-between w-full"
             style={{
               padding: "16px 20px",
