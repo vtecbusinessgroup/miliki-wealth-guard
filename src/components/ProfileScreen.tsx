@@ -28,7 +28,15 @@ const RANKS = [
   { name: "Financial Free", current: false },
 ];
 
-const SETTINGS = [
+type SettingItem = {
+  icon: typeof Bell;
+  label: string;
+  badge?: string;
+  to?: string;
+};
+
+const SETTINGS: SettingItem[] = [
+  { icon: Crown, label: "Subscription & Billing", to: "/subscription" },
   { icon: Bell, label: "Notifications" },
   { icon: Lock, label: "Security & Privacy" },
   { icon: Smartphone, label: "Connected Accounts" },
