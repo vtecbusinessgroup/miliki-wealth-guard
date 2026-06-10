@@ -291,7 +291,7 @@ function SettingsMenu() {
         {SETTINGS.map((item, i) => (
           <button
             key={item.label}
-            onClick={() => toast("Coming soon")}
+            onClick={() => (item.to ? navigate({ to: item.to }) : toast("Coming soon"))}
             className="flex items-center justify-between w-full"
             style={{
               padding: "16px 20px",
