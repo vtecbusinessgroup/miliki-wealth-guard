@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
-import { HomePlaceholder } from "../components/HomePlaceholder";
+import { PortfolioScreen } from "../components/PortfolioScreen";
 
 export const Route = createFileRoute("/portfolio")({
   component: () => (
     <MobileFrame>
-      <HomePlaceholder title="Portfolio" />
+      <PortfolioScreen />
     </MobileFrame>
   ),
 });
