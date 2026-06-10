@@ -273,6 +273,7 @@ function SnapshotCard() {
 }
 
 function SettingsMenu() {
+  const navigate = useNavigate();
   return (
     <div className="px-5" style={{ marginTop: 24 }}>
       <p
