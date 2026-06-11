@@ -208,7 +208,7 @@ export function PortfolioScreen() {
             textAlign: "center",
           }}
         >
-          <PieChart size={40} color="#D4AF37" opacity={0.3} strokeWidth={1.5} />
+          <PieChart size={40} color="#D4AF37" opacity={0.3} strokeWidth={1.5} className="miliki-slow-spin" />
           <p
             style={{
               fontFamily: "var(--font-sans)",
