@@ -226,7 +226,7 @@ export function HomePlaceholder(_props: { title?: string }) {
           {QUICK_ACTIONS.map(({ icon: Icon, label }) => (
             <button
               key={label}
-              onClick={handleAction}
+              onClick={() => handleAction(label)}
               className="flex flex-col items-center justify-center flex-1"
               style={{
                 minWidth: 0,
