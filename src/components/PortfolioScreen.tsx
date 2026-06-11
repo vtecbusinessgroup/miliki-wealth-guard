@@ -17,7 +17,7 @@ function formatKES(n: number) {
 }
 
 export function PortfolioScreen() {
-  const handleAction = () => toast("Coming in Phase 2");
+  const handleAction = () => toast("✦ Feature — Coming in Version 2");
 
   return (
     <div
@@ -60,7 +60,7 @@ export function PortfolioScreen() {
           </p>
         </div>
         <button
-          onClick={() => toast("Add Asset — Coming Soon")}
+          onClick={() => toast("✦ Add Asset — Coming in Version 2")}
           style={{
             width: 40,
             height: 40,
@@ -565,7 +565,7 @@ function DemoAssetCard({
             color: "#D4AF37",
             cursor: "pointer",
           }}
-          onClick={() => toast("Edit Asset — Coming Soon")}
+          onClick={() => toast("✦ Edit Asset — Coming in Version 2")}
         >
           Edit
         </span>

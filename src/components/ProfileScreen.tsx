@@ -153,7 +153,7 @@ function HeroCard() {
         </div>
 
         <button
-          onClick={() => toast("Profile editing coming soon")}
+          onClick={() => toast("✦ Profile Editing — Coming in Version 2")}
           style={{
             marginTop: 20,
             border: "1px solid #D4AF37",
@@ -307,7 +307,7 @@ function SettingsMenu() {
         {SETTINGS.map((item, i) => (
           <button
             key={item.label}
-            onClick={() => (item.to ? navigate({ to: item.to }) : toast("Coming soon"))}
+            onClick={() => (item.to ? navigate({ to: item.to }) : toast("✦ Feature — Coming in Version 2"))}
             className="flex items-center justify-between w-full"
             style={{
               padding: "16px 20px",
@@ -362,7 +362,7 @@ function DangerZone() {
       </p>
       <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
         <button
-          onClick={() => toast("Sign out — Coming soon")}
+          onClick={() => toast("✦ Sign Out — Coming in Version 2")}
           className="flex items-center w-full"
           style={{ padding: "16px 20px", gap: 12, background: "transparent" }}
         >
