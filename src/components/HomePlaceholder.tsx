@@ -414,6 +414,7 @@ export function HomePlaceholder(_props: { title?: string }) {
             color="#D4AF37"
             style={{ opacity: 0.4 }}
             strokeWidth={1.5}
+            className="miliki-icon-pulse"
           />
           <p
             style={{
