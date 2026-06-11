@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { toast } from "sonner";
+import { useEffect, useMemo, useState } from "react";
+import { notify } from "../lib/notify";
 import {
   Bell,
   ArrowUpRight,
@@ -27,6 +27,22 @@ const QUICK_ACTIONS = [
   { icon: TrendingUp, label: "Projector" },
 ];
 
+function useCountUp(target: number, duration = 800) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min((now - start) / duration, 1);
+      setV(Math.round(target * p));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+  return v;
+}
+
 export function HomePlaceholder(_props: { title?: string }) {
   // Deterministic daily tip to avoid SSR/CSR hydration mismatch
   const tip = useMemo(() => {
@@ -38,7 +54,9 @@ export function HomePlaceholder(_props: { title?: string }) {
     return WEALTH_TIPS[dayIndex % WEALTH_TIPS.length];
   }, []);
 
-  const handleAction = () => toast("Coming in Phase 2");
+  const wealth = useCountUp(0); // placeholder until real value exists
+  const handleAction = (label: string) => notify.comingSoon(label);
+
 
   return (
     <div
