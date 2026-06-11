@@ -52,7 +52,7 @@ function Header() {
         </h1>
       </div>
       <button
-        onClick={() => toast("Add Goal — Coming Soon")}
+        onClick={() => toast("✦ Add Goal — Coming in Version 2")}
         className="flex items-center justify-center"
         style={{
           width: 40,
@@ -222,7 +222,7 @@ function GoalCard({ goal }: { goal: Goal }) {
           </span>
         </div>
         <button
-          onClick={() => toast("Coming in Phase 2")}
+          onClick={() => toast("✦ Feature — Coming in Version 2")}
           style={{
             border: "1px solid #D4AF37",
             color: "#D4AF37",
@@ -296,7 +296,8 @@ export function GoalsScreen() {
             Track your savings progress toward anything that matters to you.
           </p>
           <button
-            onClick={() => toast("Coming in Phase 2")}
+            onClick={() => toast("✦ Add New Goal — Coming in Version 2")}
+            className="miliki-glow-pulse miliki-press"
             style={{
               marginTop: 16,
               width: "100%",

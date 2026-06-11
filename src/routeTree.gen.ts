@@ -14,6 +14,7 @@ import { Route as ProjectorRouteImport } from './routes/projector'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as LoadingRouteImport } from './routes/loading'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as GoalsRouteImport } from './routes/goals'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -44,6 +45,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoadingRoute = LoadingRouteImport.update({
+  id: '/loading',
+  path: '/loading',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HomeRoute = HomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/goals': typeof GoalsRoute
   '/home': typeof HomeRoute
+  '/loading': typeof LoadingRoute
   '/onboarding': typeof OnboardingRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/goals': typeof GoalsRoute
   '/home': typeof HomeRoute
+  '/loading': typeof LoadingRoute
   '/onboarding': typeof OnboardingRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/goals': typeof GoalsRoute
   '/home': typeof HomeRoute
+  '/loading': typeof LoadingRoute
   '/onboarding': typeof OnboardingRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/goals'
     | '/home'
+    | '/loading'
     | '/onboarding'
     | '/portfolio'
     | '/profile'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/goals'
     | '/home'
+    | '/loading'
     | '/onboarding'
     | '/portfolio'
     | '/profile'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/goals'
     | '/home'
+    | '/loading'
     | '/onboarding'
     | '/portfolio'
     | '/profile'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   GoalsRoute: typeof GoalsRoute
   HomeRoute: typeof HomeRoute
+  LoadingRoute: typeof LoadingRoute
   OnboardingRoute: typeof OnboardingRoute
   PortfolioRoute: typeof PortfolioRoute
   ProfileRoute: typeof ProfileRoute
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/loading': {
+      id: '/loading'
+      path: '/loading'
+      fullPath: '/loading'
+      preLoaderRoute: typeof LoadingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/home': {
       id: '/home'
       path: '/home'
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   GoalsRoute: GoalsRoute,
   HomeRoute: HomeRoute,
+  LoadingRoute: LoadingRoute,
   OnboardingRoute: OnboardingRoute,
   PortfolioRoute: PortfolioRoute,
   ProfileRoute: ProfileRoute,

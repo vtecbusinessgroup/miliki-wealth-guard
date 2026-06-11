@@ -107,6 +107,22 @@ function HeroCard() {
         >
           Kevin Inyangala
         </h2>
+        <span
+          style={{
+            display: "inline-block",
+            background: "rgba(212,175,55,0.1)",
+            border: "1px solid rgba(212,175,55,0.3)",
+            borderRadius: 999,
+            padding: "3px 12px",
+            fontFamily: "Inter",
+            fontSize: 10,
+            color: "#D4AF37",
+            letterSpacing: 1,
+            marginTop: 6,
+          }}
+        >
+          ✦ BETA TESTER
+        </span>
         <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
           Wealth Builder · Since 2025
         </p>
@@ -137,7 +153,7 @@ function HeroCard() {
         </div>
 
         <button
-          onClick={() => toast("Profile editing coming soon")}
+          onClick={() => toast("✦ Profile Editing — Coming in Version 2")}
           style={{
             marginTop: 20,
             border: "1px solid #D4AF37",
@@ -291,7 +307,7 @@ function SettingsMenu() {
         {SETTINGS.map((item, i) => (
           <button
             key={item.label}
-            onClick={() => (item.to ? navigate({ to: item.to }) : toast("Coming soon"))}
+            onClick={() => (item.to ? navigate({ to: item.to }) : toast("✦ Feature — Coming in Version 2"))}
             className="flex items-center justify-between w-full"
             style={{
               padding: "16px 20px",
@@ -346,7 +362,7 @@ function DangerZone() {
       </p>
       <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
         <button
-          onClick={() => toast("Sign out — Coming soon")}
+          onClick={() => toast("✦ Sign Out — Coming in Version 2")}
           className="flex items-center w-full"
           style={{ padding: "16px 20px", gap: 12, background: "transparent" }}
         >

@@ -405,7 +405,7 @@ export function ProjectorScreen() {
           </div>
 
           <button
-            onClick={() => toast("Coming in Phase 2")}
+            onClick={() => toast("✦ Feature — Coming in Version 2")}
             style={{
               marginTop: 18,
               width: "100%",
