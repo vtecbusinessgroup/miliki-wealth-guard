@@ -296,7 +296,8 @@ export function GoalsScreen() {
             Track your savings progress toward anything that matters to you.
           </p>
           <button
-            onClick={() => toast("✦ Feature — Coming in Version 2")}
+            onClick={() => toast("✦ Add New Goal — Coming in Version 2")}
+            className="miliki-glow-pulse miliki-press"
             style={{
               marginTop: 16,
               width: "100%",
