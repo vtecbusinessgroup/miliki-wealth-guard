@@ -168,3 +168,111 @@
 @utility animate-gold-glow {
   animation: gold-glow 3s ease-in-out infinite;
 }
+
+/* ============ Phase 3 Polish ============ */
+html, body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: rgba(212,175,55,0.3); color: #FFFFFF; }
+::-webkit-scrollbar { display: none; }
+* { scrollbar-width: none; }
+.hide-scrollbar { scrollbar-width: none; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+
+input:focus, textarea:focus {
+  box-shadow: 0 0 0 2px rgba(212,175,55,0.2);
+  transition: box-shadow 200ms ease;
+}
+
+/* Shimmer loading bar for LoadingScreen */
+@keyframes miliki-shimmer-slide {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.miliki-shimmer-bar {
+  animation: miliki-shimmer-slide 1.2s linear infinite;
+}
+
+/* Skeleton placeholder */
+@keyframes miliki-skel-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.8; }
+}
+.miliki-skeleton {
+  background: #1A1A1A;
+  border-radius: 8px;
+  animation: miliki-skel-pulse 1s ease infinite;
+  position: relative;
+  overflow: hidden;
+}
+.miliki-skeleton::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(212,175,55,0.06), transparent);
+  animation: miliki-shimmer-slide 1.4s linear infinite;
+  background-size: 200% 100%;
+}
+
+/* Card entrance animation */
+@keyframes miliki-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.miliki-card-in {
+  animation: miliki-card-in 300ms ease-out both;
+}
+
+/* Button press */
+.miliki-press {
+  transition: transform 150ms ease, filter 150ms ease;
+}
+.miliki-press:active {
+  transform: scale(0.97);
+  filter: brightness(0.92);
+  transition: transform 100ms ease, filter 100ms ease;
+}
+
+/* Modal slide-up */
+@keyframes slide-up-modal {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Empty-state subtle animations */
+@keyframes miliki-icon-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+.miliki-icon-pulse { animation: miliki-icon-pulse 2s ease-in-out infinite; }
+
+@keyframes miliki-glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(212,175,55,0); }
+  50% { box-shadow: 0 0 20px rgba(212,175,55,0.15); }
+}
+.miliki-glow-pulse { animation: miliki-glow-pulse 3s ease-in-out infinite; }
+
+@keyframes miliki-slow-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.miliki-slow-spin { animation: miliki-slow-spin 8s linear infinite; }
+
+/* Page transition */
+@keyframes miliki-page-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.miliki-page-fade { animation: miliki-page-fade 200ms ease-in both; }
+
+/* Sonner toast premium style */
+.miliki-toast {
+  background: #1A1A1A !important;
+  border: 1px solid rgba(212,175,55,0.3) !important;
+  border-radius: 12px !important;
+  padding: 14px 20px !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4) !important;
+  color: #FFFFFF !important;
+  font-family: "Inter", sans-serif !important;
+  font-size: 13px !important;
+}
