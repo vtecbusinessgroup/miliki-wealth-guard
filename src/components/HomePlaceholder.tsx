@@ -133,7 +133,7 @@ export function HomePlaceholder(_props: { title?: string }) {
               lineHeight: 1.1,
             }}
           >
-            KES 0
+            KES {wealth.toLocaleString("en-US")}
           </p>
           <div
             className="flex items-center"
