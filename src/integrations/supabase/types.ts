@@ -14,7 +14,244 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      assets: {
+        Row: {
+          asset_type: string
+          created_at: string
+          current_value: number
+          id: string
+          name: string
+          notes: string | null
+          purchase_value: number | null
+          user_id: string
+        }
+        Insert: {
+          asset_type: string
+          created_at?: string
+          current_value: number
+          id?: string
+          name: string
+          notes?: string | null
+          purchase_value?: number | null
+          user_id: string
+        }
+        Update: {
+          asset_type?: string
+          created_at?: string
+          current_value?: number
+          id?: string
+          name?: string
+          notes?: string | null
+          purchase_value?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback: {
+        Row: {
+          categories: string[]
+          created_at: string
+          id: string
+          message: string | null
+          rating: number
+          user_id: string | null
+        }
+        Insert: {
+          categories?: string[]
+          created_at?: string
+          id?: string
+          message?: string | null
+          rating: number
+          user_id?: string | null
+        }
+        Update: {
+          categories?: string[]
+          created_at?: string
+          id?: string
+          message?: string | null
+          rating?: number
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      goals: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          name: string
+          saved_amount: number
+          status: string
+          target_amount: number
+          target_date: string | null
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          name: string
+          saved_amount?: number
+          status?: string
+          target_amount: number
+          target_date?: string | null
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          name?: string
+          saved_amount?: number
+          status?: string
+          target_amount?: number
+          target_date?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          phone: string | null
+          plan: string
+          rank: string
+          streak: number
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id: string
+          phone?: string | null
+          plan?: string
+          rank?: string
+          streak?: number
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          plan?: string
+          rank?: string
+          streak?: number
+        }
+        Relationships: []
+      }
+      projections: {
+        Row: {
+          annual_return: number
+          created_at: string
+          id: string
+          label: string | null
+          monthly_savings: number
+          period_years: number
+          projected_value: number
+          starting_amount: number
+          user_id: string
+        }
+        Insert: {
+          annual_return: number
+          created_at?: string
+          id?: string
+          label?: string | null
+          monthly_savings: number
+          period_years: number
+          projected_value: number
+          starting_amount?: number
+          user_id: string
+        }
+        Update: {
+          annual_return?: number
+          created_at?: string
+          id?: string
+          label?: string | null
+          monthly_savings?: number
+          period_years?: number
+          projected_value?: number
+          starting_amount?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transactions: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          date: string
+          description: string | null
+          id: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
