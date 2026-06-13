@@ -1,10 +1,14 @@
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 
 export function LoadingScreen() {
   const navigate = useNavigate();
   useEffect(() => {
-    const t = setTimeout(() => navigate({ to: "/onboarding" }), 1500);
+    const t = setTimeout(async () => {
+      const { data } = await supabase.auth.getSession();
+      navigate({ to: data.session ? "/home" : "/onboarding" });
+    }, 1500);
     return () => clearTimeout(t);
   }, [navigate]);
 
@@ -31,14 +35,7 @@ export function LoadingScreen() {
           }}
         />
       </div>
-      <p
-        style={{
-          fontFamily: "Inter",
-          fontSize: 12,
-          color: "#555555",
-          marginTop: 16,
-        }}
-      >
+      <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555", marginTop: 16 }}>
         Loading your wealth data...
       </p>
     </div>
