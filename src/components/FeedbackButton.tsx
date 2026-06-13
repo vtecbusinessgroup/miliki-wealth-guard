@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MessageSquare, X, Star } from "lucide-react";
 import { notify } from "../lib/notify";
+import { useAddFeedback } from "@/hooks/useMilikiData";
 
 const PILLS = [
   "The Design",
@@ -17,18 +18,23 @@ export function FeedbackButton() {
   const [rating, setRating] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [text, setText] = useState("");
+  const add = useAddFeedback();
 
   const togglePill = (p: string) =>
     setSelected((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
 
-  const submit = () => {
-    setOpen(false);
-    setRating(0);
-    setSelected([]);
-    setText("");
-    notify.success(
-      "Thank you! Your feedback helps us build better for every Kenyan.",
-    );
+  const submit = async () => {
+    if (rating === 0) return notify.warning("Please select a rating");
+    try {
+      await add.mutateAsync({ rating, categories: selected, message: text || undefined });
+      setOpen(false);
+      setRating(0);
+      setSelected([]);
+      setText("");
+      notify.success("Thank you! Your feedback helps us build better for every Kenyan.");
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not send feedback");
+    }
   };
 
   return (

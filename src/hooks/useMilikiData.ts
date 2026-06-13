@@ -1,0 +1,215 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "./useAuth";
+
+export type Goal = {
+  id: string;
+  user_id: string;
+  name: string;
+  category: string;
+  target_amount: number;
+  saved_amount: number;
+  target_date: string | null;
+  status: string;
+  created_at: string;
+};
+
+export type Transaction = {
+  id: string;
+  user_id: string;
+  type: "income" | "expense";
+  amount: number;
+  category: string;
+  description: string | null;
+  date: string;
+  created_at: string;
+};
+
+export type Asset = {
+  id: string;
+  user_id: string;
+  name: string;
+  asset_type: string;
+  current_value: number;
+  purchase_value: number | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type Profile = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  avatar_url: string | null;
+  plan: string;
+  rank: string;
+  streak: number;
+  created_at: string;
+};
+
+export function useProfile() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["profile", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Profile | null> => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Profile | null;
+    },
+  });
+}
+
+export function useGoals() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["goals", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Goal[]> => {
+      const { data, error } = await supabase
+        .from("goals")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Goal[];
+    },
+  });
+}
+
+export function useTransactions(limit?: number) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["transactions", user?.id, limit ?? "all"],
+    enabled: !!user,
+    queryFn: async (): Promise<Transaction[]> => {
+      let q = supabase
+        .from("transactions")
+        .select("*")
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (limit) q = q.limit(limit);
+      const { data, error } = await q;
+      if (error) throw error;
+      return (data ?? []) as Transaction[];
+    },
+  });
+}
+
+export function useAssets() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["assets", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Asset[]> => {
+      const { data, error } = await supabase
+        .from("assets")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Asset[];
+    },
+  });
+}
+
+export function useInvalidate() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ["profile"] });
+    qc.invalidateQueries({ queryKey: ["goals"] });
+    qc.invalidateQueries({ queryKey: ["transactions"] });
+    qc.invalidateQueries({ queryKey: ["assets"] });
+  };
+}
+
+export function useAddTransaction() {
+  const { user } = useAuth();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (input: {
+      type: "income" | "expense";
+      amount: number;
+      category: string;
+      description?: string;
+      date: string;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("transactions").insert({
+        user_id: user.id,
+        ...input,
+      });
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddGoal() {
+  const { user } = useAuth();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (input: {
+      name: string;
+      category: string;
+      target_amount: number;
+      target_date?: string | null;
+      saved_amount?: number;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("goals").insert({
+        user_id: user.id,
+        name: input.name,
+        category: input.category,
+        target_amount: input.target_amount,
+        target_date: input.target_date ?? null,
+        saved_amount: input.saved_amount ?? 0,
+      });
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddAsset() {
+  const { user } = useAuth();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (input: {
+      name: string;
+      asset_type: string;
+      current_value: number;
+      purchase_value?: number | null;
+      notes?: string | null;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("assets").insert({
+        user_id: user.id,
+        ...input,
+      });
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddFeedback() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (input: {
+      rating: number;
+      categories: string[];
+      message?: string;
+    }) => {
+      const { error } = await supabase.from("feedback").insert({
+        user_id: user?.id ?? null,
+        rating: input.rating,
+        categories: input.categories,
+        message: input.message ?? null,
+      });
+      if (error) throw error;
+    },
+  });
+}
