@@ -93,12 +93,12 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: `${window.location.origin}/home`,
           data: { full_name: fullName.trim(), phone: phone.trim() },
         },
       });
       if (error) throw error;
-      notify.success("Account created. Welcome to MILIKI!");
+      notify.success(`✉️ Check your inbox at ${email.trim()} to confirm your account before signing in.`);
       onDone();
     } catch (e: any) {
       notify.warning(e.message ?? "Could not create account");
