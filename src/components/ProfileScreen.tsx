@@ -118,7 +118,7 @@ export function ProfileScreen() {
           </div>
 
           <button
-            onClick={() => toast("✦ Profile Editing — Coming in Version 2")}
+            onClick={() => setEditOpen(true)}
             style={{
               marginTop: 20, border: "1px solid #D4AF37", color: "#D4AF37",
               fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8,
