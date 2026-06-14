@@ -77,9 +77,13 @@ export function ProfileScreen() {
           <div style={{ position: "relative", width: 72, height: 72 }}>
             <div
               className="flex items-center justify-center font-display text-white"
-              style={{ width: 72, height: 72, borderRadius: "50%", background: "linear-gradient(135deg, #D4AF37, #A8860C)", fontSize: 28, fontWeight: 700 }}
+              style={{
+                width: 72, height: 72, borderRadius: "50%",
+                background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : "linear-gradient(135deg, #D4AF37, #A8860C)",
+                fontSize: 28, fontWeight: 700,
+              }}
             >
-              {initial}
+              {!profile?.avatar_url && initial}
             </div>
             <div
               className="flex items-center justify-center"
