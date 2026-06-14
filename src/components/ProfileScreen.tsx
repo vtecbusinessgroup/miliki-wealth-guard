@@ -1,6 +1,5 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
   Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut, Crown,
@@ -10,6 +9,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { notify } from "@/lib/notify";
+import { EditProfileModal } from "./modals/EditProfileModal";
+import {
+  NotificationsModal, SecurityModal, ConnectedAccountsModal,
+  EducationModal, HelpModal, AboutModal,
+} from "./modals/SettingsModals";
 
 const RANKS = [
   { name: "Starter" },
@@ -18,16 +22,17 @@ const RANKS = [
   { name: "Financial Free" },
 ];
 
-type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string };
+type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about";
+type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
 
 const SETTINGS: SettingItem[] = [
   { icon: Crown, label: "Subscription & Billing", to: "/subscription" },
-  { icon: Bell, label: "Notifications" },
-  { icon: Lock, label: "Security & Privacy" },
-  { icon: Smartphone, label: "Connected Accounts" },
-  { icon: BookOpen, label: "Financial Education", badge: "IMA" },
-  { icon: HelpCircle, label: "Help & Support" },
-  { icon: Info, label: "About MILIKI" },
+  { icon: Bell, label: "Notifications", modal: "notifications" },
+  { icon: Lock, label: "Security & Privacy", modal: "security" },
+  { icon: Smartphone, label: "Connected Accounts", modal: "connected" },
+  { icon: BookOpen, label: "Financial Education", badge: "IMA", modal: "education" },
+  { icon: HelpCircle, label: "Help & Support", modal: "help" },
+  { icon: Info, label: "About MILIKI", modal: "about" },
 ];
 
 const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
@@ -38,6 +43,8 @@ export function ProfileScreen() {
   const { data: profile } = useProfile();
   const { data: goals = [] } = useGoals();
   const { data: txns = [] } = useTransactions();
+  const [editOpen, setEditOpen] = useState(false);
+  const [openModal, setOpenModal] = useState<SettingKey | null>(null);
 
   const fullName = profile?.full_name || "Friend";
   const initial = fullName[0]?.toUpperCase() ?? "M";
@@ -70,9 +77,13 @@ export function ProfileScreen() {
           <div style={{ position: "relative", width: 72, height: 72 }}>
             <div
               className="flex items-center justify-center font-display text-white"
-              style={{ width: 72, height: 72, borderRadius: "50%", background: "linear-gradient(135deg, #D4AF37, #A8860C)", fontSize: 28, fontWeight: 700 }}
+              style={{
+                width: 72, height: 72, borderRadius: "50%",
+                background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : "linear-gradient(135deg, #D4AF37, #A8860C)",
+                fontSize: 28, fontWeight: 700,
+              }}
             >
-              {initial}
+              {!profile?.avatar_url && initial}
             </div>
             <div
               className="flex items-center justify-center"
@@ -111,7 +122,7 @@ export function ProfileScreen() {
           </div>
 
           <button
-            onClick={() => toast("✦ Profile Editing — Coming in Version 2")}
+            onClick={() => setEditOpen(true)}
             style={{
               marginTop: 20, border: "1px solid #D4AF37", color: "#D4AF37",
               fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8,
@@ -189,7 +200,7 @@ export function ProfileScreen() {
           {SETTINGS.map((item, i) => (
             <button
               key={item.label}
-              onClick={() => (item.to ? navigate({ to: item.to }) : toast("✦ Feature — Coming in Version 2"))}
+              onClick={() => (item.to ? navigate({ to: item.to }) : item.modal ? setOpenModal(item.modal) : null)}
               className="flex items-center justify-between w-full"
               style={{ padding: "16px 20px", borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none", background: "transparent" }}
             >
@@ -228,6 +239,14 @@ export function ProfileScreen() {
         <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 4 }}>MILIKI by VTEC Business Group</p>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version 1.0.0 · vtecgroup.co.ke</p>
       </div>
+
+      <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
+      <NotificationsModal open={openModal === "notifications"} onClose={() => setOpenModal(null)} />
+      <SecurityModal open={openModal === "security"} onClose={() => setOpenModal(null)} />
+      <ConnectedAccountsModal open={openModal === "connected"} onClose={() => setOpenModal(null)} />
+      <EducationModal open={openModal === "education"} onClose={() => setOpenModal(null)} />
+      <HelpModal open={openModal === "help"} onClose={() => setOpenModal(null)} />
+      <AboutModal open={openModal === "about"} onClose={() => setOpenModal(null)} />
 
       <BottomNav />
     </div>

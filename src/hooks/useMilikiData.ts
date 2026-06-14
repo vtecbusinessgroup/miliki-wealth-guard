@@ -36,14 +36,25 @@ export type Asset = {
   created_at: string;
 };
 
+export type NotificationPrefs = {
+  goal_reminders: boolean;
+  wealth_tips: boolean;
+  transaction_alerts: boolean;
+  miliki_updates: boolean;
+  investment_alerts: boolean;
+};
+
 export type Profile = {
   id: string;
   full_name: string | null;
+  nickname: string | null;
   phone: string | null;
+  id_number: string | null;
   avatar_url: string | null;
   plan: string;
   rank: string;
   streak: number;
+  notification_preferences: NotificationPrefs;
   created_at: string;
 };
 
@@ -53,7 +64,7 @@ export function useProfile() {
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Profile | null> => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("profiles")
         .select("*")
         .eq("id", user!.id)
@@ -61,6 +72,22 @@ export function useProfile() {
       if (error) throw error;
       return data as Profile | null;
     },
+  });
+}
+
+export function useUpdateProfile() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Profile>) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await (supabase as any)
+        .from("profiles")
+        .update(patch)
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
   });
 }
 
