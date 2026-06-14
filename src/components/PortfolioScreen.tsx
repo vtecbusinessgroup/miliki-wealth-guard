@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, ArrowUpRight, Clock, Wallet, Building2, Landmark, PieChart, Sparkles, TrendingUp } from "lucide-react";
+import { Plus, ArrowUpRight, Clock, Wallet, Building2, Landmark, PieChart, Sparkles, TrendingUp, BarChart2, ShieldCheck } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { useAssets, type Asset } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
