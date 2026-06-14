@@ -140,6 +140,9 @@ export type Database = {
           created_at: string
           full_name: string | null
           id: string
+          id_number: string | null
+          nickname: string | null
+          notification_preferences: Json
           phone: string | null
           plan: string
           rank: string
@@ -150,6 +153,9 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id: string
+          id_number?: string | null
+          nickname?: string | null
+          notification_preferences?: Json
           phone?: string | null
           plan?: string
           rank?: string
@@ -160,6 +166,9 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id?: string
+          id_number?: string | null
+          nickname?: string | null
+          notification_preferences?: Json
           phone?: string | null
           plan?: string
           rank?: string
