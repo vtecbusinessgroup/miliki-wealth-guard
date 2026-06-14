@@ -196,7 +196,7 @@ export function ProfileScreen() {
           {SETTINGS.map((item, i) => (
             <button
               key={item.label}
-              onClick={() => (item.to ? navigate({ to: item.to }) : toast("✦ Feature — Coming in Version 2"))}
+              onClick={() => (item.to ? navigate({ to: item.to }) : item.modal ? setOpenModal(item.modal) : null)}
               className="flex items-center justify-between w-full"
               style={{ padding: "16px 20px", borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none", background: "transparent" }}
             >
