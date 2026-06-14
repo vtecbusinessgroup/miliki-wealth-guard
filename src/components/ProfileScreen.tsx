@@ -236,6 +236,14 @@ export function ProfileScreen() {
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version 1.0.0 · vtecgroup.co.ke</p>
       </div>
 
+      <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
+      <NotificationsModal open={openModal === "notifications"} onClose={() => setOpenModal(null)} />
+      <SecurityModal open={openModal === "security"} onClose={() => setOpenModal(null)} />
+      <ConnectedAccountsModal open={openModal === "connected"} onClose={() => setOpenModal(null)} />
+      <EducationModal open={openModal === "education"} onClose={() => setOpenModal(null)} />
+      <HelpModal open={openModal === "help"} onClose={() => setOpenModal(null)} />
+      <AboutModal open={openModal === "about"} onClose={() => setOpenModal(null)} />
+
       <BottomNav />
     </div>
   );
