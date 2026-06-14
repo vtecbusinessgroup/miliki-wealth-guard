@@ -36,14 +36,25 @@ export type Asset = {
   created_at: string;
 };
 
+export type NotificationPrefs = {
+  goal_reminders: boolean;
+  wealth_tips: boolean;
+  transaction_alerts: boolean;
+  miliki_updates: boolean;
+  investment_alerts: boolean;
+};
+
 export type Profile = {
   id: string;
   full_name: string | null;
+  nickname: string | null;
   phone: string | null;
+  id_number: string | null;
   avatar_url: string | null;
   plan: string;
   rank: string;
   streak: number;
+  notification_preferences: NotificationPrefs;
   created_at: string;
 };
 
