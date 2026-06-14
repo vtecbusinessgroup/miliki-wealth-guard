@@ -1,6 +1,5 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
   Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut, Crown,
@@ -10,6 +9,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { notify } from "@/lib/notify";
+import { EditProfileModal } from "./modals/EditProfileModal";
+import {
+  NotificationsModal, SecurityModal, ConnectedAccountsModal,
+  EducationModal, HelpModal, AboutModal,
+} from "./modals/SettingsModals";
 
 const RANKS = [
   { name: "Starter" },
@@ -18,16 +22,17 @@ const RANKS = [
   { name: "Financial Free" },
 ];
 
-type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string };
+type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about";
+type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
 
 const SETTINGS: SettingItem[] = [
   { icon: Crown, label: "Subscription & Billing", to: "/subscription" },
-  { icon: Bell, label: "Notifications" },
-  { icon: Lock, label: "Security & Privacy" },
-  { icon: Smartphone, label: "Connected Accounts" },
-  { icon: BookOpen, label: "Financial Education", badge: "IMA" },
-  { icon: HelpCircle, label: "Help & Support" },
-  { icon: Info, label: "About MILIKI" },
+  { icon: Bell, label: "Notifications", modal: "notifications" },
+  { icon: Lock, label: "Security & Privacy", modal: "security" },
+  { icon: Smartphone, label: "Connected Accounts", modal: "connected" },
+  { icon: BookOpen, label: "Financial Education", badge: "IMA", modal: "education" },
+  { icon: HelpCircle, label: "Help & Support", modal: "help" },
+  { icon: Info, label: "About MILIKI", modal: "about" },
 ];
 
 const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
