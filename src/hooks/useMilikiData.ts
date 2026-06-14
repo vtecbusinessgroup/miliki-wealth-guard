@@ -64,7 +64,7 @@ export function useProfile() {
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Profile | null> => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("profiles")
         .select("*")
         .eq("id", user!.id)
@@ -72,6 +72,22 @@ export function useProfile() {
       if (error) throw error;
       return data as Profile | null;
     },
+  });
+}
+
+export function useUpdateProfile() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Profile>) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await (supabase as any)
+        .from("profiles")
+        .update(patch)
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
   });
 }
 
