@@ -43,6 +43,8 @@ export function ProfileScreen() {
   const { data: profile } = useProfile();
   const { data: goals = [] } = useGoals();
   const { data: txns = [] } = useTransactions();
+  const [editOpen, setEditOpen] = useState(false);
+  const [openModal, setOpenModal] = useState<SettingKey | null>(null);
 
   const fullName = profile?.full_name || "Friend";
   const initial = fullName[0]?.toUpperCase() ?? "M";
