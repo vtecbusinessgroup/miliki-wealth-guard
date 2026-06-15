@@ -174,6 +174,57 @@ export function useAddTransaction() {
   });
 }
 
+export function useAddRecurring() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (input: {
+      type: "income" | "expense";
+      amount: number;
+      category: string;
+      description?: string;
+      day_of_month?: number;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await (supabase as any).from("recurring_transactions").insert({
+        user_id: user.id,
+        day_of_month: input.day_of_month ?? 1,
+        ...input,
+      });
+      if (error) throw error;
+    },
+  });
+}
+
+export function useAddWaitlist() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (input: {
+      email: string;
+      partner_name: string;
+      interest_type: string;
+    }) => {
+      const { error } = await (supabase as any).from("waitlist").insert({
+        user_id: user?.id ?? null,
+        ...input,
+      });
+      if (error) throw error;
+    },
+  });
+}
+
+export function useRecordTermsAcceptance() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async () => {
+      if (!user) return;
+      await (supabase as any).from("terms_acceptance").insert({
+        user_id: user.id,
+        version: "2026-06",
+      });
+    },
+  });
+}
+
 export function useAddGoal() {
   const { user } = useAuth();
   const invalidate = useInvalidate();

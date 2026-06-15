@@ -1,0 +1,415 @@
+import { useState } from "react";
+import { CheckCircle } from "lucide-react";
+import { BottomSheet, inputStyle, goldButton } from "./BottomSheet";
+import { useAddWaitlist } from "@/hooks/useMilikiData";
+import { notify } from "@/lib/notify";
+
+export type PartnerInfo = {
+  name: string;
+  avatarText: string;
+  avatarBg: string;
+  avatarColor: string;
+  subtitle: string;
+  badgeLabel: string;
+  badgeColor: string;
+  stats: { label: string; value: string; valueColor: string }[];
+  about: string;
+  steps: string[];
+  features: string[];
+  accent: string;
+  website: string;
+  websiteBtnLabel: string;
+};
+
+function PartnerHeader({ p }: { p: PartnerInfo }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div
+        style={{
+          width: 56,
+          height: 56,
+          borderRadius: "50%",
+          background: p.avatarBg,
+          color: p.avatarColor,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "Inter",
+          fontWeight: 700,
+          fontSize: p.avatarText.length > 2 ? 13 : 18,
+        }}
+      >
+        {p.avatarText}
+      </div>
+      <p style={{ fontFamily: "Inter", fontSize: 16, color: "#FFFFFF", fontWeight: 700, marginTop: 10 }}>{p.name}</p>
+      <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 2 }}>{p.subtitle}</p>
+      <span
+        style={{
+          marginTop: 8,
+          padding: "4px 12px",
+          borderRadius: 999,
+          background: `${p.badgeColor}1A`,
+          border: `1px solid ${p.badgeColor}55`,
+          color: p.badgeColor,
+          fontFamily: "Inter",
+          fontSize: 10,
+          fontWeight: 600,
+        }}
+      >
+        {p.badgeLabel}
+      </span>
+    </div>
+  );
+}
+
+export function WaitlistModal({
+  open,
+  onClose,
+  partner,
+  interestType,
+}: {
+  open: boolean;
+  onClose: () => void;
+  partner: PartnerInfo | null;
+  interestType: "create_account" | "invest_now";
+}) {
+  const [email, setEmail] = useState("");
+  const add = useAddWaitlist();
+  if (!partner) return null;
+
+  const isCreate = interestType === "create_account";
+  const title = `${isCreate ? "Create Account" : "Invest Now"} — ${partner.name}`;
+
+  const submit = async () => {
+    if (!email.trim() || !email.includes("@")) return notify.warning("Enter a valid email");
+    try {
+      await add.mutateAsync({ email: email.trim(), partner_name: partner.name, interest_type: interestType });
+      setEmail("");
+      onClose();
+      notify.success(
+        isCreate
+          ? `You are on the list! We will notify you when ${partner.name} goes live.`
+          : "We will notify you the moment investing goes live."
+      );
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not join waitlist");
+    }
+  };
+
+  return (
+    <BottomSheet open={open} onClose={onClose} title={title}>
+      <div style={{ paddingBottom: 16 }}>
+        <PartnerHeader p={partner} />
+        <p
+          style={{
+            fontFamily: "Inter",
+            fontSize: 14,
+            color: "#FFFFFF",
+            textAlign: "center",
+            marginTop: 16,
+            lineHeight: 1.5,
+          }}
+        >
+          {isCreate
+            ? `Direct account creation with ${partner.name} is coming to MILIKI soon.`
+            : "Direct investing from MILIKI is coming in Version 2."}
+        </p>
+        <p
+          style={{
+            fontFamily: "Inter",
+            fontSize: 12,
+            color: "#A0A0A0",
+            textAlign: "center",
+            marginTop: 6,
+            lineHeight: 1.6,
+            marginBottom: 20,
+          }}
+        >
+          {isCreate
+            ? "Join our waitlist to be the first to invest directly without leaving the app."
+            : `You will be able to invest directly into ${partner.name} without leaving the MILIKI app. No paperwork, no branches.`}
+        </p>
+        <input
+          type="email"
+          placeholder="your@email.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          style={inputStyle}
+        />
+        <button onClick={submit} disabled={add.isPending} style={{ ...goldButton, height: 48, marginTop: 12 }}>
+          {add.isPending ? "Saving..." : isCreate ? "Join Waitlist" : "Notify Me"}
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+export function PartnerDetailModal({
+  open,
+  onClose,
+  partner,
+  onJoinWaitlist,
+}: {
+  open: boolean;
+  onClose: () => void;
+  partner: PartnerInfo | null;
+  onJoinWaitlist: () => void;
+}) {
+  if (!partner) return null;
+
+  return (
+    <BottomSheet open={open} onClose={onClose} title={partner.name}>
+      <div style={{ paddingBottom: 40 }}>
+        <PartnerHeader p={partner} />
+
+        <div style={{ display: "flex", marginTop: 20 }}>
+          {partner.stats.map((s, i) => (
+            <div
+              key={s.label}
+              style={{
+                flex: 1,
+                textAlign: "center",
+                borderLeft: i > 0 ? "1px solid rgba(255,255,255,0.05)" : "none",
+              }}
+            >
+              <p style={{ fontFamily: "Inter", fontSize: 9, color: "#555555", letterSpacing: 1 }}>{s.label}</p>
+              <p style={{ fontFamily: "Inter", fontSize: 14, color: s.valueColor, fontWeight: 700, marginTop: 4 }}>
+                {s.value}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "16px 0" }} />
+
+        <SectionLabel>ABOUT THIS FUND</SectionLabel>
+        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#D0D0D0", lineHeight: 1.7, marginTop: 8 }}>
+          {partner.about}
+        </p>
+
+        <SectionLabel style={{ marginTop: 16 }}>HOW IT WORKS</SectionLabel>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+          {partner.steps.map((s, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+              <div
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: "50%",
+                  background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                  color: "#0A0A0A",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontFamily: "Inter",
+                  fontWeight: 700,
+                  fontSize: 12,
+                  flexShrink: 0,
+                }}
+              >
+                {i + 1}
+              </div>
+              <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{s}</span>
+            </div>
+          ))}
+        </div>
+
+        <SectionLabel style={{ marginTop: 16 }}>WHY {partner.name.toUpperCase()}</SectionLabel>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+          {partner.features.map((f) => (
+            <div key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+              <CheckCircle size={14} color={partner.accent} style={{ flexShrink: 0, marginTop: 3 }} />
+              <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{f}</span>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "16px 0" }} />
+
+        <SectionLabel>RISK DISCLOSURE</SectionLabel>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", lineHeight: 1.6, marginTop: 8 }}>
+          Investments carry risk. Returns are not guaranteed and may vary based on market conditions. Past performance is not indicative of future results.
+        </p>
+
+        <button
+          onClick={() => window.open(partner.website, "_blank")}
+          style={{
+            width: "100%",
+            height: 48,
+            borderRadius: 12,
+            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+            color: "#0A0A0A",
+            fontFamily: "Inter",
+            fontWeight: 700,
+            fontSize: 14,
+            border: "none",
+            marginTop: 16,
+            cursor: "pointer",
+          }}
+        >
+          {partner.websiteBtnLabel}
+        </button>
+        <button
+          onClick={() => {
+            onClose();
+            onJoinWaitlist();
+          }}
+          style={{
+            width: "100%",
+            height: 44,
+            borderRadius: 12,
+            background: "transparent",
+            border: "1px solid #D4AF37",
+            color: "#D4AF37",
+            fontFamily: "Inter",
+            fontWeight: 700,
+            fontSize: 14,
+            marginTop: 8,
+            cursor: "pointer",
+          }}
+        >
+          Join Investment Waitlist
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+function SectionLabel({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <p
+      style={{
+        fontFamily: "Inter",
+        fontSize: 10,
+        color: "#A0A0A0",
+        letterSpacing: 2,
+        ...style,
+      }}
+    >
+      {children}
+    </p>
+  );
+}
+
+export const PARTNERS: Record<string, PartnerInfo> = {
+  etica: {
+    name: "Etica Capital",
+    avatarText: "EC",
+    avatarBg: "#1A3A1A",
+    avatarColor: "#22C55E",
+    subtitle: "CMA Licensed Money Market Fund",
+    badgeLabel: "CMA License: Active",
+    badgeColor: "#22C55E",
+    accent: "#22C55E",
+    stats: [
+      { label: "ANNUAL RETURN", value: "10 - 12%", valueColor: "#22C55E" },
+      { label: "MIN. INVEST", value: "KES 100", valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL", value: "Low", valueColor: "#22C55E" },
+    ],
+    about:
+      "Etica Capital MMF is a CMA-licensed money market fund that invests in low-risk instruments including Treasury Bills, Treasury Bonds, and bank deposits. It offers competitive returns on idle cash while maintaining high liquidity — you can access your funds within 2-3 business days.",
+    steps: [
+      "Open your Etica Capital account directly through MILIKI",
+      "Deposit as little as KES 100 to start earning",
+      "Watch your money grow at 10-12% annually",
+    ],
+    features: [
+      "Minimum investment of just KES 100",
+      "Withdraw funds within 2-3 business days",
+      "CMA regulated and audited annually",
+      "Returns paid monthly to your account",
+    ],
+    website: "https://eticacapital.com",
+    websiteBtnLabel: "Visit Etica Capital Website",
+  },
+  oldmutual: {
+    name: "Old Mutual",
+    avatarText: "OM",
+    avatarBg: "#1A1A3A",
+    avatarColor: "#3B82F6",
+    subtitle: "Old Mutual Money Market Fund",
+    badgeLabel: "CMA Licensed — Active",
+    badgeColor: "#3B82F6",
+    accent: "#3B82F6",
+    stats: [
+      { label: "ANNUAL RETURN", value: "9 - 11%", valueColor: "#3B82F6" },
+      { label: "MIN. INVEST", value: "KES 1,000", valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL", value: "Low", valueColor: "#3B82F6" },
+    ],
+    about:
+      "Old Mutual is one of Africa's largest financial services groups with over 175 years of experience. Their Money Market Fund invests in short-term, high-quality debt instruments to deliver stable returns with capital preservation.",
+    steps: [
+      "Open your Old Mutual account through MILIKI",
+      "Start investing from KES 1,000",
+      "Earn 9-11% annually with monthly payouts",
+    ],
+    features: [
+      "Backed by 175+ years of financial expertise",
+      "Stable returns with capital preservation focus",
+      "CMA regulated and globally trusted",
+      "Monthly interest credited to your account",
+    ],
+    website: "https://oldmutual.co.ke",
+    websiteBtnLabel: "Visit Old Mutual Website",
+  },
+  vuka: {
+    name: "Vuka by Acorn",
+    avatarText: "VK",
+    avatarBg: "#1A0F2E",
+    avatarColor: "#A884FF",
+    subtitle: "Income Real Estate Investment Trust",
+    badgeLabel: "CMA Licensed I-REIT",
+    badgeColor: "#A884FF",
+    accent: "#A884FF",
+    stats: [
+      { label: "ANNUAL RETURN", value: "8 - 10%", valueColor: "#A884FF" },
+      { label: "MIN. INVEST", value: "KES 2,500", valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL", value: "Medium", valueColor: "#F59E0B" },
+    ],
+    about:
+      "Vuka is an Income REIT by Acorn Holdings that allows retail investors to own a share of purpose-built student accommodation across Nairobi. Properties include Qwetu and Qejani residences — home to thousands of university students.",
+    steps: [
+      "Open your Vuka account directly through MILIKI",
+      "Invest from KES 2,500 into real estate",
+      "Earn rental income paid out semi-annually",
+    ],
+    features: [
+      "Own a share of purpose-built student housing",
+      "Diversify your portfolio with real estate",
+      "Backed by CMA-regulated Acorn Holdings",
+      "Semi-annual income distributions",
+    ],
+    website: "https://acornholdingsafrica.com",
+    websiteBtnLabel: "Visit Acorn Holdings Website",
+  },
+  nse: {
+    name: "Nairobi Securities Exchange",
+    avatarText: "NSE",
+    avatarBg: "linear-gradient(135deg, #D4AF37, #A8860C)",
+    avatarColor: "#0A0A0A",
+    subtitle: "Kenya's Stock Market",
+    badgeLabel: "CMA Regulated Exchange",
+    badgeColor: "#D4AF37",
+    accent: "#D4AF37",
+    stats: [
+      { label: "MARKET TYPE", value: "Equities", valueColor: "#D4AF37" },
+      { label: "LISTED COS", value: "60+", valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL", value: "Variable", valueColor: "#F59E0B" },
+    ],
+    about:
+      "The Nairobi Securities Exchange is Kenya's premier stock exchange, listing over 60 companies across banking, telecoms, energy, manufacturing and more. Through MILIKI, you will soon be able to buy and sell shares in companies like Safaricom, KCB, Equity Bank, EABL and Stanbic.",
+    steps: [
+      "Open your CDS account through MILIKI",
+      "Browse and buy shares in 60+ listed companies",
+      "Track your portfolio and dividends in real time",
+    ],
+    features: [
+      "Access to 60+ publicly listed Kenyan companies",
+      "Buy blue-chip stocks like Safaricom and KCB",
+      "Earn dividends and long-term capital growth",
+      "Fully CMA regulated marketplace",
+    ],
+    website: "https://nse.co.ke",
+    websiteBtnLabel: "Visit NSE Website",
+  },
+};

@@ -4,16 +4,22 @@ import { Crown, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { inputStyle, labelStyle, goldButton } from "./modals/BottomSheet";
+import { TermsModal } from "./auth/TermsModal";
+import { OtpVerification } from "./auth/OtpVerification";
+import { ForgotPassword } from "./auth/ForgotPassword";
+import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
 
-type Mode = "landing" | "signup" | "signin";
+type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
 export function AuthScreen() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("landing");
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [pendingSignup, setPendingSignup] = useState<{ email: string; fullName: string } | null>(null);
 
   return (
     <div className="flex flex-col min-h-screen bg-background px-6 pt-16 pb-10 animate-soft-fade-in">
-      {mode !== "landing" && (
+      {mode !== "landing" && mode !== "otp" && mode !== "forgot" && (
         <button
           onClick={() => setMode("landing")}
           aria-label="Back"
@@ -23,24 +29,26 @@ export function AuthScreen() {
         </button>
       )}
 
-      <div className="flex flex-col items-center">
-        <Crown className="w-10 h-10 text-gold mb-4" strokeWidth={1.5} />
-        <h1 className="font-display font-bold text-white text-center" style={{ fontSize: 26 }}>
-          {mode === "landing" && "Welcome to MILIKI"}
-          {mode === "signup" && "Create Your Account"}
-          {mode === "signin" && "Welcome Back"}
-        </h1>
-        <p className="mt-2 text-text-secondary text-center" style={{ fontSize: 13 }}>
-          {mode === "landing" && "Your financial co-pilot is ready."}
-          {mode === "signup" && "Start tracking your wealth in minutes."}
-          {mode === "signin" && "Sign in to continue your journey."}
-        </p>
-      </div>
+      {mode !== "otp" && mode !== "forgot" && (
+        <div className="flex flex-col items-center">
+          <Crown className="w-10 h-10 text-gold mb-4" strokeWidth={1.5} />
+          <h1 className="font-display font-bold text-white text-center" style={{ fontSize: 26 }}>
+            {mode === "landing" && "Welcome to MILIKI"}
+            {mode === "signup" && "Create Your Account"}
+            {mode === "signin" && "Welcome Back"}
+          </h1>
+          <p className="mt-2 text-text-secondary text-center" style={{ fontSize: 13 }}>
+            {mode === "landing" && "Your financial co-pilot is ready."}
+            {mode === "signup" && "Start tracking your wealth in minutes."}
+            {mode === "signin" && "Sign in to continue your journey."}
+          </p>
+        </div>
+      )}
 
       <div style={{ flex: 1, width: "100%", maxWidth: 380, alignSelf: "center", marginTop: 32 }}>
         {mode === "landing" && (
           <div className="flex flex-col gap-3">
-            <button onClick={() => setMode("signup")} style={goldButton}>
+            <button onClick={() => setTermsOpen(true)} style={goldButton}>
               Create Account
             </button>
             <button
@@ -66,20 +74,51 @@ export function AuthScreen() {
           </div>
         )}
 
-        {mode === "signup" && <SignUpForm onDone={() => navigate({ to: "/home" })} />}
-        {mode === "signin" && <SignInForm onDone={() => navigate({ to: "/home" })} />}
+        {mode === "signup" && (
+          <SignUpForm
+            onSubmitted={(email, fullName) => {
+              setPendingSignup({ email, fullName });
+              setMode("otp");
+            }}
+          />
+        )}
+        {mode === "signin" && (
+          <SignInForm
+            onDone={() => navigate({ to: "/home" })}
+            onForgot={() => setMode("forgot")}
+          />
+        )}
+        {mode === "otp" && pendingSignup && (
+          <OtpVerification
+            email={pendingSignup.email}
+            fullName={pendingSignup.fullName}
+            onBack={() => setMode("signup")}
+            onVerified={() => navigate({ to: "/home" })}
+          />
+        )}
+        {mode === "forgot" && <ForgotPassword onBack={() => setMode("signin")} />}
       </div>
+
+      <TermsModal
+        open={termsOpen}
+        onDecline={() => setTermsOpen(false)}
+        onAccept={() => {
+          setTermsOpen(false);
+          setMode("signup");
+        }}
+      />
     </div>
   );
 }
 
-function SignUpForm({ onDone }: { onDone: () => void }) {
+function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
+  const recordTerms = useRecordTermsAcceptance();
 
   const submit = async () => {
     if (!fullName.trim()) return notify.warning("Enter your full name");
@@ -98,8 +137,9 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
         },
       });
       if (error) throw error;
-      notify.success(`✉️ Check your inbox at ${email.trim()} to confirm your account before signing in.`);
-      onDone();
+      // Try to record terms acceptance (will only persist after verification creates session)
+      recordTerms.mutate();
+      onSubmitted(email.trim(), fullName.trim());
     } catch (e: any) {
       notify.warning(e.message ?? "Could not create account");
     } finally {
@@ -136,7 +176,7 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function SignInForm({ onDone }: { onDone: () => void }) {
+function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -173,7 +213,7 @@ function SignInForm({ onDone }: { onDone: () => void }) {
         {loading ? "Signing in..." : "Sign In"}
       </button>
       <button
-        onClick={() => notify.comingSoon("Password Reset")}
+        onClick={onForgot}
         style={{
           background: "transparent",
           border: "none",

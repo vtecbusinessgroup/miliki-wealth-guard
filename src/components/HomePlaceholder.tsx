@@ -5,7 +5,7 @@ import {
   ArrowDownLeft,
   Clock,
   Plus,
-  Minus,
+  Smartphone,
   Target,
   TrendingUp,
   Lightbulb,
@@ -21,7 +21,8 @@ import {
   useTransactions,
 } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
-import { TransactionModal } from "./modals/TransactionModal";
+import { RecordTransactionModal } from "./modals/RecordTransactionModal";
+import { MpesaSyncModal } from "./modals/MpesaSyncModal";
 import { GoalModal } from "./modals/GoalModal";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -41,8 +42,8 @@ export function HomePlaceholder(_props: { title?: string }) {
   const { data: goals = [] } = useGoals();
   const { data: transactions = [] } = useTransactions(5);
 
-  const [openIncome, setOpenIncome] = useState(false);
-  const [openExpense, setOpenExpense] = useState(false);
+  const [openRecord, setOpenRecord] = useState(false);
+  const [openMpesa, setOpenMpesa] = useState(false);
   const [openGoal, setOpenGoal] = useState(false);
 
   const tip = useMemo(() => {
@@ -128,8 +129,8 @@ export function HomePlaceholder(_props: { title?: string }) {
       <div className="px-5" style={{ marginTop: 16 }}>
         <p style={{ fontFamily: "Inter", fontSize: 12, letterSpacing: 1, color: "#A0A0A0", marginBottom: 12 }}>Quick Actions</p>
         <div className="flex overflow-x-auto" style={{ gap: 10, scrollbarWidth: "none" }}>
-          <ActionBtn icon={Plus} label="Add Income" onClick={() => setOpenIncome(true)} />
-          <ActionBtn icon={Minus} label="Log Expense" onClick={() => setOpenExpense(true)} />
+          <ActionBtn icon={Plus} label="Record" onClick={() => setOpenRecord(true)} />
+          <ActionBtn icon={Smartphone} label="M-Pesa Sync" onClick={() => setOpenMpesa(true)} />
           <ActionBtn icon={Target} label="New Goal" onClick={() => setOpenGoal(true)} />
           <ActionBtn icon={TrendingUp} label="Projector" onClick={() => navigate({ to: "/projector" })} />
         </div>
@@ -223,8 +224,8 @@ export function HomePlaceholder(_props: { title?: string }) {
         )}
       </div>
 
-      <TransactionModal open={openIncome} onClose={() => setOpenIncome(false)} type="income" />
-      <TransactionModal open={openExpense} onClose={() => setOpenExpense(false)} type="expense" />
+      <RecordTransactionModal open={openRecord} onClose={() => setOpenRecord(false)} />
+      <MpesaSyncModal open={openMpesa} onClose={() => setOpenMpesa(false)} />
       <GoalModal open={openGoal} onClose={() => setOpenGoal(false)} />
 
       <BottomNav />
