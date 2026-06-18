@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { House, Target, BarChart2, Briefcase, User, type LucideIcon } from "lucide-react";
+import { House, Target, BarChart2, Briefcase, Sparkles, User, type LucideIcon } from "lucide-react";
 import { FeedbackButton } from "./FeedbackButton";
 
 const tabs: { to: string; label: string; icon: LucideIcon }[] = [
@@ -7,6 +7,7 @@ const tabs: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/goals", label: "Goals", icon: Target },
   { to: "/projector", label: "Projector", icon: BarChart2 },
   { to: "/portfolio", label: "Portfolio", icon: Briefcase },
+  { to: "/mali", label: "MALI", icon: Sparkles },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
