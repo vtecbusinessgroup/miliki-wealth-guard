@@ -1,4 +1,9 @@
-const { SUPABASE_URL, SUPABASE_ANON_KEY, GEMINI_API_KEY } = process.env
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
-  return jsonResponse({ error: 'Server misconfigured: missing required environment variables' }, 500)
-}
+// File location in your repo: src/routes/mali.tsx
+// (adjust the "src/routes" prefix if your project uses a different root)
+
+import { createFileRoute } from '@tanstack/react-router'
+import { MaliChat } from '~/components/mali/MaliChat'
+
+export const Route = createFileRoute('/mali')({
+  component: MaliChat,
+})
