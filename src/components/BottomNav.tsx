@@ -7,7 +7,7 @@ const tabs: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/goals", label: "Goals", icon: Target },
   { to: "/projector", label: "Projector", icon: BarChart2 },
   { to: "/portfolio", label: "Portfolio", icon: Briefcase },
-  { to: "/mali", label: "MALI", icon: Sparkles },
+  { to: "/mali", label: "MALI AI", icon: Sparkles },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
