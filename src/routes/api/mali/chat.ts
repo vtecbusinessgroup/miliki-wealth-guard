@@ -11,15 +11,14 @@
 //   SUPABASE_ANON_KEY  the project's anon/publishable key
 //   GEMINI_API_KEY     secret — this is separate from the one already set in Supabase
 //
-// Bindings are read at request time via `cloudflare:workers`, the canonical way to
-// access Worker env/secrets in a TanStack Start app deployed with @cloudflare/vite-plugin.
-// If that import doesn't resolve in your build, fall back to process.env.GEMINI_API_KEY etc.
-// (also supported by TanStack Start, just less reliable on Workers specifically) and
-// let me know the error so I can adjust this file.
+// Env vars are read via process.env inside the request handler (not at module scope —
+// on Workers, module-scope process.env reads happen before the env exists and are
+// undefined). This project doesn't have @cloudflare/vite-plugin installed, so the
+// cloudflare:workers binding import isn't available — process.env is the working
+// alternative here, backed by nodejs_compat in wrangler.jsonc.
 
 import { createFileRoute } from '@tanstack/react-router'
 import { createClient } from '@supabase/supabase-js'
-import { env } from 'cloudflare:workers'
 
 const GEMINI_MODEL = 'gemini-2.5-flash-lite'
 
@@ -174,9 +173,14 @@ export const Route = createFileRoute('/api/mali/chat')({
           return jsonResponse({ error: 'Missing Authorization header' }, 401)
         }
 
+        const { SUPABASE_URL, SUPABASE_ANON_KEY, GEMINI_API_KEY } = process.env
+        if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
+          return jsonResponse({ error: 'Server misconfigured: missing required environment variables' }, 500)
+        }
+
         // Forward the user's own Supabase access token so every query below
         // runs as that user — RLS (auth.uid() = user_id) does the rest.
-        const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
           global: { headers: { Authorization: authHeader } },
           auth: { persistSession: false, autoRefreshToken: false },
         })
@@ -251,7 +255,7 @@ export const Route = createFileRoute('/api/mali/chat')({
 
         let result: MaliResult
         try {
-          result = await callGemini(prompt, env.GEMINI_API_KEY)
+          result = await callGemini(prompt, GEMINI_API_KEY)
         } catch (err) {
           console.error('MALI Gemini error:', err)
           result = {
