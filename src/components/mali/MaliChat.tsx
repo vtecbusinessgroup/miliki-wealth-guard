@@ -29,7 +29,7 @@ import {
   Trophy,
   Wallet,
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
 
 type InsightType = 'spending_alert' | 'goal_progress' | 'recommendation' | 'milestone'
 type Severity = 'info' | 'warning' | 'positive'
