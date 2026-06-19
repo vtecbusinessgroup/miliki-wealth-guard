@@ -1,273 +1,447 @@
-// File location in your repo: src/routes/api/mali/chat.ts
+// File location in your repo: src/components/mali/MaliChat.tsx
 
-import { createFileRoute } from '@tanstack/react-router'
-import { createClient } from '@supabase/supabase-js'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from '@tanstack/react-router'
+import {
+  ArrowLeft,
+  Lightbulb,
+  PiggyBank,
+  Send,
+  Sparkles,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+  Wallet,
+} from 'lucide-react'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { supabase } from '@/integrations/supabase/client'
 
-const GEMINI_MODEL = 'gemini-2.5-flash-lite'
+type InsightType = 'spending_alert' | 'goal_progress' | 'recommendation' | 'milestone'
+type Severity = 'info' | 'warning' | 'positive'
+type ActionType = 'add_goal' | 'log_transaction' | 'view_portfolio' | 'increase_savings'
 
-// Notice we removed 'forecast' from Gemini's schema. 
-// We won't trust the AI to do the math anymore; we'll do it ourselves!
-const RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    reply: { type: 'STRING' },
-    insights: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          type: {
-            type: 'STRING',
-            enum: ['spending_alert', 'goal_progress', 'recommendation', 'milestone'],
-          },
-          title: { type: 'STRING' },
-          detail: { type: 'STRING' },
-          severity: { type: 'STRING', enum: ['info', 'warning', 'positive'] },
-        },
-        required: ['type', 'title', 'detail', 'severity'],
-      },
-    },
-    suggested_actions: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          label: { type: 'STRING' },
-          action_type: {
-            type: 'STRING',
-            enum: ['add_goal', 'log_transaction', 'view_portfolio', 'increase_savings'],
-          },
-        },
-        required: ['label', 'action_type'],
-      },
-    },
-  },
-  required: ['reply', 'insights', 'suggested_actions'],
+interface Insight {
+  type: InsightType
+  title: string
+  detail: string
+  severity: Severity
 }
 
-type MaliResult = {
-  reply: string
-  insights: Array<{ type: string; title: string; detail: string; severity: string }>
-  suggested_actions: Array<{ label: string; action_type: string }>
-  forecast?: Array<{ month: string; amount: number }> // We will attach this manually
+interface SuggestedAction {
+  label: string
+  action_type: ActionType
 }
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
+interface ForecastPoint {
+  month: string
+  expected: number
+  conservative: number
+  optimistic: number
 }
 
-function monthKey(dateStr: string) {
-  return dateStr.slice(0, 7) // "YYYY-MM"
+interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  insights?: Insight[]
+  suggestedActions?: SuggestedAction[]
+  forecast?: ForecastPoint[]
 }
 
-function buildContext(
-  profile: { full_name: string | null; nickname: string | null },
-  goals: Array<{ name: string; target_amount: number; saved_amount: number; target_date: string | null }>,
-  transactions: Array<{ type: string; amount: number; category: string | null; date: string }>,
-  assets: Array<{ current_value: number }>,
-  portfolio: Array<{ total_shares: number; average_buy_price: number }>,
-) {
-  const thisMonth = monthKey(new Date().toISOString())
-  const monthTx = transactions.filter((t) => monthKey(t.date) === thisMonth)
-  
-  const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
-  const expenses = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
+const GOLD = '#D4AF6A'
+const EMERALD = '#5FA875'
+const COPPER = '#C97B5A'
 
-  // 90-day Trajectory
-  const ninetyDaysIncome = transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
-  const ninetyDaysExpenses = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-  const averageMonthlySavings = Math.round((ninetyDaysIncome - ninetyDaysExpenses) / 3)
-
-  const byCategory = new Map<string, number>()
-  for (const t of monthTx) {
-    if (t.type !== 'expense') continue
-    const key = t.category ?? 'Other'
-    byCategory.set(key, (byCategory.get(key) ?? 0) + Number(t.amount))
-  }
-  const topCategories = [...byCategory.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([cat, amt]) => `${cat} (KES ${amt.toLocaleString()})`)
-    .join(', ')
-
-  const goalLines = goals
-    .map((g) => {
-      const pct = g.target_amount > 0 ? Math.round((g.saved_amount / g.target_amount) * 100) : 0
-      return `${g.name}: ${pct}% toward KES ${g.target_amount.toLocaleString()}${g.target_date ? ` by ${g.target_date}` : ''}`
-    })
-    .join('; ')
-
-  const assetTotal = assets.reduce((s, a) => s + Number(a.current_value), 0)
-  const portfolioTotal = portfolio.reduce((s, p) => s + Number(p.total_shares) * Number(p.average_buy_price), 0)
-  const netWorth = assetTotal + portfolioTotal
-
-  // PRE-CALCULATE THE EXACT 6-MONTH MATH ON THE SERVER
-  const forecastData = []
-  let currentAmount = netWorth
-  const now = new Date()
-  for (let i = 1; i <= 6; i++) {
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + i, 1)
-    const monthStr = nextMonth.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-    currentAmount += averageMonthlySavings
-    forecastData.push({ month: monthStr, amount: currentAmount })
-  }
-
-  const name = profile.nickname || profile.full_name || 'there'
-
-  return { name, income, expenses, topCategories, goalLines, netWorth, averageMonthlySavings, forecastData }
+const SEVERITY_COLOR: Record<Severity, string> = {
+  info: '#6B98C9',
+  warning: '#C97B5A',
+  positive: '#5FA875',
 }
 
-function buildSystemPrompt(
-  ctx: ReturnType<typeof buildContext>,
-  userMessage: string,
-  history: Array<{ role: string; content: string }>,
-) {
-  const historyText = history.map((m) => `${m.role === 'user' ? 'User' : 'MALI'}: ${m.content}`).join('\n')
-
-  return `You are MALI — My AI for Life and Investments, the in-app financial guide for MILIKI, a Kenyan wealth-building app. Speak like a sharp, encouraging Kenyan financial advisor: reference M-Pesa, Sacco, NSE, and KES naturally. Every claim must be grounded in the user's real numbers below.
-
-User: ${ctx.name}
-This month so far: KES ${ctx.income.toLocaleString()} income, KES ${ctx.expenses.toLocaleString()} expenses
-Net worth (assets + portfolio at cost): KES ${ctx.netWorth.toLocaleString()}
-Historical Trajectory: Saving an average of KES ${ctx.averageMonthlySavings.toLocaleString()} per month over the last 90 days.
-Goals: ${ctx.goalLines || 'none set yet'}
-
-${historyText ? `\nRecent conversation:\n${historyText}\n` : ''}
-
-Reply conversationally in 3-5 sentences to the user's new message.
-
-User's new message: ${userMessage}`
+const INSIGHT_ICON: Record<InsightType, typeof Lightbulb> = {
+  spending_alert: TrendingDown,
+  goal_progress: Target,
+  recommendation: Lightbulb,
+  milestone: Trophy,
 }
 
-async function callGemini(prompt: string, apiKey: string): Promise<MaliResult> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseSchema: RESPONSE_SCHEMA,
-      },
-    }),
-  })
-
-  if (!res.ok) {
-    throw new Error(`Gemini request failed: ${res.status} ${await res.text()}`)
-  }
-
-  const data = (await res.json()) as any
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!text) throw new Error('Gemini returned no content')
-
-  return JSON.parse(text) as MaliResult
+const ACTION_ICON: Record<ActionType, typeof Wallet> = {
+  add_goal: Target,
+  log_transaction: Wallet,
+  view_portfolio: TrendingUp,
+  increase_savings: PiggyBank,
 }
 
-export const Route = createFileRoute('/api/mali/chat')({
-  server: {
-    handlers: {
-      POST: async ({ request }) => {
-        const authHeader = request.headers.get('Authorization')
-        if (!authHeader) {
-          return jsonResponse({ error: 'Missing Authorization header' }, 401)
-        }
+const ACTION_ROUTES: Record<ActionType, string> = {
+  add_goal: '/goals',
+  log_transaction: '/transactions',
+  view_portfolio: '/portfolio',
+  increase_savings: '/goals',
+}
 
-        const { SUPABASE_URL, SUPABASE_ANON_KEY, GEMINI_API_KEY } = process.env
-        if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
-          return jsonResponse({ error: 'Server misconfigured' }, 500)
-        }
+const QUICK_STARTS = [
+  'How am I doing on my goals?',
+  'Where did my money go this month?',
+  'What will my wealth look like in 6 months?',
+]
 
-        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-          global: { headers: { Authorization: authHeader } },
-          auth: { persistSession: false, autoRefreshToken: false },
-        })
+export function MaliChat() {
+  const router = useRouter()
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState('')
+  const [loadingHistory, setLoadingHistory] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
-        const { data: userData, error: userError } = await supabase.auth.getUser()
-        if (userError || !userData?.user) {
-          return jsonResponse({ error: 'Invalid or expired session' }, 401)
-        }
-        const userId = userData.user.id
+  useEffect(() => {
+    let active = true
 
-        let message: string
-        try {
-          const body = (await request.json()) as { message?: string }
-          message = body.message ?? ''
-          if (!message.trim()) throw new Error('empty message')
-        } catch {
-          return jsonResponse({ error: 'Request body must include a non-empty "message" string' }, 400)
-        }
+    async function loadHistory() {
+      const { data, error: fetchError } = await supabase
+        .from('mali_conversations')
+        .select('id, role, content, insights, created_at')
+        .order('created_at', { ascending: true })
+        .limit(50)
 
-        const { data: profile } = await supabase.from('profiles').select('full_name, nickname').eq('id', userId).single()
+      if (!active) return
 
-        await supabase.from('mali_conversations').insert({ user_id: userId, role: 'user', content: message })
+      if (fetchError) {
+        setError('Could not load your conversation history.')
+        setLoadingHistory(false)
+        return
+      }
 
-        const [{ data: goals }, { data: transactions }, { data: assets }, { data: portfolio }, { data: history }] =
-          await Promise.all([
-            supabase.from('goals').select('name, target_amount, saved_amount, target_date').eq('status', 'active'),
-            supabase
-              .from('transactions')
-              .select('type, amount, category, date')
-              .gte('date', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)),
-            supabase.from('assets').select('current_value'),
-            supabase.from('portfolio').select('total_shares, average_buy_price'),
-            supabase.from('mali_conversations').select('role, content').order('created_at', { ascending: false }).limit(10),
-          ])
+      setMessages(
+        (data ?? []).map((row: any) => ({
+          id: row.id,
+          role: row.role,
+          content: row.content,
+          insights: row.insights?.insights ?? [],
+          suggestedActions: row.insights?.suggested_actions ?? [],
+          forecast: row.insights?.forecast ?? [],
+        })),
+      )
+      setLoadingHistory(false)
+    }
 
-        const ctx = buildContext(
-          { full_name: profile?.full_name ?? null, nickname: profile?.nickname ?? null },
-          goals ?? [],
-          transactions ?? [],
-          assets ?? [],
-          portfolio ?? [],
-        )
+    loadHistory()
+    return () => { active = false }
+  }, [])
 
-        const prompt = buildSystemPrompt(ctx, message, (history ?? []).slice().reverse())
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+  }, [messages, sending])
 
-        let result: MaliResult
-        try {
-          result = await callGemini(prompt, GEMINI_API_KEY)
-        } catch (err) {
-          console.error('MALI Gemini error:', err)
-          result = {
-            reply: "I'm having trouble reaching my brain right now — try again in a moment.",
-            insights: [],
-            suggested_actions: [],
-          }
-        }
+  async function sendMessage(text: string) {
+    const trimmed = text.trim()
+    if (!trimmed || sending) return
 
-        // THE MAGIC OVERRIDE: If the user talks about the future, forcefully inject the chart!
-        const lowerMessage = message.toLowerCase()
-        const forecastTriggers = ['month', 'future', 'forecast', 'project', 'wealth', 'year', 'trajectory']
-        if (forecastTriggers.some(t => lowerMessage.includes(t))) {
-          result.forecast = ctx.forecastData
-        } else {
-          result.forecast = []
-        }
+    setInput('')
+    setError(null)
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content: trimmed }])
+    setSending(true)
 
-        await supabase.from('mali_conversations').insert({
-          user_id: userId,
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) throw new Error('No active session')
+
+      const res = await fetch('/api/mali/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ message: trimmed }),
+      })
+      if (!res.ok) throw new Error(`MALI request failed (${res.status})`)
+      const result = await res.json()
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
           role: 'assistant',
           content: result.reply,
-          insights: { insights: result.insights, suggested_actions: result.suggested_actions, forecast: result.forecast },
-        })
+          insights: result.insights ?? [],
+          suggestedActions: result.suggested_actions ?? [],
+          forecast: result.forecast ?? [],
+        },
+      ])
+    } catch {
+      setError("MALI couldn't respond just now — try again in a moment.")
+    } finally {
+      setSending(false)
+    }
+  }
 
-        const today = new Date().toISOString().slice(0, 10)
-        const { data: existingUsage } = await supabase.from('mali_usage').select('id, message_count').eq('user_id', userId).eq('usage_date', today).maybeSingle()
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden bg-[#0B0C0F]">
+      <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(rgba(212,175,106,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(212,175,106,0.03)_1px,transparent_1px)] bg-[size:32px_32px]" />
+      <EmberField />
 
-        if (existingUsage) {
-          await supabase.from('mali_usage').update({ message_count: existingUsage.message_count + 1 }).eq('id', existingUsage.id)
-        } else {
-          await supabase.from('mali_usage').insert({ user_id: userId, usage_date: today, message_count: 1 })
+      <div className="relative z-10 flex h-full flex-col">
+        <header className="flex flex-col border-b border-[#23242b]">
+          <div className="flex items-center gap-3 px-4 py-3">
+            <button
+              type="button"
+              onClick={() => router.history.back()}
+              className="flex size-8 items-center justify-center rounded-full text-[#9A9A9F] transition active:scale-90 hover:bg-white/5"
+            >
+              <ArrowLeft className="size-5" />
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="relative flex size-2.5 items-center justify-center">
+                <span className="radar-ping absolute inline-flex h-full w-full rounded-full" style={{ backgroundColor: GOLD }} />
+                <span className="relative inline-flex size-2.5 rounded-full" style={{ backgroundColor: GOLD }} />
+              </span>
+              <span className="font-serif text-lg tracking-wide" style={{ color: GOLD }}>
+                MALI
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+          {loadingHistory ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-[#9A9A9F]">
+              <Sparkles className="size-5 animate-pulse" style={{ color: GOLD }} />
+              <span className="text-sm">Loading your analytics trajectory...</span>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-5 px-6 text-center">
+              <Sparkles className="size-6" style={{ color: GOLD }} />
+              <p className="font-serif text-xl" style={{ color: GOLD }}>MALI Portfolio Intelligence</p>
+              <p className="max-w-xs text-sm leading-relaxed text-[#9A9A9F]">
+                Ask about future projections to view market scenario modeling.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {QUICK_STARTS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => sendMessage(q)}
+                    className="rounded-full border border-[#23242b] px-3 py-1.5 text-[13px] text-[#9A9A9F] transition active:scale-95 hover:border-[#D4AF6A]/40 hover:text-[#F1EEE6]"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((m) => <MessageBubble key={m.id} message={m} />)
+          )}
+
+          {sending && (
+            <div className="message-in flex items-end gap-2">
+              <Avatar />
+              <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm border border-[#23242b] bg-[#17181D] px-4 py-3">
+                <span className="dot-bounce size-1.5 rounded-full" style={{ backgroundColor: GOLD, animationDelay: '0ms' }} />
+                <span className="dot-bounce size-1.5 rounded-full" style={{ backgroundColor: GOLD, animationDelay: '150ms' }} />
+                <span className="dot-bounce size-1.5 rounded-full" style={{ backgroundColor: GOLD, animationDelay: '300ms' }} />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {error && <p className="px-4 pb-2 text-[12px] text-[#C97B5A]">{error}</p>}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            sendMessage(input)
+          }}
+          className="flex items-center gap-2 border-t border-[#23242b] bg-[#0B0C0F] px-4 py-3"
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask MALI to run financial projections..."
+            className="flex-1 rounded-full border border-[#23242b] bg-[#17181D] px-4 py-2.5 text-[15px] text-[#F1EEE6] placeholder-[#6b6b70] outline-none transition focus:border-[#D4AF6A]/60"
+          />
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full transition active:scale-90 disabled:opacity-40"
+            style={{ backgroundColor: GOLD }}
+          >
+            <Send className="size-4 text-[#0B0C0F]" />
+          </button>
+        </form>
+      </div>
+
+      <style>{`
+        @media (prefers-reduced-motion: no-preference) {
+          .radar-ping { animation: radar-ping 2.4s cubic-bezier(0,0,0.2,1) infinite; }
+          @keyframes radar-ping { 0% { transform: scale(1); opacity: 0.6; } 75%, 100% { transform: scale(2.6); opacity: 0; } }
+          .message-in { animation: message-in 0.22s ease-out; }
+          @keyframes message-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+          .dot-bounce { animation: dot-bounce 1.1s ease-in-out infinite; }
+          @keyframes dot-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-3px); opacity: 1; } }
         }
+      `}</style>
+    </div>
+  )
+}
 
-        return jsonResponse(result)
-      },
-    },
-  },
-})
+function EmberField() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    let width = (canvas.width = canvas.offsetWidth)
+    let height = (canvas.height = canvas.offsetHeight)
+    const embers = Array.from({ length: 15 }, () => ({
+      x: Math.random() * width, y: Math.random() * height, r: 0.8 + Math.random(),
+      speed: 0.1 + Math.random() * 0.2, alpha: 0.1 + Math.random() * 0.2,
+    }))
+    let frame: number
+    function tick() {
+      ctx.clearRect(0, 0, width, height)
+      for (const e of embers) {
+        e.y -= e.speed
+        if (e.y < -4) { e.y = height + 4; e.x = Math.random() * width }
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fillStyle = `rgba(212,175,106,${e.alpha})`; ctx.fill()
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-40" />
+}
+
+function Avatar() {
+  return (
+    <div className="flex size-6 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${GOLD}22` }}>
+      <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+    </div>
+  )
+}
+
+// PREMIUM CUSTOM FINANCIAL ANALYTICAL TOOLTIP
+function CustomTooltip({ active, payload }: any) {
+  if (!active || !payload || !payload.length) return null
+
+  // Find targeted data records
+  const data = payload[0].payload as ForecastPoint
+
+  return (
+    <div className="rounded-xl border border-[#23242b] bg-[#0E1015]/95 p-3 shadow-xl backdrop-blur-md min-w-[190px]">
+      <p className="text-[11px] font-semibold text-[#9A9A9F] uppercase tracking-wider mb-2">{data.month} Forecast</p>
+      <div className="space-y-1.5 text-[13px]">
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#9A9A9F]">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: EMERALD }} /> Optimistic
+          </span>
+          <span className="font-mono font-medium text-[#F1EEE6]">KES {data.optimistic.toLocaleString()}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#9A9A9F]">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} /> Expected
+          </span>
+          <span className="font-mono font-medium text-[#F1EEE6]">KES {data.expected.toLocaleString()}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#9A9A9F]">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: COPPER }} /> Conservative
+          </span>
+          <span className="font-mono font-medium text-[#F1EEE6]">KES {data.conservative.toLocaleString()}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MessageBubble({ message }: { message: ChatMessage }) {
+  const router = useRouter()
+  const isUser = message.role === 'user'
+
+  if (isUser) {
+    return (
+      <div className="message-in ml-auto max-w-[80%] rounded-2xl rounded-br-sm px-4 py-2.5 text-[15px] leading-relaxed bg-[#D4AF6A] text-[#0B0C0F]">
+        {message.content}
+      </div>
+    )
+  }
+
+  return (
+    <div className="message-in space-y-3">
+      <div className="flex items-end gap-2">
+        <Avatar />
+        <div className="mr-auto max-w-[85%] rounded-2xl rounded-bl-sm border border-[#23242b] bg-[#17181D] px-4 py-2.5 text-[15px] leading-relaxed text-[#F1EEE6]">
+          {message.content}
+        </div>
+      </div>
+
+      {/* MULTI-SCENARIO FINANCIAL FORECAST GRAPH */}
+      {!!message.forecast?.length && (
+        <div className="ml-8 mt-1 w-[90%] max-w-lg rounded-2xl border border-[#23242b] bg-[#14151B] p-4 shadow-2xl">
+          <div className="mb-4 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] font-medium tracking-wide text-[#F1EEE6]">Wealth Trajectory Modeling</p>
+            {/* Legend indicators */}
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#9A9A9F]">
+              <span className="flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: EMERALD }} /> Optimistic</span>
+              <span className="flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} /> Expected</span>
+              <span className="flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: COPPER }} /> Conservative</span>
+            </div>
+          </div>
+          
+          <div className="h-[210px] w-full pr-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={message.forecast} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                <CartesianGrid stroke="#1F2026" strokeDasharray="4 4" vertical={false} />
+                <XAxis dataKey="month" stroke="#52535A" fontSize={11} tickLine={false} axisLine={false} tickMargin={8} />
+                <YAxis 
+                  stroke="#52535A" 
+                  fontSize={10} 
+                  tickLine={false} 
+                  axisLine={false}
+                  tickFormatter={(val) => val >= 1000000 ? `${(val / 1000000).toFixed(1)}M` : val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#23242b', strokeWidth: 1 }} />
+                
+                {/* 3 Analytics Trajectory Lines */}
+                <Line type="monotone" dataKey="optimistic" stroke={EMERALD} strokeWidth={1.5} dot={false} activeDot={{ r: 4 }} />
+                <Line type="monotone" dataKey="expected" stroke={GOLD} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                <Line type="monotone" dataKey="conservative" stroke={COPPER} strokeWidth={1.5} strokeDasharray="3 3" dot={false} activeDot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {!!message.insights?.length && (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pl-8">
+          {message.insights.map((insight, i) => {
+            const Icon = INSIGHT_ICON[insight.type] ?? Lightbulb
+            const color = SEVERITY_COLOR[insight.severity] ?? SEVERITY_COLOR.info
+            return (
+              <div key={i} className="relative w-[180px] shrink-0 overflow-hidden rounded-xl border border-[#23242b] bg-[#17181D] p-3">
+                <span className="absolute left-0 top-0 h-full w-[3px]" style={{ backgroundColor: color }} />
+                <Icon className="mb-1.5 size-4" style={{ color }} />
+                <p className="text-[13px] font-medium text-[#F1EEE6]">{insight.title}</p>
+                <p className="mt-0.5 line-clamp-3 text-[12px] text-[#9A9A9F]">{insight.detail}</p>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {!!message.suggestedActions?.length && (
+        <div className="flex flex-wrap gap-2 pl-8">
+          {message.suggestedActions.map((action, i) => {
+            const Icon = ACTION_ICON[action.action_type] ?? Sparkles
+            return (
+              <button key={i} type="button" onClick={() => router.navigate({ to: ACTION_ROUTES[action.action_type] ?? '/' })} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition active:scale-95 hover:bg-white/5" style={{ borderColor: `${GOLD}44`, color: GOLD }}>
+                <Icon className="size-3.5" />
+                {action.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
