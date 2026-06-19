@@ -33,7 +33,7 @@ import {
   Trophy,
   Wallet,
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase' // VERIFY: replace with your actual client path if different
+import { supabase } from '@/integrations/supabase/client' // VERIFY: replace with your actual client path if different
 
 type InsightType = 'spending_alert' | 'goal_progress' | 'recommendation' | 'milestone'
 type Severity = 'info' | 'warning' | 'positive'
