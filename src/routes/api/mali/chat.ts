@@ -44,8 +44,8 @@ const RESPONSE_SCHEMA = {
       items: {
         type: 'OBJECT',
         properties: {
-          month: { type: 'STRING', description: "Short month and year, e.g., 'Jul 2026'" },
-          amount: { type: 'NUMBER', description: "Predicted net worth for this month" },
+          month: { type: 'STRING' },
+          amount: { type: 'NUMBER' },
         },
         required: ['month', 'amount'],
       },
@@ -82,11 +82,10 @@ function buildContext(
   const thisMonth = monthKey(new Date().toISOString())
   const monthTx = transactions.filter((t) => monthKey(t.date) === thisMonth)
   
-  // Current month stats
   const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const expenses = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
 
-  // 90-day trajectory (for forecasting)
+  // Calculate Average Monthly Savings
   const ninetyDaysIncome = transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const ninetyDaysExpenses = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
   const averageMonthlySavings = Math.round((ninetyDaysIncome - ninetyDaysExpenses) / 3)
@@ -114,9 +113,20 @@ function buildContext(
   const portfolioTotal = portfolio.reduce((s, p) => s + Number(p.total_shares) * Number(p.average_buy_price), 0)
   const netWorth = assetTotal + portfolioTotal
 
+  // PRE-CALCULATE THE EXACT 6-MONTH MATH FOR THE AI
+  const forecastData = []
+  let currentAmount = netWorth
+  const now = new Date()
+  for (let i = 1; i <= 6; i++) {
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + i, 1)
+    const monthStr = nextMonth.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+    currentAmount += averageMonthlySavings
+    forecastData.push({ month: monthStr, amount: currentAmount })
+  }
+
   const name = profile.nickname || profile.full_name || 'there'
 
-  return { name, income, expenses, topCategories, goalLines, netWorth, averageMonthlySavings }
+  return { name, income, expenses, topCategories, goalLines, netWorth, averageMonthlySavings, forecastData }
 }
 
 function buildSystemPrompt(
@@ -129,15 +139,18 @@ function buildSystemPrompt(
   return `You are MALI — My AI for Life and Investments, the in-app financial guide for MILIKI, a Kenyan wealth-building app. Speak like a sharp, encouraging Kenyan financial advisor: reference M-Pesa, Sacco, NSE, and KES naturally. Every claim must be grounded in the user's real numbers below.
 
 User: ${ctx.name}
-This month so far: KES ${ctx.income.toLocaleString()} income, KES ${ctx.expenses.toLocaleString()} expenses${ctx.topCategories ? `, top spending: ${ctx.topCategories}` : ''}
+This month so far: KES ${ctx.income.toLocaleString()} income, KES ${ctx.expenses.toLocaleString()} expenses
 Net worth (assets + portfolio at cost): KES ${ctx.netWorth.toLocaleString()}
-Historical Trajectory: Saving an average of KES ${ctx.averageMonthlySavings.toLocaleString()} per month over the last 90 days.
+Historical Trajectory: Saving an average of KES ${ctx.averageMonthlySavings.toLocaleString()} per month.
 Goals: ${ctx.goalLines || 'none set yet'}
+
+PRE-CALCULATED MATH PROJECTION:
+${JSON.stringify(ctx.forecastData)}
 
 ${historyText ? `\nRecent conversation:\n${historyText}\n` : ''}
 
 Reply conversationally in 3-5 sentences to the user's new message.
-IMPORTANT FORECAST RULE: If the user asks about the future, projecting their wealth, or if seeing their trajectory would be motivating, populate the "forecast" array with exactly 6 months of predicted net worth data (start with current net worth and add the Historical Trajectory average each month). If a forecast is not relevant, return an empty array [] for "forecast".
+IMPORTANT FORECAST RULE: If the user asks about the future or their wealth projection, you MUST copy the exact JSON array from the "PRE-CALCULATED MATH PROJECTION" above and output it perfectly into your "forecast" field. Do not try to change the numbers. If they don't ask for a forecast, leave it empty: [].
 
 User's new message: ${userMessage}`
 }
@@ -210,7 +223,6 @@ export const Route = createFileRoute('/api/mali/chat')({
         const [{ data: goals }, { data: transactions }, { data: assets }, { data: portfolio }, { data: history }] =
           await Promise.all([
             supabase.from('goals').select('name, target_amount, saved_amount, target_date').eq('status', 'active'),
-            // Changed from 30 days to 90 days to calculate a better average trajectory
             supabase
               .from('transactions')
               .select('type, amount, category, date')
@@ -243,7 +255,6 @@ export const Route = createFileRoute('/api/mali/chat')({
           }
         }
 
-        // Save the forecast inside the insights JSONB block so history loading works perfectly
         await supabase.from('mali_conversations').insert({
           user_id: userId,
           role: 'assistant',
