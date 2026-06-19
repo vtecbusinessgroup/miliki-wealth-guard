@@ -50,7 +50,7 @@ const RESPONSE_SCHEMA = {
           label: { type: 'STRING' },
           action_type: {
             type: 'STRING',
-            enum: ['add_goal', 'log_transaction', 'view_portfolio', 'increase_savings', 'upgrade_plan'],
+            enum: ['add_goal', 'log_transaction', 'view_portfolio', 'increase_savings'],
           },
         },
         required: ['label', 'action_type'],
@@ -202,30 +202,12 @@ export const Route = createFileRoute('/api/mali/chat')({
 
         const { data: profile } = await supabase
           .from('profiles')
-          .select('plan, full_name, nickname')
+          .select('full_name, nickname')
           .eq('id', userId)
           .single()
 
-        const plan = profile?.plan ?? 'starter'
-
         // Log the user's message regardless of tier.
         await supabase.from('mali_conversations').insert({ user_id: userId, role: 'user', content: message })
-
-        if (plan === 'starter') {
-          const upsell: MaliResult = {
-            reply:
-              "Full MALI conversations are a Premium feature — but here's a quick tip in the meantime: track every M-Pesa transaction this week so we can spot your biggest savings opportunity together.",
-            insights: [],
-            suggested_actions: [{ label: 'Upgrade to Premium for full MALI conversations', action_type: 'upgrade_plan' }],
-          }
-          await supabase.from('mali_conversations').insert({
-            user_id: userId,
-            role: 'assistant',
-            content: upsell.reply,
-            insights: { insights: upsell.insights, suggested_actions: upsell.suggested_actions },
-          })
-          return jsonResponse({ ...upsell, upgrade_required: true })
-        }
 
         const [{ data: goals }, { data: transactions }, { data: assets }, { data: portfolio }, { data: history }] =
           await Promise.all([
