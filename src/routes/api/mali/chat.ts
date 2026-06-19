@@ -5,6 +5,8 @@ import { createClient } from '@supabase/supabase-js'
 
 const GEMINI_MODEL = 'gemini-2.5-flash-lite'
 
+// Notice we removed 'forecast' from Gemini's schema. 
+// We won't trust the AI to do the math anymore; we'll do it ourselves!
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -39,26 +41,15 @@ const RESPONSE_SCHEMA = {
         required: ['label', 'action_type'],
       },
     },
-    forecast: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          month: { type: 'STRING' },
-          amount: { type: 'NUMBER' },
-        },
-        required: ['month', 'amount'],
-      },
-    },
   },
-  required: ['reply', 'insights', 'suggested_actions', 'forecast'],
+  required: ['reply', 'insights', 'suggested_actions'],
 }
 
 type MaliResult = {
   reply: string
   insights: Array<{ type: string; title: string; detail: string; severity: string }>
   suggested_actions: Array<{ label: string; action_type: string }>
-  forecast: Array<{ month: string; amount: number }>
+  forecast?: Array<{ month: string; amount: number }> // We will attach this manually
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -85,7 +76,7 @@ function buildContext(
   const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const expenses = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
 
-  // Calculate Average Monthly Savings
+  // 90-day Trajectory
   const ninetyDaysIncome = transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const ninetyDaysExpenses = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
   const averageMonthlySavings = Math.round((ninetyDaysIncome - ninetyDaysExpenses) / 3)
@@ -113,7 +104,7 @@ function buildContext(
   const portfolioTotal = portfolio.reduce((s, p) => s + Number(p.total_shares) * Number(p.average_buy_price), 0)
   const netWorth = assetTotal + portfolioTotal
 
-  // PRE-CALCULATE THE EXACT 6-MONTH MATH FOR THE AI
+  // PRE-CALCULATE THE EXACT 6-MONTH MATH ON THE SERVER
   const forecastData = []
   let currentAmount = netWorth
   const now = new Date()
@@ -141,16 +132,12 @@ function buildSystemPrompt(
 User: ${ctx.name}
 This month so far: KES ${ctx.income.toLocaleString()} income, KES ${ctx.expenses.toLocaleString()} expenses
 Net worth (assets + portfolio at cost): KES ${ctx.netWorth.toLocaleString()}
-Historical Trajectory: Saving an average of KES ${ctx.averageMonthlySavings.toLocaleString()} per month.
+Historical Trajectory: Saving an average of KES ${ctx.averageMonthlySavings.toLocaleString()} per month over the last 90 days.
 Goals: ${ctx.goalLines || 'none set yet'}
-
-PRE-CALCULATED MATH PROJECTION:
-${JSON.stringify(ctx.forecastData)}
 
 ${historyText ? `\nRecent conversation:\n${historyText}\n` : ''}
 
 Reply conversationally in 3-5 sentences to the user's new message.
-IMPORTANT FORECAST RULE: If the user asks about the future or their wealth projection, you MUST copy the exact JSON array from the "PRE-CALCULATED MATH PROJECTION" above and output it perfectly into your "forecast" field. Do not try to change the numbers. If they don't ask for a forecast, leave it empty: [].
 
 User's new message: ${userMessage}`
 }
@@ -251,8 +238,16 @@ export const Route = createFileRoute('/api/mali/chat')({
             reply: "I'm having trouble reaching my brain right now — try again in a moment.",
             insights: [],
             suggested_actions: [],
-            forecast: []
           }
+        }
+
+        // THE MAGIC OVERRIDE: If the user talks about the future, forcefully inject the chart!
+        const lowerMessage = message.toLowerCase()
+        const forecastTriggers = ['month', 'future', 'forecast', 'project', 'wealth', 'year', 'trajectory']
+        if (forecastTriggers.some(t => lowerMessage.includes(t))) {
+          result.forecast = ctx.forecastData
+        } else {
+          result.forecast = []
         }
 
         await supabase.from('mali_conversations').insert({
