@@ -1,21 +1,4 @@
 // File location in your repo: src/routes/api/mali/chat.ts
-// (adjust the "src/routes" prefix if your project uses a different root, e.g. "app/routes")
-//
-// MALI — My AI for Life & Investments
-// POST /api/mali/chat
-//
-// Required Worker env vars/secrets — set these on the miliki-wealth-guard Worker
-// (Cloudflare dashboard → Workers → miliki-wealth-guard → Settings → Variables,
-// or `wrangler secret put NAME`):
-//   SUPABASE_URL       e.g. https://bqeffpcdryvdurfzkjyu.supabase.co
-//   SUPABASE_ANON_KEY  the project's anon/publishable key
-//   GEMINI_API_KEY     secret — this is separate from the one already set in Supabase
-//
-// Env vars are read via process.env inside the request handler (not at module scope —
-// on Workers, module-scope process.env reads happen before the env exists and are
-// undefined). This project doesn't have @cloudflare/vite-plugin installed, so the
-// cloudflare:workers binding import isn't available — process.env is the working
-// alternative here, backed by nodejs_compat in wrangler.jsonc.
 
 import { createFileRoute } from '@tanstack/react-router'
 import { createClient } from '@supabase/supabase-js'
@@ -56,14 +39,26 @@ const RESPONSE_SCHEMA = {
         required: ['label', 'action_type'],
       },
     },
+    forecast: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          month: { type: 'STRING', description: "Short month and year, e.g., 'Jul 2026'" },
+          amount: { type: 'NUMBER', description: "Predicted net worth for this month" },
+        },
+        required: ['month', 'amount'],
+      },
+    },
   },
-  required: ['reply', 'insights', 'suggested_actions'],
+  required: ['reply', 'insights', 'suggested_actions', 'forecast'],
 }
 
 type MaliResult = {
   reply: string
   insights: Array<{ type: string; title: string; detail: string; severity: string }>
   suggested_actions: Array<{ label: string; action_type: string }>
+  forecast: Array<{ month: string; amount: number }>
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -86,8 +81,15 @@ function buildContext(
 ) {
   const thisMonth = monthKey(new Date().toISOString())
   const monthTx = transactions.filter((t) => monthKey(t.date) === thisMonth)
+  
+  // Current month stats
   const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const expenses = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
+
+  // 90-day trajectory (for forecasting)
+  const ninetyDaysIncome = transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
+  const ninetyDaysExpenses = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
+  const averageMonthlySavings = Math.round((ninetyDaysIncome - ninetyDaysExpenses) / 3)
 
   const byCategory = new Map<string, number>()
   for (const t of monthTx) {
@@ -109,13 +111,12 @@ function buildContext(
     .join('; ')
 
   const assetTotal = assets.reduce((s, a) => s + Number(a.current_value), 0)
-  // Note: uses cost basis (shares x average buy price), since portfolio has no live price column yet.
   const portfolioTotal = portfolio.reduce((s, p) => s + Number(p.total_shares) * Number(p.average_buy_price), 0)
   const netWorth = assetTotal + portfolioTotal
 
   const name = profile.nickname || profile.full_name || 'there'
 
-  return { name, income, expenses, topCategories, goalLines, netWorth }
+  return { name, income, expenses, topCategories, goalLines, netWorth, averageMonthlySavings }
 }
 
 function buildSystemPrompt(
@@ -125,14 +126,18 @@ function buildSystemPrompt(
 ) {
   const historyText = history.map((m) => `${m.role === 'user' ? 'User' : 'MALI'}: ${m.content}`).join('\n')
 
-  return `You are MALI — My AI for Life and Investments, the in-app financial guide for MILIKI, a Kenyan wealth-building app. Speak like a sharp, encouraging Kenyan financial advisor: reference M-Pesa, Sacco, NSE, and KES naturally where relevant — never as a generic global finance bot. Every claim must be grounded in the user's real numbers below; never give generic advice.
+  return `You are MALI — My AI for Life and Investments, the in-app financial guide for MILIKI, a Kenyan wealth-building app. Speak like a sharp, encouraging Kenyan financial advisor: reference M-Pesa, Sacco, NSE, and KES naturally. Every claim must be grounded in the user's real numbers below.
 
 User: ${ctx.name}
 This month so far: KES ${ctx.income.toLocaleString()} income, KES ${ctx.expenses.toLocaleString()} expenses${ctx.topCategories ? `, top spending: ${ctx.topCategories}` : ''}
-Goals: ${ctx.goalLines || 'none set yet'}
 Net worth (assets + portfolio at cost): KES ${ctx.netWorth.toLocaleString()}
+Historical Trajectory: Saving an average of KES ${ctx.averageMonthlySavings.toLocaleString()} per month over the last 90 days.
+Goals: ${ctx.goalLines || 'none set yet'}
+
 ${historyText ? `\nRecent conversation:\n${historyText}\n` : ''}
-Reply conversationally in 3-5 sentences to the user's new message below. Then separately surface structured insights and suggested actions the UI can render as cards.
+
+Reply conversationally in 3-5 sentences to the user's new message.
+IMPORTANT FORECAST RULE: If the user asks about the future, projecting their wealth, or if seeing their trajectory would be motivating, populate the "forecast" array with exactly 6 months of predicted net worth data (start with current net worth and add the Historical Trajectory average each month). If a forecast is not relevant, return an empty array [] for "forecast".
 
 User's new message: ${userMessage}`
 }
@@ -175,11 +180,9 @@ export const Route = createFileRoute('/api/mali/chat')({
 
         const { SUPABASE_URL, SUPABASE_ANON_KEY, GEMINI_API_KEY } = process.env
         if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
-          return jsonResponse({ error: 'Server misconfigured: missing required environment variables' }, 500)
+          return jsonResponse({ error: 'Server misconfigured' }, 500)
         }
 
-        // Forward the user's own Supabase access token so every query below
-        // runs as that user — RLS (auth.uid() = user_id) does the rest.
         const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
           global: { headers: { Authorization: authHeader } },
           auth: { persistSession: false, autoRefreshToken: false },
@@ -200,29 +203,21 @@ export const Route = createFileRoute('/api/mali/chat')({
           return jsonResponse({ error: 'Request body must include a non-empty "message" string' }, 400)
         }
 
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('full_name, nickname')
-          .eq('id', userId)
-          .single()
+        const { data: profile } = await supabase.from('profiles').select('full_name, nickname').eq('id', userId).single()
 
-        // Log the user's message regardless of tier.
         await supabase.from('mali_conversations').insert({ user_id: userId, role: 'user', content: message })
 
         const [{ data: goals }, { data: transactions }, { data: assets }, { data: portfolio }, { data: history }] =
           await Promise.all([
             supabase.from('goals').select('name, target_amount, saved_amount, target_date').eq('status', 'active'),
+            // Changed from 30 days to 90 days to calculate a better average trajectory
             supabase
               .from('transactions')
               .select('type, amount, category, date')
-              .gte('date', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)),
+              .gte('date', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)),
             supabase.from('assets').select('current_value'),
             supabase.from('portfolio').select('total_shares, average_buy_price'),
-            supabase
-              .from('mali_conversations')
-              .select('role, content')
-              .order('created_at', { ascending: false })
-              .limit(10),
+            supabase.from('mali_conversations').select('role, content').order('created_at', { ascending: false }).limit(10),
           ])
 
         const ctx = buildContext(
@@ -241,34 +236,26 @@ export const Route = createFileRoute('/api/mali/chat')({
         } catch (err) {
           console.error('MALI Gemini error:', err)
           result = {
-            reply: "I'm having trouble reaching my brain right now — try again in a moment. Your message was saved.",
+            reply: "I'm having trouble reaching my brain right now — try again in a moment.",
             insights: [],
             suggested_actions: [],
+            forecast: []
           }
         }
 
+        // Save the forecast inside the insights JSONB block so history loading works perfectly
         await supabase.from('mali_conversations').insert({
           user_id: userId,
           role: 'assistant',
           content: result.reply,
-          insights: { insights: result.insights, suggested_actions: result.suggested_actions },
+          insights: { insights: result.insights, suggested_actions: result.suggested_actions, forecast: result.forecast },
         })
 
-        // mali_usage has no unique constraint on (user_id, usage_date), so this is a
-        // manual select-then-write rather than an upsert.
         const today = new Date().toISOString().slice(0, 10)
-        const { data: existingUsage } = await supabase
-          .from('mali_usage')
-          .select('id, message_count')
-          .eq('user_id', userId)
-          .eq('usage_date', today)
-          .maybeSingle()
+        const { data: existingUsage } = await supabase.from('mali_usage').select('id, message_count').eq('user_id', userId).eq('usage_date', today).maybeSingle()
 
         if (existingUsage) {
-          await supabase
-            .from('mali_usage')
-            .update({ message_count: existingUsage.message_count + 1 })
-            .eq('id', existingUsage.id)
+          await supabase.from('mali_usage').update({ message_count: existingUsage.message_count + 1 }).eq('id', existingUsage.id)
         } else {
           await supabase.from('mali_usage').insert({ user_id: userId, usage_date: today, message_count: 1 })
         }
