@@ -14,7 +14,7 @@ import {
   Trophy,
   Wallet,
 } from 'lucide-react'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { supabase } from '@/integrations/supabase/client'
 
 type InsightType = 'spending_alert' | 'goal_progress' | 'recommendation' | 'milestone'
@@ -33,16 +33,26 @@ interface SuggestedAction {
   action_type: ActionType
 }
 
+interface ForecastPoint {
+  month: string
+  expected: number
+  conservative: number
+  optimistic: number
+}
+
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
   insights?: Insight[]
   suggestedActions?: SuggestedAction[]
-  forecast?: Array<{ month: string; amount: number }>
+  forecast?: ForecastPoint[]
 }
 
 const GOLD = '#D4AF6A'
+const EMERALD = '#5FA875'
+const COPPER = '#C97B5A'
+
 const SEVERITY_COLOR: Record<Severity, string> = {
   info: '#6B98C9',
   warning: '#C97B5A',
@@ -117,9 +127,7 @@ export function MaliChat() {
     }
 
     loadHistory()
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -168,8 +176,7 @@ export function MaliChat() {
 
   return (
     <div className="relative flex h-screen flex-col overflow-hidden bg-[#0B0C0F]">
-      <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(rgba(212,175,106,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(212,175,106,0.05)_1px,transparent_1px)] bg-[size:28px_28px]" />
-      <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(circle_at_50%_0%,rgba(212,175,106,0.08),transparent_60%)]" />
+      <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(rgba(212,175,106,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(212,175,106,0.03)_1px,transparent_1px)] bg-[size:32px_32px]" />
       <EmberField />
 
       <div className="relative z-10 flex h-full flex-col">
@@ -192,23 +199,20 @@ export function MaliChat() {
               </span>
             </div>
           </div>
-          <div className="relative h-[2px] w-full overflow-hidden bg-[#1c1d22]">
-            <div className="ticker-shimmer absolute inset-0" />
-          </div>
         </header>
 
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
           {loadingHistory ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-[#9A9A9F]">
               <Sparkles className="size-5 animate-pulse" style={{ color: GOLD }} />
-              <span className="text-sm">Loading your conversation...</span>
+              <span className="text-sm">Loading your analytics trajectory...</span>
             </div>
           ) : messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-5 px-6 text-center">
               <Sparkles className="size-6" style={{ color: GOLD }} />
-              <p className="font-serif text-xl" style={{ color: GOLD }}>MALI</p>
+              <p className="font-serif text-xl" style={{ color: GOLD }}>MALI Portfolio Intelligence</p>
               <p className="max-w-xs text-sm leading-relaxed text-[#9A9A9F]">
-                Tell me what's on your mind about money, and I'll ground it in your real numbers.
+                Ask about future projections to view market scenario modeling.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {QUICK_STARTS.map((q) => (
@@ -251,8 +255,8 @@ export function MaliChat() {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask MALI about your money..."
-            className="flex-1 rounded-full border border-[#23242b] bg-[#17181D] px-4 py-2.5 text-[15px] text-[#F1EEE6] placeholder-[#6b6b70] outline-none transition focus:border-[#D4AF6A]/60 focus:shadow-[0_0_0_3px_rgba(212,175,106,0.12)]"
+            placeholder="Ask MALI to run financial projections..."
+            className="flex-1 rounded-full border border-[#23242b] bg-[#17181D] px-4 py-2.5 text-[15px] text-[#F1EEE6] placeholder-[#6b6b70] outline-none transition focus:border-[#D4AF6A]/60"
           />
           <button
             type="submit"
@@ -269,14 +273,10 @@ export function MaliChat() {
         @media (prefers-reduced-motion: no-preference) {
           .radar-ping { animation: radar-ping 2.4s cubic-bezier(0,0,0.2,1) infinite; }
           @keyframes radar-ping { 0% { transform: scale(1); opacity: 0.6; } 75%, 100% { transform: scale(2.6); opacity: 0; } }
-          .ticker-shimmer { width: 40%; background: linear-gradient(90deg, transparent, rgba(212,175,106,0.9), transparent); animation: ticker-move 3.2s linear infinite; }
-          @keyframes ticker-move { 0% { transform: translateX(-120%); } 100% { transform: translateX(280%); } }
-          .message-in { animation: message-in 0.28s ease-out; }
-          @keyframes message-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-          .insight-in { animation: insight-in 0.32s ease-out both; }
-          @keyframes insight-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+          .message-in { animation: message-in 0.22s ease-out; }
+          @keyframes message-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
           .dot-bounce { animation: dot-bounce 1.1s ease-in-out infinite; }
-          @keyframes dot-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-4px); opacity: 1; } }
+          @keyframes dot-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-3px); opacity: 1; } }
         }
       `}</style>
     </div>
@@ -292,37 +292,64 @@ function EmberField() {
     if (!ctx) return
     let width = (canvas.width = canvas.offsetWidth)
     let height = (canvas.height = canvas.offsetHeight)
-    const onResize = () => { width = canvas.width = canvas.offsetWidth; height = canvas.height = canvas.offsetHeight }
-    window.addEventListener('resize', onResize)
-    const embers = Array.from({ length: 26 }, () => ({
-      x: Math.random() * width, y: Math.random() * height, r: 0.6 + Math.random() * 1.6,
-      speed: 0.15 + Math.random() * 0.35, drift: (Math.random() - 0.5) * 0.2, alpha: 0.15 + Math.random() * 0.35,
+    const embers = Array.from({ length: 15 }, () => ({
+      x: Math.random() * width, y: Math.random() * height, r: 0.8 + Math.random(),
+      speed: 0.1 + Math.random() * 0.2, alpha: 0.1 + Math.random() * 0.2,
     }))
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduceMotion) {
-      for (const e of embers) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fillStyle = `rgba(212,175,106,${e.alpha})`; ctx.fill() }
-      return () => window.removeEventListener('resize', onResize)
-    }
     let frame: number
     function tick() {
       ctx.clearRect(0, 0, width, height)
       for (const e of embers) {
-        e.y -= e.speed; e.x += e.drift
+        e.y -= e.speed
         if (e.y < -4) { e.y = height + 4; e.x = Math.random() * width }
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fillStyle = `rgba(212,175,106,${e.alpha})`; ctx.fill()
       }
       frame = requestAnimationFrame(tick)
     }
     tick()
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', onResize) }
+    return () => cancelAnimationFrame(frame)
   }, [])
-  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-70" />
+  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-40" />
 }
 
 function Avatar() {
   return (
-    <div className="flex size-6 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${GOLD}33` }}>
-      <span className="size-2 animate-pulse rounded-full" style={{ backgroundColor: GOLD }} />
+    <div className="flex size-6 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${GOLD}22` }}>
+      <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+    </div>
+  )
+}
+
+// PREMIUM CUSTOM FINANCIAL ANALYTICAL TOOLTIP
+function CustomTooltip({ active, payload }: any) {
+  if (!active || !payload || !payload.length) return null
+
+  // Find targeted data records
+  const data = payload[0].payload as ForecastPoint
+
+  return (
+    <div className="rounded-xl border border-[#23242b] bg-[#0E1015]/95 p-3 shadow-xl backdrop-blur-md min-w-[190px]">
+      <p className="text-[11px] font-semibold text-[#9A9A9F] uppercase tracking-wider mb-2">{data.month} Forecast</p>
+      <div className="space-y-1.5 text-[13px]">
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#9A9A9F]">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: EMERALD }} /> Optimistic
+          </span>
+          <span className="font-mono font-medium text-[#F1EEE6]">KES {data.optimistic.toLocaleString()}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#9A9A9F]">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} /> Expected
+          </span>
+          <span className="font-mono font-medium text-[#F1EEE6]">KES {data.expected.toLocaleString()}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#9A9A9F]">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: COPPER }} /> Conservative
+          </span>
+          <span className="font-mono font-medium text-[#F1EEE6]">KES {data.conservative.toLocaleString()}</span>
+        </div>
+      </div>
     </div>
   )
 }
@@ -333,14 +360,14 @@ function MessageBubble({ message }: { message: ChatMessage }) {
 
   if (isUser) {
     return (
-      <div className="message-in ml-auto max-w-[80%] rounded-2xl rounded-br-sm px-4 py-2.5 text-[15px] leading-relaxed" style={{ backgroundColor: GOLD, color: '#0B0C0F' }}>
+      <div className="message-in ml-auto max-w-[80%] rounded-2xl rounded-br-sm px-4 py-2.5 text-[15px] leading-relaxed bg-[#D4AF6A] text-[#0B0C0F]">
         {message.content}
       </div>
     )
   }
 
   return (
-    <div className="message-in space-y-2">
+    <div className="message-in space-y-3">
       <div className="flex items-end gap-2">
         <Avatar />
         <div className="mr-auto max-w-[85%] rounded-2xl rounded-bl-sm border border-[#23242b] bg-[#17181D] px-4 py-2.5 text-[15px] leading-relaxed text-[#F1EEE6]">
@@ -348,27 +375,40 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         </div>
       </div>
 
-      {/* NEW FORECAST CHART UI */}
+      {/* MULTI-SCENARIO FINANCIAL FORECAST GRAPH */}
       {!!message.forecast?.length && (
-        <div className="ml-8 mt-2 h-[200px] w-[85%] max-w-md rounded-2xl border border-[#23242b] bg-[#17181D] p-4 pr-6">
-          <p className="mb-4 text-[13px] font-medium tracking-wide text-[#D4AF6A]">6-Month Wealth Projection</p>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={message.forecast}>
-              <defs>
-                <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#D4AF6A" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#D4AF6A" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="month" stroke="#9A9A9F" fontSize={11} tickLine={false} axisLine={false} />
-              <Tooltip 
-                contentStyle={{ backgroundColor: '#0B0C0F', borderColor: '#23242b', borderRadius: '8px', fontSize: '13px' }}
-                itemStyle={{ color: '#D4AF6A' }}
-                formatter={(value: number) => [`KES ${value.toLocaleString()}`, 'Net Worth']}
-              />
-              <Area type="monotone" dataKey="amount" stroke="#D4AF6A" fillOpacity={1} fill="url(#colorAmount)" />
-            </AreaChart>
-          </ResponsiveContainer>
+        <div className="ml-8 mt-1 w-[90%] max-w-lg rounded-2xl border border-[#23242b] bg-[#14151B] p-4 shadow-2xl">
+          <div className="mb-4 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] font-medium tracking-wide text-[#F1EEE6]">Wealth Trajectory Modeling</p>
+            {/* Legend indicators */}
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#9A9A9F]">
+              <span className="flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: EMERALD }} /> Optimistic</span>
+              <span className="flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} /> Expected</span>
+              <span className="flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: COPPER }} /> Conservative</span>
+            </div>
+          </div>
+          
+          <div className="h-[210px] w-full pr-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={message.forecast} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                <CartesianGrid stroke="#1F2026" strokeDasharray="4 4" vertical={false} />
+                <XAxis dataKey="month" stroke="#52535A" fontSize={11} tickLine={false} axisLine={false} tickMargin={8} />
+                <YAxis 
+                  stroke="#52535A" 
+                  fontSize={10} 
+                  tickLine={false} 
+                  axisLine={false}
+                  tickFormatter={(val) => val >= 1000000 ? `${(val / 1000000).toFixed(1)}M` : val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#23242b', strokeWidth: 1 }} />
+                
+                {/* 3 Analytics Trajectory Lines */}
+                <Line type="monotone" dataKey="optimistic" stroke={EMERALD} strokeWidth={1.5} dot={false} activeDot={{ r: 4 }} />
+                <Line type="monotone" dataKey="expected" stroke={GOLD} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                <Line type="monotone" dataKey="conservative" stroke={COPPER} strokeWidth={1.5} strokeDasharray="3 3" dot={false} activeDot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       )}
 
@@ -378,7 +418,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
             const Icon = INSIGHT_ICON[insight.type] ?? Lightbulb
             const color = SEVERITY_COLOR[insight.severity] ?? SEVERITY_COLOR.info
             return (
-              <div key={i} className="insight-in relative w-[180px] shrink-0 overflow-hidden rounded-xl border border-[#23242b] bg-[#17181D] p-3" style={{ animationDelay: `${i * 70}ms` }}>
+              <div key={i} className="relative w-[180px] shrink-0 overflow-hidden rounded-xl border border-[#23242b] bg-[#17181D] p-3">
                 <span className="absolute left-0 top-0 h-full w-[3px]" style={{ backgroundColor: color }} />
                 <Icon className="mb-1.5 size-4" style={{ color }} />
                 <p className="text-[13px] font-medium text-[#F1EEE6]">{insight.title}</p>
@@ -394,7 +434,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           {message.suggestedActions.map((action, i) => {
             const Icon = ACTION_ICON[action.action_type] ?? Sparkles
             return (
-              <button key={i} type="button" onClick={() => router.navigate({ to: ACTION_ROUTES[action.action_type] ?? '/' })} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition active:scale-95 hover:bg-white/5" style={{ borderColor: `${GOLD}66`, color: GOLD }}>
+              <button key={i} type="button" onClick={() => router.navigate({ to: ACTION_ROUTES[action.action_type] ?? '/' })} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition active:scale-95 hover:bg-white/5" style={{ borderColor: `${GOLD}44`, color: GOLD }}>
                 <Icon className="size-3.5" />
                 {action.label}
               </button>
