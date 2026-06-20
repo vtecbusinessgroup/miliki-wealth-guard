@@ -7,6 +7,8 @@
 //   SUPABASE_URL       https://bqeffpcdryvdurfzkjyu.supabase.co  (Text or Secret)
 //   SUPABASE_ANON_KEY  your anon/publishable key                 (Text or Secret)
 //   GEMINI_API_KEY     your Gemini API key                       (Secret)
+//
+// Matched to MaliChat.tsx's 3-scenario forecast shape: { month, expected, conservative, optimistic }
 
 import { createFileRoute } from '@tanstack/react-router'
 import { createClient } from '@supabase/supabase-js'
@@ -50,25 +52,29 @@ const RESPONSE_SCHEMA = {
     forecast: {
       type: 'ARRAY',
       description:
-        'Only populate this when the user asks about future wealth, projections, or "what will my money look like". Otherwise return an empty array. 6 monthly points starting next month, projecting net worth forward using the current net worth and recent savings rate, with realistic conservative growth assumptions.',
+        'Only populate when the user asks about future wealth, projections, or "what will my money look like". Otherwise return an empty array. Exactly 6 monthly points starting next month. For each month project three scenarios from the current net worth and recent savings rate: "conservative" (minimal/no extra saving, slow growth), "expected" (current savings rate continues, modest realistic investment growth), and "optimistic" (improved savings discipline plus stronger investment returns). Keep numbers grounded and realistic, not exaggerated.',
       items: {
         type: 'OBJECT',
         properties: {
           month: { type: 'STRING', description: 'Short label, e.g. "Jul", "Aug"' },
-          amount: { type: 'NUMBER', description: 'Projected net worth in KES for that month' },
+          expected: { type: 'NUMBER' },
+          conservative: { type: 'NUMBER' },
+          optimistic: { type: 'NUMBER' },
         },
-        required: ['month', 'amount'],
+        required: ['month', 'expected', 'conservative', 'optimistic'],
       },
     },
   },
   required: ['reply', 'insights', 'suggested_actions', 'forecast'],
 }
 
+type ForecastPoint = { month: string; expected: number; conservative: number; optimistic: number }
+
 type MaliResult = {
   reply: string
   insights: Array<{ type: string; title: string; detail: string; severity: string }>
   suggested_actions: Array<{ label: string; action_type: string }>
-  forecast: Array<{ month: string; amount: number }>
+  forecast: ForecastPoint[]
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -136,7 +142,7 @@ This month so far: KES ${ctx.income.toLocaleString()} income, KES ${ctx.expenses
 Goals: ${ctx.goalLines || 'none set yet'}
 Net worth (assets + portfolio at cost): KES ${ctx.netWorth.toLocaleString()}
 ${historyText ? `\nRecent conversation:\n${historyText}\n` : ''}
-Reply conversationally in 3-5 sentences to the user's new message below. Then separately surface structured insights and suggested actions the UI can render as cards. Only populate the forecast field if the user is asking about future wealth or projections.
+Reply conversationally in 3-5 sentences to the user's new message below. Then separately surface structured insights and suggested actions the UI can render as cards. Only populate the forecast field with 6 months of conservative/expected/optimistic projections if the user is specifically asking about future wealth, projections, or growth scenarios — otherwise leave forecast as an empty array.
 
 User's new message: ${userMessage}`
 }
