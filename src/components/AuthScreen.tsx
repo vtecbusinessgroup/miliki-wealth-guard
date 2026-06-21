@@ -8,6 +8,7 @@ import { TermsModal } from "./auth/TermsModal";
 import { OtpVerification } from "./auth/OtpVerification";
 import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
+import { BiometricSignIn } from "./auth/BiometricSignIn";
 
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
@@ -137,7 +138,6 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         },
       });
       if (error) throw error;
-      // Try to record terms acceptance (will only persist after verification creates session)
       recordTerms.mutate();
       onSubmitted(email.trim(), fullName.trim());
     } catch (e: any) {
@@ -212,6 +212,7 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
       <button onClick={submit} disabled={loading} style={goldButton}>
         {loading ? "Signing in..." : "Sign In"}
       </button>
+      <BiometricSignIn onDone={onDone} />
       <button
         onClick={onForgot}
         style={{
