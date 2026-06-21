@@ -14,6 +14,7 @@ import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
 } from "./modals/SettingsModals";
+import { BiometricEnroll } from "./auth/BiometricEnroll";
 
 const RANKS = [
   { name: "Starter" },
@@ -192,6 +193,10 @@ export function ProfileScreen() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="px-5" style={{ marginTop: 16 }}>
+        <BiometricEnroll />
       </div>
 
       <div className="px-5" style={{ marginTop: 24 }}>
