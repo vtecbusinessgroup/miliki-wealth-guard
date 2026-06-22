@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Crown, X } from "lucide-react";
 import { notify } from "@/lib/notify";
 
@@ -48,6 +48,11 @@ export function TermsModal({
   onDecline: () => void;
 }) {
   const [checked, setChecked] = useState(false);
+
+  // Single toggle function, no competing handlers, no closures recreated unnecessarily
+  const toggleChecked = useCallback(() => {
+    setChecked((c) => !c);
+  }, []);
 
   if (!open) return null;
 
@@ -112,6 +117,7 @@ export function TermsModal({
             borderRadius: 12,
             padding: 16,
             marginBottom: 16,
+            WebkitOverflowScrolling: "touch",
           }}
         >
           <pre
@@ -128,17 +134,38 @@ export function TermsModal({
           </pre>
         </div>
 
-        <label
+        {/*
+          Fix: this whole row is now ONE button-like element with ONE onClick.
+          - touchAction: manipulation kills the ~300ms mobile tap delay
+          - WebkitTapHighlightColor removes the gray flash that can make taps feel laggy
+          - The hit area is the full row (44px+ tall), not just the 20px box
+          - No more nested onClick on the span, span, and hidden input fighting each other
+        */}
+        <div
+          role="checkbox"
+          aria-checked={checked}
+          tabIndex={0}
+          onClick={toggleChecked}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleChecked();
+            }
+          }}
           style={{
             display: "flex",
             alignItems: "flex-start",
             gap: 10,
             cursor: "pointer",
             marginBottom: 12,
+            padding: "8px 4px",
+            margin: "-8px -4px 4px -4px",
+            touchAction: "manipulation",
+            WebkitTapHighlightColor: "transparent",
+            userSelect: "none",
           }}
         >
           <span
-            onClick={() => setChecked((c) => !c)}
             style={{
               width: 20,
               height: 20,
@@ -153,23 +180,15 @@ export function TermsModal({
               fontSize: 12,
               fontWeight: 700,
               marginTop: 1,
+              transition: "background 120ms ease, border-color 120ms ease",
             }}
           >
             {checked ? "✓" : ""}
           </span>
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(e) => setChecked(e.target.checked)}
-            style={{ display: "none" }}
-          />
-          <span
-            onClick={() => setChecked((c) => !c)}
-            style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.4 }}
-          >
+          <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.4 }}>
             I have read and agree to the Terms of Service and Privacy Policy
           </span>
-        </label>
+        </div>
 
         <button
           onClick={() => {
@@ -193,6 +212,7 @@ export function TermsModal({
             opacity: checked ? 1 : 0.4,
             cursor: checked ? "pointer" : "not-allowed",
             transition: "opacity 200ms ease",
+            touchAction: "manipulation",
           }}
         >
           Accept & Continue
@@ -211,6 +231,7 @@ export function TermsModal({
             fontSize: 13,
             marginTop: 8,
             cursor: "pointer",
+            touchAction: "manipulation",
           }}
         >
           Decline
