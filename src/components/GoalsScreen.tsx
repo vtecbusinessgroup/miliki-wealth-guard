@@ -1,14 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
-  Plus, Target, CalendarDays, Wallet,
+  Plus, Target, CalendarDays,
   ShoppingBag, Car, Home, Zap, Film,
   Heart, BookOpen, Package, AlertTriangle,
   CheckCircle, TrendingUp, PieChart,
+  PlusCircle, Edit3, ChevronDown, ChevronUp,
+  Trash2,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
-import { useGoals, useTransactions, useBudgets, useUpsertBudget } from "@/hooks/useMilikiData";
+import {
+  useGoals, useTransactions, useBudgets,
+  useUpsertBudget, useUpdateGoal,
+} from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { GoalModal } from "./modals/GoalModal";
+import { notify } from "@/lib/notify";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
 
@@ -36,13 +42,19 @@ export function GoalsScreen() {
   const [editingBudget, setEditingBudget] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
 
+  // Goal interaction state
+  const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
+  const [addFundsId, setAddFundsId] = useState<string | null>(null);
+  const [addFundsAmount, setAddFundsAmount] = useState("");
+  const [editGoalId, setEditGoalId] = useState<string | null>(null);
+  const [editSavedAmount, setEditSavedAmount] = useState("");
+
   const { data: goals = [] } = useGoals();
   const { data: transactions = [] } = useTransactions(200);
   const { data: budgetRows = [] } = useBudgets();
   const upsertBudget = useUpsertBudget();
+  const updateGoal = useUpdateGoal();
 
-  // Build budget limits map from Supabase data,
-  // falling back to category defaults for any not yet saved
   const budgetLimits: Record<string, number> = Object.fromEntries(
     BUDGET_CATEGORIES.map((c) => {
       const row = budgetRows.find((r) => r.category === c.key);
@@ -50,7 +62,6 @@ export function GoalsScreen() {
     })
   );
 
-  // Current month spend per category
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const monthExpenses = transactions.filter(
@@ -65,16 +76,17 @@ export function GoalsScreen() {
   const totalBudgeted = Object.values(budgetLimits).reduce((s, v) => s + v, 0);
   const totalSpent = Object.values(spendByCategory).reduce((s, v) => s + v, 0);
   const totalRemaining = totalBudgeted - totalSpent;
-  const budgetUsedPct = totalBudgeted > 0 ? Math.min(100, Math.round((totalSpent / totalBudgeted) * 100)) : 0;
+  const budgetUsedPct = totalBudgeted > 0
+    ? Math.min(100, Math.round((totalSpent / totalBudgeted) * 100)) : 0;
 
-  // Goals stats
   const activeCount = goals.filter((g) => g.status === "active").length;
-  const completed = goals.filter((g) => g.status === "completed").length;
+  const completedCount = goals.filter((g) => g.status === "completed").length;
   const totalSaved = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
   const totalTarget = goals.reduce((s, g) => s + Number(g.target_amount), 0);
   const overallPct = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
 
-  const filtered = goalCategory === "All" ? goals : goals.filter((g) => g.category === goalCategory);
+  const filtered = goalCategory === "All"
+    ? goals : goals.filter((g) => g.category === goalCategory);
   const monthName = now.toLocaleString("en-US", { month: "long" });
 
   const startEditBudget = (key: string) => {
@@ -90,6 +102,41 @@ export function GoalsScreen() {
     setEditingBudget(null);
   };
 
+  // Add funds to a goal
+  const handleAddFunds = async (goal: any) => {
+    const amount = parseFloat(addFundsAmount);
+    if (!amount || amount <= 0) return notify.warning("Enter a valid amount");
+    const newSaved = Number(goal.saved_amount) + amount;
+    const newStatus = newSaved >= Number(goal.target_amount) ? "completed" : "active";
+    await updateGoal.mutateAsync({
+      id: goal.id,
+      saved_amount: newSaved,
+      status: newStatus,
+    });
+    if (newStatus === "completed") {
+      notify.success(`Goal "${goal.name}" completed!`);
+    } else {
+      notify.success(`KES ${amount.toLocaleString()} added to ${goal.name}`);
+    }
+    setAddFundsId(null);
+    setAddFundsAmount("");
+  };
+
+  // Directly edit saved amount
+  const handleEditSaved = async (goal: any) => {
+    const amount = parseFloat(editSavedAmount);
+    if (isNaN(amount) || amount < 0) return notify.warning("Enter a valid amount");
+    const newStatus = amount >= Number(goal.target_amount) ? "completed" : "active";
+    await updateGoal.mutateAsync({
+      id: goal.id,
+      saved_amount: amount,
+      status: newStatus,
+    });
+    notify.success("Goal updated");
+    setEditGoalId(null);
+    setEditSavedAmount("");
+  };
+
   return (
     <div
       className="flex flex-col h-[100dvh] overflow-y-auto bg-background pb-20 animate-fade-in"
@@ -98,7 +145,9 @@ export function GoalsScreen() {
       {/* ── Header ─────────────────────────────────────── */}
       <div className="flex items-center justify-between px-5 pt-2">
         <div>
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", letterSpacing: 2 }}>KARIBU,</p>
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", letterSpacing: 2 }}>
+            KARIBU,
+          </p>
           <h1 className="font-display text-white" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>
             {tab === "budgets" ? "My Budgets" : "My Goals"}
           </h1>
@@ -148,7 +197,6 @@ export function GoalsScreen() {
       {/* ════════════ BUDGETS TAB ════════════ */}
       {tab === "budgets" && (
         <>
-          {/* Overview card */}
           <div className="px-5" style={{ marginTop: 16 }}>
             <div style={{
               background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
@@ -175,7 +223,6 @@ export function GoalsScreen() {
                   </span>
                 </div>
               </div>
-
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
                 {[
                   { label: "BUDGETED", value: fmt(totalBudgeted), color: "#D4AF37" },
@@ -195,7 +242,6 @@ export function GoalsScreen() {
                   </div>
                 ))}
               </div>
-
               <div style={{ height: 6, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
                 <div style={{
                   height: "100%", width: `${budgetUsedPct}%`, borderRadius: 99,
@@ -211,7 +257,6 @@ export function GoalsScreen() {
             </div>
           </div>
 
-{/* Category cards */}
           <div className="px-5" style={{ marginTop: 16 }}>
             <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: "#A0A0A0", marginBottom: 12 }}>
               CATEGORY BUDGETS
@@ -225,7 +270,6 @@ export function GoalsScreen() {
                 const isOver = spent > limit;
                 const isWarning = pct >= 80 && !isOver;
                 const isEditing = editingBudget === key;
-
                 return (
                   <div key={key} style={{
                     background: "#111111",
@@ -262,7 +306,6 @@ export function GoalsScreen() {
                         </div>
                       </div>
                     </div>
-
                     <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginBottom: 10 }}>
                       <div style={{
                         height: "100%", width: `${pct}%`, borderRadius: 99,
@@ -270,7 +313,6 @@ export function GoalsScreen() {
                         opacity: 0.8, transition: "width 0.6s ease",
                       }} />
                     </div>
-
                     {isEditing ? (
                       <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                         <div style={{ position: "relative", flex: 1 }}>
@@ -279,8 +321,7 @@ export function GoalsScreen() {
                             fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
                           }}>KES</span>
                           <input
-                            type="number"
-                            value={editValue}
+                            type="number" value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
                             autoFocus
                             style={{
@@ -292,40 +333,30 @@ export function GoalsScreen() {
                             }}
                           />
                         </div>
-                        <button
-                          onClick={() => saveEditBudget(key)}
-                          disabled={upsertBudget.isPending}
-                          style={{
-                            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-                            border: "none", borderRadius: 8, padding: "8px 16px",
-                            fontFamily: "Inter", fontSize: 12, fontWeight: 700,
-                            color: "#0A0A0A", cursor: "pointer",
-                          }}
-                        >
+<button onClick={() => saveEditBudget(key)} disabled={upsertBudget.isPending} style={{
+                          background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                          border: "none", borderRadius: 8, padding: "8px 16px",
+                          fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+                          color: "#0A0A0A", cursor: "pointer",
+                        }}>
                           {upsertBudget.isPending ? "..." : "Save"}
                         </button>
-                        <button
-                          onClick={() => setEditingBudget(null)}
-                          style={{
-                            background: "#2A2A2A", border: "none", borderRadius: 8,
-                            padding: "8px 12px", fontFamily: "Inter", fontSize: 12,
-                            color: "#A0A0A0", cursor: "pointer",
-                          }}
-                        >
+                        <button onClick={() => setEditingBudget(null)} style={{
+                          background: "#2A2A2A", border: "none", borderRadius: 8,
+                          padding: "8px 12px", fontFamily: "Inter", fontSize: 12,
+                          color: "#A0A0A0", cursor: "pointer",
+                        }}>
                           Cancel
                         </button>
                       </div>
                     ) : (
-                      <button
-                        onClick={() => startEditBudget(key)}
-                        style={{
-                          background: "transparent",
-                          border: "1px solid rgba(212,175,55,0.15)",
-                          borderRadius: 8, padding: "6px 12px",
-                          fontFamily: "Inter", fontSize: 11, color: "#A0A0A0",
-                          cursor: "pointer", width: "100%",
-                        }}
-                      >
+                      <button onClick={() => startEditBudget(key)} style={{
+                        background: "transparent",
+                        border: "1px solid rgba(212,175,55,0.15)",
+                        borderRadius: 8, padding: "6px 12px",
+                        fontFamily: "Inter", fontSize: 11, color: "#A0A0A0",
+                        cursor: "pointer", width: "100%",
+                      }}>
                         Edit limit — currently {fmt(limit)}/month
                       </button>
                     )}
@@ -335,7 +366,6 @@ export function GoalsScreen() {
             </div>
           </div>
 
-          {/* 50/30/20 tip */}
           <div className="px-5" style={{ marginTop: 16 }}>
             <div style={{
               background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.15)",
@@ -354,8 +384,23 @@ export function GoalsScreen() {
       {/* ════════════ GOALS TAB ════════════ */}
       {tab === "goals" && (
         <>
-          {/* Overview card */}
+          {/* How it works banner */}
           <div className="px-5" style={{ marginTop: 16 }}>
+            <div style={{
+              background: "rgba(212,175,55,0.06)",
+              border: "1px solid rgba(212,175,55,0.15)",
+              borderRadius: 14, padding: "12px 16px",
+              display: "flex", alignItems: "flex-start", gap: 10,
+            }}>
+              <Target size={14} color="#D4AF37" style={{ flexShrink: 0, marginTop: 2 }} />
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
+                <span style={{ color: "#D4AF37", fontWeight: 600 }}>How it works:</span> Set a savings target, then manually record progress as you save money in your M-Pesa, bank or SACCO. MILIKI tracks your journey — you stay in control of your money.
+              </p>
+            </div>
+          </div>
+
+          {/* Overview card */}
+          <div className="px-5" style={{ marginTop: 14 }}>
             <div style={{
               background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
               border: "1px solid rgba(212,175,55,0.35)",
@@ -367,7 +412,7 @@ export function GoalsScreen() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 14 }}>
                 {[
                   { label: "ACTIVE", value: String(activeCount), color: "#D4AF37" },
-                  { label: "COMPLETED", value: String(completed), color: "#22C55E" },
+                  { label: "COMPLETED", value: String(completedCount), color: "#22C55E" },
                   { label: "TOTAL SAVED", value: fmt(totalSaved), color: "#FFFFFF" },
                 ].map((p) => (
                   <div key={p.label} style={{
@@ -385,8 +430,12 @@ export function GoalsScreen() {
               </div>
               <div style={{ height: 1, background: "rgba(212,175,55,0.1)", margin: "14px 0" }} />
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Overall progress</span>
-                <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>{overallPct}%</span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.4)" }}>
+                  Overall progress
+                </span>
+                <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>
+                  {overallPct}%
+                </span>
               </div>
               <div style={{ height: 6, background: "rgba(255,255,255,0.06)", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
                 <div style={{
@@ -421,83 +470,257 @@ export function GoalsScreen() {
           <div className="px-5" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {filtered.map((g) => {
               const pct = g.target_amount > 0
-                ? Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100) : 0;
+                ? Math.min(100, Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100))
+                : 0;
               const remaining = Math.max(0, Number(g.target_amount) - Number(g.saved_amount));
               const isCompleted = g.status === "completed";
               const isOverdue = g.target_date && new Date(g.target_date) < now && !isCompleted;
+              const isExpanded = expandedGoal === g.id;
+              const isAddingFunds = addFundsId === g.id;
+              const isEditingSaved = editGoalId === g.id;
 
               return (
                 <div key={g.id} style={{
                   background: "#111111",
-                  border: `1px solid ${isCompleted ? "rgba(34,197,94,0.25)" : isOverdue ? "rgba(239,68,68,0.25)" : "rgba(212,175,55,0.15)"}`,
-                  borderRadius: 18, padding: 20,
+                  border: `1px solid ${isCompleted ? "rgba(34,197,94,0.25)" : isOverdue ? "rgba(239,68,68,0.2)" : "rgba(212,175,55,0.15)"}`,
+                  borderRadius: 18,
+                  overflow: "hidden",
                 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <div style={{
-                        width: 36, height: 36, borderRadius: "50%",
-                        background: isCompleted ? "rgba(34,197,94,0.15)" : "rgba(212,175,55,0.1)",
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                      }}>
-                        <Target size={18} color={isCompleted ? "#22C55E" : "#D4AF37"} strokeWidth={1.75} />
+                  {/* Main card content */}
+                  <div style={{ padding: 20 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{
+                          width: 36, height: 36, borderRadius: "50%",
+                          background: isCompleted ? "rgba(34,197,94,0.15)" : "rgba(212,175,55,0.1)",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                        }}>
+                          <Target size={18} color={isCompleted ? "#22C55E" : "#D4AF37"} strokeWidth={1.75} />
+                        </div>
+                        <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}>
+                          {g.name}
+                        </span>
                       </div>
-                      <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}>
-                        {g.name}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{
+                          fontFamily: "Inter", fontSize: 10, fontWeight: 700,
+                          borderRadius: 999, padding: "3px 10px",
+                          background: isCompleted ? "rgba(34,197,94,0.15)" : isOverdue ? "rgba(239,68,68,0.15)" : "rgba(212,175,55,0.1)",
+                          color: isCompleted ? "#22C55E" : isOverdue ? "#EF4444" : "#D4AF37",
+                        }}>
+                          {isCompleted ? "COMPLETE" : isOverdue ? "OVERDUE" : "ACTIVE"}
+                        </span>
+                        <button
+                          onClick={() => setExpandedGoal(isExpanded ? null : g.id)}
+                          style={{ background: "none", border: "none", cursor: "pointer", padding: 4 }}
+                        >
+                          {isExpanded
+                            ? <ChevronUp size={16} color="#A0A0A0" />
+                            : <ChevronDown size={16} color="#A0A0A0" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>
+                      Target · {fmt(Number(g.target_amount))}
+                    </p>
+                    <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: "#D4AF37", marginTop: 4 }}>
+                      {fmt(Number(g.saved_amount))}
+                    </p>
+
+                    <div style={{ height: 7, background: "#1A1A1A", borderRadius: 999, marginTop: 12, overflow: "hidden" }}>
+                      <div style={{
+                        width: `${pct}%`, height: "100%",
+                        background: isCompleted
+                          ? "linear-gradient(90deg, #22C55E, #16A34A)"
+                          : "linear-gradient(90deg, #D4AF37, #A8860C)",
+                        borderRadius: 999, transition: "width 0.8s ease",
+                      }} />
+                    </div>
+
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>
+                        {pct}% complete
+                      </span>
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>
+                        {fmt(remaining)} remaining
                       </span>
                     </div>
-                    <span style={{
-                      fontFamily: "Inter", fontSize: 10, fontWeight: 700,
-                      borderRadius: 999, padding: "3px 10px",
-                      background: isCompleted ? "rgba(34,197,94,0.15)" : isOverdue ? "rgba(239,68,68,0.15)" : "rgba(212,175,55,0.1)",
-                      color: isCompleted ? "#22C55E" : isOverdue ? "#EF4444" : "#D4AF37",
-                    }}>
-                      {isCompleted ? "COMPLETE" : isOverdue ? "OVERDUE" : "ACTIVE"}
-                    </span>
+
+                    {g.target_date && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 10 }}>
+                        <CalendarDays size={12} color={isOverdue ? "#EF4444" : "#555"} />
+                        <span style={{ fontFamily: "Inter", fontSize: 11, color: isOverdue ? "#EF4444" : "#555" }}>
+                          Target: {g.target_date}{isOverdue ? " — Past due" : ""}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>
-                    Target · {fmt(Number(g.target_amount))}
-                  </p>
-                  <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: "#D4AF37", marginTop: 4 }}>
-                    {fmt(Number(g.saved_amount))}
-                  </p>
-
-                  <div style={{ height: 7, background: "#1A1A1A", borderRadius: 999, marginTop: 12, overflow: "hidden" }}>
+                  {/* Action buttons — always visible */}
+                  {!isCompleted && (
                     <div style={{
-                      width: `${Math.min(100, pct)}%`, height: "100%",
-                      background: isCompleted
-                        ? "linear-gradient(90deg, #22C55E, #16A34A)"
-                        : "linear-gradient(90deg, #D4AF37, #A8860C)",
-                      borderRadius: 999, transition: "width 0.8s ease",
-                    }} />
-                  </div>
-
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
-                    <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{pct}% complete</span>
-                    <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{fmt(remaining)} remaining</span>
-                  </div>
-
-                  {g.target_date && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 12 }}>
-                      <CalendarDays size={12} color={isOverdue ? "#EF4444" : "#555"} />
-                      <span style={{ fontFamily: "Inter", fontSize: 11, color: isOverdue ? "#EF4444" : "#555" }}>
-                        Target: {g.target_date}{isOverdue ? " — Past due" : ""}
-                      </span>
+                      display: "flex", gap: 0,
+                      borderTop: "1px solid #1A1A1A",
+                    }}>
+                      <button
+                        onClick={() => {
+                          setAddFundsId(isAddingFunds ? null : g.id);
+                          setEditGoalId(null);
+                          setAddFundsAmount("");
+                        }}
+                        style={{
+                          flex: 1, padding: "12px 0",
+                          background: isAddingFunds ? "rgba(212,175,55,0.1)" : "transparent",
+                          border: "none",
+                          borderRight: "1px solid #1A1A1A",
+                          color: "#D4AF37",
+                          fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <PlusCircle size={14} />
+                        Add Funds
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditGoalId(isEditingSaved ? null : g.id);
+                          setAddFundsId(null);
+                          setEditSavedAmount(String(g.saved_amount));
+                        }}
+                        style={{
+                          flex: 1, padding: "12px 0",
+                          background: isEditingSaved ? "rgba(212,175,55,0.08)" : "transparent",
+                          border: "none",
+                          color: "#A0A0A0",
+                          fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <Edit3 size={14} />
+                        Edit Saved
+                      </button>
                     </div>
                   )}
 
-                  {!isCompleted && remaining > 0 && (
+                  {/* Add funds input */}
+                  {isAddingFunds && (
                     <div style={{
-                      marginTop: 12,
-                      background: "rgba(212,175,55,0.05)",
-                      border: "1px solid rgba(212,175,55,0.1)",
-                      borderRadius: 10, padding: "8px 12px",
+                      padding: "14px 16px",
+                      background: "rgba(212,175,55,0.04)",
+                      borderTop: "1px solid rgba(212,175,55,0.1)",
                     }}>
-                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>
-                        Save <span style={{ color: "#D4AF37", fontWeight: 700 }}>
-                          {fmt(Math.ceil(remaining / 3))}
-                        </span>/month to reach this goal in 3 months
+                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>
+                        How much did you set aside toward this goal?
                       </p>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <div style={{ position: "relative", flex: 1 }}>
+                          <span style={{
+                            position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                            fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
+                          }}>KES</span>
+                          <input
+                            type="number"
+                            value={addFundsAmount}
+                            onChange={(e) => setAddFundsAmount(e.target.value)}
+                            placeholder="0"
+                            autoFocus
+                            style={{
+                              width: "100%", background: "#1A1A1A",
+                              border: "1px solid rgba(212,175,55,0.3)",
+                              borderRadius: 10, padding: "10px 12px 10px 42px",
+                              fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                              outline: "none", boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                        <button
+                          onClick={() => handleAddFunds(g)}
+                          disabled={updateGoal.isPending}
+                          style={{
+                            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                            border: "none", borderRadius: 10, padding: "10px 18px",
+                            fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                            color: "#0A0A0A", cursor: "pointer",
+                          }}
+                        >
+                          {updateGoal.isPending ? "..." : "Save"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Edit saved amount input */}
+                  {isEditingSaved && (
+                    <div style={{
+                      padding: "14px 16px",
+                      background: "rgba(255,255,255,0.02)",
+                      borderTop: "1px solid #1A1A1A",
+                    }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>
+                        Update total saved amount (e.g. if you've been saving outside the app):
+                      </p>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <div style={{ position: "relative", flex: 1 }}>
+                          <span style={{
+                            position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                            fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
+                          }}>KES</span>
+                          <input
+                            type="number"
+                            value={editSavedAmount}
+                            onChange={(e) => setEditSavedAmount(e.target.value)}
+                            autoFocus
+                            style={{
+                              width: "100%", background: "#1A1A1A",
+                              border: "1px solid #2A2A2A",
+                              borderRadius: 10, padding: "10px 12px 10px 42px",
+                              fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                              outline: "none", boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                        <button
+                          onClick={() => handleEditSaved(g)}
+                          disabled={updateGoal.isPending}
+                          style={{
+                            background: "#2A2A2A", border: "1px solid #3A3A3A",
+                            borderRadius: 10, padding: "10px 18px",
+                            fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                            color: "#FFFFFF", cursor: "pointer",
+                          }}
+                        >
+                          {updateGoal.isPending ? "..." : "Update"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Expanded insight */}
+                  {isExpanded && !isCompleted && remaining > 0 && (
+                    <div style={{
+                      padding: "14px 16px",
+                      background: "rgba(212,175,55,0.03)",
+                      borderTop: "1px solid #1A1A1A",
+                    }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 8 }}>
+                        Savings plan to reach this goal:
+                      </p>
+                      {[1, 3, 6].map((months) => (
+                        <div key={months} style={{
+                          display: "flex", justifyContent: "space-between",
+                          marginBottom: 6,
+                        }}>
+                          <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>
+                            In {months} month{months > 1 ? "s" : ""}
+                          </span>
+                          <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>
+                            {fmt(Math.ceil(remaining / months))}/month
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -511,9 +734,11 @@ export function GoalsScreen() {
                 display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center",
               }}>
                 <Target size={32} color="#D4AF37" style={{ opacity: 0.3 }} strokeWidth={1.5} />
-                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", marginTop: 10 }}>No goals yet</p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", marginTop: 10 }}>
+                  No goals yet
+                </p>
                 <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555", marginTop: 4, lineHeight: 1.5 }}>
-                  Create a savings goal and track your progress toward it.
+                  Create a savings target and record your progress as you save toward it.
                 </p>
                 <button onClick={() => setModal(true)} style={{
                   marginTop: 16, width: "100%",
@@ -521,7 +746,7 @@ export function GoalsScreen() {
                   color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 14,
                   borderRadius: 12, padding: "12px 0", border: "none", cursor: "pointer",
                 }}>
-                  Add New Goal
+                  Create First Goal
                 </button>
               </div>
             )}
