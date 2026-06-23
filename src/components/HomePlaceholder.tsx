@@ -1135,7 +1135,7 @@ export function HomePlaceholder(_props: { title?: string }) {
         </div>
       )}
 
-      {/* ── MALI AI Wealth Tip ──────────────────────────── */}
+      {/* ── MILIKI AI Wealth Tip ──────────────────────────── */}
       <div className="px-5" style={{ marginTop: 18 }}>
         <div
           style={{
@@ -1184,7 +1184,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                 fontWeight: 700,
               }}
             >
-              {tipLoading ? "MALI AI THINKING..." : "MALI AI WEALTH TIP"}
+              {tipLoading ? "MILIKI AI THINKING..." : "MILIKI AI WEALTH TIP"}
             </span>
           </div>
 
@@ -1238,7 +1238,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                 fontWeight: 600,
               }}
             >
-              Chat with MALI AI
+              Chat with MILIKI AI
             </span>
             <ChevronRight size={12} color={goldDim} />
           </button>
