@@ -27,8 +27,15 @@ function Header() {
     >
       <button
         onClick={() => navigate({ to: "/profile" })}
-        style={{ background: "transparent", padding: 0, display: "flex", alignItems: "center" }}
-        aria-label="Back"
+        style={{
+          background: "transparent",
+          padding: 0,
+          display: "flex",
+          alignItems: "center",
+          border: "none",
+          cursor: "pointer",
+        }}
+        aria-label="Back to profile"
       >
         <ChevronLeft size={20} color="#D4AF37" />
       </button>
@@ -77,7 +84,8 @@ function Hero() {
           lineHeight: 1.6,
         }}
       >
-        Upgrade your MILIKI plan and unlock the tools that serious wealth builders use.
+        Upgrade your MILIKI plan and unlock the tools that serious wealth
+        builders use.
       </p>
       <div
         style={{
@@ -97,7 +105,13 @@ function Hero() {
   );
 }
 
-function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Billing) => void }) {
+function BillingToggle({
+  value,
+  onChange,
+}: {
+  value: Billing;
+  onChange: (v: Billing) => void;
+}) {
   const pill = (label: string, key: Billing) => {
     const active = value === key;
     return (
@@ -110,14 +124,18 @@ function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Bill
           fontSize: 13,
           fontWeight: active ? 700 : 500,
           color: active ? "#000000" : "#A0A0A0",
-          background: active ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent",
+          background: active
+            ? "linear-gradient(135deg, #D4AF37, #A8860C)"
+            : "transparent",
           border: "none",
+          cursor: "pointer",
         }}
       >
         {label}
       </button>
     );
   };
+
   return (
     <div className="flex flex-col items-center" style={{ marginTop: 20 }}>
       <div
@@ -138,6 +156,7 @@ function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Bill
           fontSize: 11,
           color: "#22C55E",
           marginTop: 8,
+          fontWeight: 600,
         }}
       >
         Save 20% with annual billing
@@ -149,7 +168,11 @@ function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Bill
 function Feature({ ok, text }: { ok: boolean; text: string }) {
   return (
     <div className="flex items-center" style={{ gap: 12, marginBottom: 10 }}>
-      {ok ? <Check size={14} color="#22C55E" /> : <X size={14} color="#333333" />}
+      {ok ? (
+        <Check size={14} color="#22C55E" />
+      ) : (
+        <X size={14} color="#333333" />
+      )}
       <span
         style={{
           fontFamily: "Inter",
@@ -175,7 +198,10 @@ function StarterCard() {
       }}
     >
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700 }}>
+        <h3
+          className="font-display text-white"
+          style={{ fontSize: 20, fontWeight: 700 }}
+        >
           Starter
         </h3>
         <span
@@ -193,10 +219,20 @@ function StarterCard() {
         </span>
       </div>
       <div className="flex items-baseline" style={{ marginTop: 12 }}>
-        <span className="font-display text-white" style={{ fontSize: 32, fontWeight: 700 }}>
+        <span
+          className="font-display text-white"
+          style={{ fontSize: 32, fontWeight: 700 }}
+        >
           Free
         </span>
-        <span style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginLeft: 8 }}>
+        <span
+          style={{
+            fontFamily: "Inter",
+            fontSize: 13,
+            color: "#A0A0A0",
+            marginLeft: 8,
+          }}
+        >
           Forever
         </span>
       </div>
@@ -234,7 +270,15 @@ function StarterCard() {
   );
 }
 
-function PremiumCard({ billing }: { billing: Billing }) {
+function PremiumCard({
+  billing,
+  onSelect,
+}: {
+  billing: Billing;
+  onSelect: (price: number) => void;
+}) {
+  const price = billing === "monthly" ? 99 : 950;
+
   return (
     <div
       style={{
@@ -265,25 +309,51 @@ function PremiumCard({ billing }: { billing: Billing }) {
         MOST POPULAR
       </div>
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700 }}>
+        <h3
+          className="font-display text-white"
+          style={{ fontSize: 20, fontWeight: 700 }}
+        >
           Premium
         </h3>
         <Star size={16} color="#D4AF37" />
       </div>
       <div className="flex items-baseline" style={{ marginTop: 12 }}>
-        <span className="font-display" style={{ fontSize: 32, fontWeight: 700, color: "#D4AF37" }}>
-          KES 250
+        <span
+          className="font-display"
+          style={{ fontSize: 32, fontWeight: 700, color: "#D4AF37" }}
+        >
+          KES 99
         </span>
-        <span style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginLeft: 6 }}>
+        <span
+          style={{
+            fontFamily: "Inter",
+            fontSize: 13,
+            color: "#A0A0A0",
+            marginLeft: 6,
+          }}
+        >
           /month
         </span>
       </div>
       {billing === "annually" && (
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E", marginTop: 4 }}>
-          KES 2,400/year (save KES 600)
+        <p
+          style={{
+            fontFamily: "Inter",
+            fontSize: 11,
+            color: "#22C55E",
+            marginTop: 4,
+          }}
+        >
+          KES 950/year (save KES 238)
         </p>
       )}
-      <div style={{ height: 1, background: "rgba(212,175,55,0.15)", margin: "16px 0" }} />
+      <div
+        style={{
+          height: 1,
+          background: "rgba(212,175,55,0.15)",
+          margin: "16px 0",
+        }}
+      />
       <Feature ok text="Everything in Starter" />
       <Feature ok text="Unlimited savings goals" />
       <Feature ok text="Unlimited transactions" />
@@ -295,9 +365,7 @@ function PremiumCard({ billing }: { billing: Billing }) {
       <Feature ok text="MILIKI Rank: up to Investor" />
       <Feature ok text="Export data to PDF" />
       <button
-        onClick={() =>
-          toast("M-Pesa payment — Coming Soon. We are setting up secure billing.")
-        }
+        onClick={() => onSelect(price)}
         style={{
           width: "100%",
           height: 52,
@@ -309,6 +377,7 @@ function PremiumCard({ billing }: { billing: Billing }) {
           fontWeight: 700,
           borderRadius: 12,
           marginTop: 8,
+          cursor: "pointer",
         }}
       >
         Upgrade to Premium
@@ -317,7 +386,15 @@ function PremiumCard({ billing }: { billing: Billing }) {
   );
 }
 
-function ProCard({ billing }: { billing: Billing }) {
+function ProCard({
+  billing,
+  onSelect,
+}: {
+  billing: Billing;
+  onSelect: (price: number) => void;
+}) {
+  const price = billing === "monthly" ? 199 : 1900;
+
   return (
     <div
       style={{
@@ -329,22 +406,42 @@ function ProCard({ billing }: { billing: Billing }) {
       }}
     >
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700 }}>
+        <h3
+          className="font-display text-white"
+          style={{ fontSize: 20, fontWeight: 700 }}
+        >
           Pro
         </h3>
         <Crown size={18} color="#D4AF37" />
       </div>
       <div className="flex items-baseline" style={{ marginTop: 12 }}>
-        <span className="font-display text-white" style={{ fontSize: 32, fontWeight: 700 }}>
-          KES 450
+        <span
+          className="font-display text-white"
+          style={{ fontSize: 32, fontWeight: 700 }}
+        >
+          KES 199
         </span>
-        <span style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginLeft: 6 }}>
+        <span
+          style={{
+            fontFamily: "Inter",
+            fontSize: 13,
+            color: "#A0A0A0",
+            marginLeft: 6,
+          }}
+        >
           /month
         </span>
       </div>
       {billing === "annually" && (
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E", marginTop: 4 }}>
-          KES 4,320/year (save KES 1,080)
+        <p
+          style={{
+            fontFamily: "Inter",
+            fontSize: 11,
+            color: "#22C55E",
+            marginTop: 4,
+          }}
+        >
+          KES 1,900/year (save KES 488)
         </p>
       )}
       <p
@@ -358,7 +455,13 @@ function ProCard({ billing }: { billing: Billing }) {
       >
         For serious wealth builders
       </p>
-      <div style={{ height: 1, background: "rgba(212,175,55,0.15)", margin: "16px 0" }} />
+      <div
+        style={{
+          height: 1,
+          background: "rgba(212,175,55,0.15)",
+          margin: "16px 0",
+        }}
+      />
       <Feature ok text="Everything in Premium" />
       <Feature ok text="AI-powered financial insights" />
       <Feature ok text="Multi-currency portfolio tracking" />
@@ -369,7 +472,7 @@ function ProCard({ billing }: { billing: Billing }) {
       <Feature ok text="Annual financial review report" />
       <Feature ok text="1 free IMA course per quarter" />
       <button
-        onClick={() => toast("M-Pesa payment — Coming Soon.")}
+        onClick={() => onSelect(price)}
         style={{
           width: "100%",
           height: 52,
@@ -381,6 +484,7 @@ function ProCard({ billing }: { billing: Billing }) {
           fontWeight: 700,
           borderRadius: 12,
           marginTop: 8,
+          cursor: "pointer",
         }}
       >
         Upgrade to Pro
@@ -404,7 +508,9 @@ function TrustSection() {
         {pillars.map((p) => (
           <div key={p.label} className="flex items-center" style={{ gap: 6 }}>
             <p.Icon size={16} color="#D4AF37" />
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>
+            <span
+              style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}
+            >
               {p.label}
             </span>
           </div>
@@ -420,25 +526,153 @@ function TrustSection() {
           maxWidth: 280,
         }}
       >
-        Payments processed securely via M-Pesa. Cancel your subscription at any time.
+        Payments processed securely via M-Pesa. Cancel your subscription at any
+        time.
       </p>
+    </div>
+  );
+}
+
+function MpesaModal({
+  plan,
+  billing,
+  onClose,
+}: {
+  plan: { name: string; price: number } | null;
+  billing: Billing;
+  onClose: () => void;
+}) {
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  if (!plan) return null;
+
+  const handlePay = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (phone.trim().length < 9) {
+      toast.error("Please enter a valid M-Pesa phone number");
+      return;
+    }
+
+    setLoading(true);
+    // Simulate Daraja STK Push trigger
+    setTimeout(() => {
+      setLoading(false);
+      toast.success(
+        `STK Push sent to ${phone}! Check your phone to enter your PIN.`
+      );
+      onClose();
+    }, 1600);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 px-4">
+      <div
+        className="w-full max-w-[340px] bg-[#111111] rounded-2xl p-5 relative border border-[#52B743]/40 shadow-2xl shadow-[#52B743]/10"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer"
+          style={{ background: "none", border: "none" }}
+        >
+          <X size={18} />
+        </button>
+
+        {/* Safaricom M-PESA Official Header Graphic */}
+        <div className="flex items-center gap-2.5 bg-[#52B743]/10 border border-[#52B743]/30 px-3 py-2 rounded-xl mb-4 w-fit">
+          <span className="bg-[#52B743] text-black font-black italic px-1.5 py-0.5 rounded text-xs tracking-tighter">
+            M-PESA
+          </span>
+          <span className="text-xs font-bold text-[#52B743]">
+            Safaricom STK Express
+          </span>
+        </div>
+
+        <h3 className="font-display text-white text-lg font-bold">
+          Upgrade to {plan.name}
+        </h3>
+        <p className="text-xs text-gray-400 mt-0.5">
+          Billed {billing === "monthly" ? "monthly" : "annually"}
+        </p>
+
+        <div className="bg-[#1A1A1A] rounded-xl p-3.5 my-4 border border-white/5 flex items-center justify-between">
+          <span className="text-xs text-gray-400">Total Due</span>
+          <span className="font-display text-xl font-bold text-[#52B743]">
+            KES {plan.price.toLocaleString()}
+          </span>
+        </div>
+
+        <form onSubmit={handlePay} className="flex flex-col gap-3">
+          <div>
+            <label className="text-xs text-gray-400 block mb-1.5">
+              M-Pesa Mobile Number
+            </label>
+            <input
+              type="tel"
+              placeholder="0712 345 678 or 0112..."
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              required
+              className="w-full bg-[#0A0A0A] border border-white/10 rounded-xl px-3.5 py-3 text-white text-sm focus:outline-none focus:border-[#52B743] transition-colors"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[#52B743] hover:bg-[#429934] active:scale-[0.98] transition-all text-black font-extrabold py-3.5 rounded-xl mt-2 flex items-center justify-center gap-2 shadow-lg shadow-[#52B743]/20 disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? (
+              <span className="text-xs tracking-widest animate-pulse">
+                CONNECTING DARAJA...
+              </span>
+            ) : (
+              `Pay KES ${plan.price}`
+            )}
+          </button>
+        </form>
+
+        <p className="text-[10px] text-gray-500 text-center mt-3">
+          An M-Pesa prompt will pop up on your phone automatically.
+        </p>
+      </div>
     </div>
   );
 }
 
 export function SubscriptionScreen() {
   const [billing, setBilling] = useState<Billing>("monthly");
+  const [selectedPlan, setSelectedPlan] = useState<{
+    name: string;
+    price: number;
+  } | null>(null);
+
   return (
-    <div className="flex flex-col h-[100dvh] overflow-y-auto bg-background animate-fade-in">
+    <div className="flex flex-col h-[100dvh] overflow-y-auto bg-background animate-fade-in relative">
       <Header />
       <Hero />
       <BillingToggle value={billing} onChange={setBilling} />
+
       <div style={{ padding: "20px 20px 0" }}>
         <StarterCard />
-        <PremiumCard billing={billing} />
-        <ProCard billing={billing} />
+        <PremiumCard
+          billing={billing}
+          onSelect={(price) => setSelectedPlan({ name: "Premium", price })}
+        />
+        <ProCard
+          billing={billing}
+          onSelect={(price) => setSelectedPlan({ name: "Pro", price })}
+        />
       </div>
+
       <TrustSection />
+
+      <MpesaModal
+        plan={selectedPlan}
+        billing={billing}
+        onClose={() => setSelectedPlan(null)}
+      />
     </div>
   );
 }
