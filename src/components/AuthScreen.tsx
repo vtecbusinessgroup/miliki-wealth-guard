@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Crown, ArrowLeft } from "lucide-react";
+import { Crown, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { inputStyle, labelStyle, goldButton } from "./modals/BottomSheet";
@@ -11,6 +11,55 @@ import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
 import { BiometricSignIn } from "./auth/BiometricSignIn";
 
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
+
+function PasswordField({
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div>
+      <label style={labelStyle}>{label}</label>
+      <div style={{ position: "relative" }}>
+        <input
+          style={{ ...inputStyle, paddingRight: 44 }}
+          type={visible ? "text" : "password"}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          style={{
+            position: "absolute",
+            right: 12,
+            top: "50%",
+            transform: "translateY(-50%)",
+            background: "transparent",
+            border: "none",
+            padding: 0,
+            cursor: "pointer",
+            color: "#8a8a8a",
+            display: "flex",
+            alignItems: "center",
+          }}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function AuthScreen() {
   const navigate = useNavigate();
@@ -161,14 +210,18 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         <label style={labelStyle}>Phone</label>
         <input style={inputStyle} type="tel" placeholder="+254 7XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
       </div>
-      <div>
-        <label style={labelStyle}>Password</label>
-        <input style={inputStyle} type="password" placeholder="Min 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </div>
-      <div>
-        <label style={labelStyle}>Confirm Password</label>
-        <input style={inputStyle} type="password" placeholder="Re-enter password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-      </div>
+      <PasswordField
+        label="Password"
+        placeholder="Min 8 characters"
+        value={password}
+        onChange={setPassword}
+      />
+      <PasswordField
+        label="Confirm Password"
+        placeholder="Re-enter password"
+        value={confirm}
+        onChange={setConfirm}
+      />
       <button onClick={submit} disabled={loading} style={goldButton}>
         {loading ? "Creating..." : "Create My Account"}
       </button>
@@ -205,10 +258,12 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
         <label style={labelStyle}>Email</label>
         <input style={inputStyle} type="email" placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
-      <div>
-        <label style={labelStyle}>Password</label>
-        <input style={inputStyle} type="password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </div>
+      <PasswordField
+        label="Password"
+        placeholder="Your password"
+        value={password}
+        onChange={setPassword}
+      />
       <button onClick={submit} disabled={loading} style={goldButton}>
         {loading ? "Signing in..." : "Sign In"}
       </button>
