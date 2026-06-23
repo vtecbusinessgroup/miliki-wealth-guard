@@ -291,6 +291,7 @@ export function useAddFeedback() {
     },
   });
 }
+
 // ── Budget hooks ──────────────────────────────────────────────
 export function useBudgets() {
   const { data: session } = useSession();
