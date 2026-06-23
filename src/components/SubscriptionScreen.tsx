@@ -11,9 +11,15 @@ import {
   Lock,
   RefreshCw,
   AlertCircle,
+  Smartphone,
+  Phone,
+  CreditCard,
+  Building2,
+  Hexagon,
 } from "lucide-react";
 
 type Billing = "monthly" | "annually";
+type PaymentMethod = "mpesa" | "airtel" | "visa" | "bank" | "binance";
 
 function Header() {
   const navigate = useNavigate();
@@ -400,7 +406,7 @@ function ProCard({
     <div
       style={{
         background: "#111111",
-        border: "2px solid #D4AF37", // UPDATED: Matches Premium yellow border
+        border: "2px solid #D4AF37", // Matching Premium Executive Border
         borderRadius: 20,
         padding: 24,
         marginBottom: 16,
@@ -472,8 +478,7 @@ function ProCard({
       <Feature ok text="Family account (add partner)" />
       <Feature ok text="Annual financial review report" />
       <Feature ok text="1 free IMA course per quarter" />
-      
-      {/* UPDATED: Matches Premium solid gold button */}
+
       <button
         onClick={() => onSelect(price)}
         style={{
@@ -536,7 +541,9 @@ function TrustSection() {
   );
 }
 
-function MpesaModal({
+// ─── MASTER MULTI-RAIL PAYMENT MODAL ─────────────────────────────────────────
+
+function PremiumCheckoutModal({
   plan,
   billing,
   onClose,
@@ -545,91 +552,235 @@ function MpesaModal({
   billing: Billing;
   onClose: () => void;
 }) {
+  const [method, setMethod] = useState<PaymentMethod>("mpesa");
+
   if (!plan) return null;
 
-  const handleNoticeClick = () => {
+  const handleLockoutClick = (providerName: string) => {
     toast.info(
-      "M-Pesa integration is currently undergoing final Google Play Store and server-side compliance rollout."
+      `${providerName} integration is undergoing final API security and merchant compliance verification.`
     );
   };
 
+  // Corporate Brand Configurations
+  const PROVIDERS: Record<
+    PaymentMethod,
+    {
+      name: string;
+      badge: string;
+      sub: string;
+      color: string;
+      bg: string;
+      border: string;
+      icon: typeof Smartphone;
+      placeholder: string;
+      buttonText: string;
+    }
+  > = {
+    mpesa: {
+      name: "M-Pesa Express",
+      badge: "M-PESA",
+      sub: "Safaricom STK Express",
+      color: "#52B743",
+      bg: "rgba(82, 183, 67, 0.1)",
+      border: "rgba(82, 183, 67, 0.3)",
+      icon: Smartphone,
+      placeholder: "🔒 0712 ... (Safaricom Daraja API Rollout)",
+      buttonText: "Trigger STK Push (Soon)",
+    },
+    airtel: {
+      name: "Airtel Money",
+      badge: "airtel",
+      sub: "Airtel Open API",
+      color: "#E50914",
+      bg: "rgba(229, 9, 20, 0.1)",
+      border: "rgba(229, 9, 20, 0.3)",
+      icon: Phone,
+      placeholder: "🔒 0733 ... (Airtel Merchant Rollout)",
+      buttonText: "Authorize Airtel Money (Soon)",
+    },
+    visa: {
+      name: "Visa / Mastercard",
+      badge: "VISA",
+      sub: "Cybersource Secure Gateway",
+      color: "#1A1F71",
+      bg: "rgba(26, 31, 113, 0.2)",
+      border: "rgba(59, 130, 246, 0.4)",
+      icon: CreditCard,
+      placeholder: "•••• •••• •••• ••••  (MM/YY · CVC)",
+      buttonText: "Authenticate Card (Soon)",
+    },
+    bank: {
+      name: "Bank Transfer",
+      badge: "BANK",
+      sub: "Pesalink / RTGS Institutional",
+      color: "#8B5CF6",
+      bg: "rgba(139, 92, 246, 0.1)",
+      border: "rgba(139, 92, 246, 0.3)",
+      icon: Building2,
+      placeholder: "🔒 Select Bank (KCB / Equity / NCBA · Soon)",
+      buttonText: "Generate Pesalink ID (Soon)",
+    },
+    binance: {
+      name: "Binance Pay",
+      badge: "BINANCE",
+      sub: "Web3 Merchant Pay ID",
+      color: "#F0B90B",
+      bg: "rgba(240, 185, 11, 0.1)",
+      border: "rgba(240, 185, 11, 0.3)",
+      icon: Hexagon,
+      placeholder: "🔒 Binance Pay ID / USDT (BEP20) Rollout",
+      buttonText: "Connect Web3 Wallet (Soon)",
+    },
+  };
+
+  const active = PROVIDERS[method];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-in fade-in duration-150 px-4">
       <div
-        className="w-full max-w-[340px] bg-[#111111] rounded-2xl p-5 relative border border-[#52B743]/40 shadow-2xl shadow-[#52B743]/10 overflow-hidden"
+        className="w-full max-w-[360px] bg-[#111111] rounded-2xl p-5 relative border shadow-2xl transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]"
+        style={{
+          borderColor: active.border,
+          boxShadow: `0 16px 40px -8px ${active.color}25`,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer z-10"
+          className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer z-20"
           style={{ background: "none", border: "none" }}
         >
           <X size={18} />
         </button>
 
-        {/* Safaricom M-PESA Official Header Graphic + COMING SOON BADGE */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 bg-[#52B743]/10 border border-[#52B743]/30 px-2.5 py-1.5 rounded-xl">
-            <span className="bg-[#52B743] text-black font-black italic px-1.5 py-0.5 rounded text-[10px] tracking-tighter">
-              M-PESA
-            </span>
-            <span className="text-xs font-bold text-[#52B743]">Express</span>
-          </div>
-
-          <span className="bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider animate-pulse">
+        {/* Top Header & Coming Soon Pill */}
+        <div className="flex items-center justify-between mb-3 pr-6">
+          <span className="text-xs font-bold tracking-wider text-gray-400 uppercase">
+            Secure Checkout
+          </span>
+          <span className="bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
             Coming Soon
           </span>
         </div>
 
-        <h3 className="font-display text-white text-lg font-bold">
-          Upgrade to {plan.name}
-        </h3>
-        <p className="text-xs text-gray-400 mt-0.5">
-          Billed {billing === "monthly" ? "monthly" : "annually"}
-        </p>
-
-        <div className="bg-[#1A1A1A] rounded-xl p-3.5 my-4 border border-white/5 flex items-center justify-between">
-          <span className="text-xs text-gray-400">Total Due</span>
-          <span className="font-display text-xl font-bold text-[#52B743]">
+        {/* Plan & Price Total Box */}
+        <div className="bg-[#1A1A1A] rounded-xl p-3.5 mb-4 border border-white/5 flex items-center justify-between">
+          <div>
+            <h4 className="font-display text-white text-base font-bold">
+              Upgrade to {plan.name}
+            </h4>
+            <p className="text-[11px] text-gray-400">
+              Billed {billing === "monthly" ? "monthly" : "annually"}
+            </p>
+          </div>
+          <span
+            className="font-display text-xl font-extrabold transition-colors duration-300"
+            style={{ color: active.color }}
+          >
             KES {plan.price.toLocaleString()}
           </span>
         </div>
 
-        {/* Locked out interactive section */}
-        <div onClick={handleNoticeClick} className="flex flex-col gap-3 cursor-pointer group">
+        {/* Payment Rails Hub (Horizontal Selector) */}
+        <p className="text-[11px] font-bold text-gray-400 mb-2 uppercase tracking-wider">
+          Select Payment Rail
+        </p>
+        <div className="grid grid-cols-3 gap-1.5 mb-4 overflow-y-auto max-h-[140px] p-0.5">
+          {(Object.keys(PROVIDERS) as PaymentMethod[]).map((key) => {
+            const p = PROVIDERS[key];
+            const isSelected = method === key;
+            const MIcon = p.icon;
+            return (
+              <button
+                key={key}
+                onClick={() => setMethod(key)}
+                className="flex flex-col items-center justify-center p-2 rounded-xl border transition-all duration-150 cursor-pointer relative"
+                style={{
+                  background: isSelected ? p.bg : "#161616",
+                  borderColor: isSelected ? p.color : "rgba(255,255,255,0.05)",
+                  color: isSelected ? "#FFFFFF" : "#777777",
+                }}
+              >
+                <MIcon
+                  size={16}
+                  style={{ color: isSelected ? p.color : "#777777" }}
+                  className="mb-1"
+                />
+                <span className="text-[10px] font-bold tracking-tight text-center leading-none">
+                  {p.name.split(" ")[0]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Dynamic Provider Branding Banner */}
+        <div
+          className="flex items-center gap-2 px-3 py-2 rounded-xl mb-3 border transition-all duration-300"
+          style={{ background: active.bg, borderColor: active.border }}
+        >
+          <span
+            className="font-black italic px-1.5 py-0.5 rounded text-[10px] tracking-tight text-black"
+            style={{ background: active.color }}
+          >
+            {active.badge}
+          </span>
+          <span
+            className="text-xs font-bold truncate"
+            style={{ color: active.color }}
+          >
+            {active.sub}
+          </span>
+        </div>
+
+        {/* Locked Interactive Form Area */}
+        <div
+          onClick={() => handleLockoutClick(active.name)}
+          className="flex flex-col gap-2.5 cursor-pointer group my-1"
+        >
           <div>
-            <label className="text-xs text-gray-400 block mb-1.5">
-              M-Pesa Mobile Number
+            <label className="text-[11px] text-gray-400 block mb-1">
+              Account / Billing Credential
             </label>
             <input
-              type="tel"
+              type="text"
               disabled={true}
-              placeholder="🔒 Billed via Play Store (Soon)"
-              className="w-full bg-[#161616] border border-white/5 rounded-xl px-3.5 py-3 text-gray-500 text-sm cursor-not-allowed select-none"
+              placeholder={active.placeholder}
+              className="w-full bg-[#161616] border border-white/5 rounded-xl px-3.5 py-3 text-gray-500 text-xs font-mono cursor-not-allowed select-none transition-all"
             />
           </div>
 
           <button
             type="button"
             disabled={true}
-            className="w-full bg-[#222222] text-gray-400 font-bold py-3.5 rounded-xl mt-2 flex items-center justify-center gap-2 border border-white/5 cursor-not-allowed select-none"
+            className="w-full text-black font-extrabold py-3.5 rounded-xl mt-1 flex items-center justify-center gap-2 cursor-not-allowed select-none transition-all opacity-80"
+            style={{ background: active.color }}
           >
-            <Lock size={14} className="text-amber-400" />
-            <span className="text-xs tracking-wide">Payments Finalizing Rollout</span>
+            <Lock size={14} className="text-black flex-shrink-0" />
+            <span className="text-xs tracking-wide truncate">
+              {active.buttonText}
+            </span>
           </button>
         </div>
 
-        {/* Explicit explanatory banner for the user */}
+        {/* Universal Explanatory Rollout Footer */}
         <div className="mt-4 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-start gap-2.5 text-left">
-          <AlertCircle size={16} className="text-amber-400 flex-shrink-0 mt-0.5" />
+          <AlertCircle
+            size={15}
+            className="text-amber-400 flex-shrink-0 mt-0.5"
+          />
           <p className="text-[11px] text-gray-300 leading-relaxed">
-            We are continuing our rollout integration from the Google Play Store and secure Safaricom Daraja server side. Live automated billing unlocks soon!
+            We are continuing our rollout integration from the Google Play Store
+            and secure merchant APIs. Live automated billing unlocks soon!
           </p>
         </div>
       </div>
     </div>
   );
 }
+
+// ─── MAIN SCREEN ─────────────────────────────────────────────────────────────
 
 export function SubscriptionScreen() {
   const [billing, setBilling] = useState<Billing>("monthly");
@@ -658,7 +809,7 @@ export function SubscriptionScreen() {
 
       <TrustSection />
 
-      <MpesaModal
+      <PremiumCheckoutModal
         plan={selectedPlan}
         billing={billing}
         onClose={() => setSelectedPlan(null)}
