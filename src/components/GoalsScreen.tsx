@@ -210,6 +210,7 @@ export function GoalsScreen() {
               </div>
             </div>
           </div>
+
 {/* Category cards */}
           <div className="px-5" style={{ marginTop: 16 }}>
             <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: "#A0A0A0", marginBottom: 12 }}>
