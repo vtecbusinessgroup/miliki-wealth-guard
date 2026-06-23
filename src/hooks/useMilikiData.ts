@@ -294,10 +294,10 @@ export function useAddFeedback() {
 
 // ── Budget hooks ──────────────────────────────────────────────
 export function useBudgets() {
-  const { data: session } = useSession();
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["budgets"],
-    enabled: !!session?.user,
+    queryKey: ["budgets", user?.id],
+    enabled: !!user,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("budgets")
@@ -310,16 +310,21 @@ export function useBudgets() {
 }
 
 export function useUpsertBudget() {
+  const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ category, monthly_limit }: { category: string; monthly_limit: number }) => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+      if (!user) throw new Error("Not signed in");
       const { error } = await supabase
         .from("budgets")
-        .upsert({ user_id: user.id, category, monthly_limit }, { onConflict: "user_id,category" });
+        .upsert(
+          { user_id: user.id, category, monthly_limit },
+          { onConflict: "user_id,category" }
+        );
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["budgets"] });
+    },
   });
 }
