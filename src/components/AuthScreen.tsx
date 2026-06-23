@@ -30,7 +30,10 @@ function PasswordField({
       <label style={labelStyle}>{label}</label>
       <div style={{ position: "relative" }}>
         <input
-          style={{ ...inputStyle, paddingRight: 44 }}
+          style={{
+            ...inputStyle,
+            paddingRight: 48,
+          }}
           type={visible ? "text" : "password"}
           placeholder={placeholder}
           value={value}
@@ -47,11 +50,12 @@ function PasswordField({
             transform: "translateY(-50%)",
             background: "transparent",
             border: "none",
-            padding: 0,
+            padding: 4,
             cursor: "pointer",
-            color: "#8a8a8a",
+            color: visible ? "#D4AF37" : "#555555",
             display: "flex",
             alignItems: "center",
+            transition: "color 0.2s ease",
           }}
         >
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -65,7 +69,10 @@ export function AuthScreen() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("landing");
   const [termsOpen, setTermsOpen] = useState(false);
-  const [pendingSignup, setPendingSignup] = useState<{ email: string; fullName: string } | null>(null);
+  const [pendingSignup, setPendingSignup] = useState<{
+    email: string;
+    fullName: string;
+  } | null>(null);
 
   return (
     <div className="flex flex-col min-h-screen bg-background px-6 pt-16 pb-10 animate-soft-fade-in">
@@ -73,7 +80,13 @@ export function AuthScreen() {
         <button
           onClick={() => setMode("landing")}
           aria-label="Back"
-          style={{ background: "transparent", border: "none", marginBottom: 12, alignSelf: "flex-start" }}
+          style={{
+            background: "transparent",
+            border: "none",
+            marginBottom: 12,
+            alignSelf: "flex-start",
+            cursor: "pointer",
+          }}
         >
           <ArrowLeft size={22} color="#D4AF37" />
         </button>
@@ -82,12 +95,18 @@ export function AuthScreen() {
       {mode !== "otp" && mode !== "forgot" && (
         <div className="flex flex-col items-center">
           <Crown className="w-10 h-10 text-gold mb-4" strokeWidth={1.5} />
-          <h1 className="font-display font-bold text-white text-center" style={{ fontSize: 26 }}>
+          <h1
+            className="font-display font-bold text-white text-center"
+            style={{ fontSize: 26 }}
+          >
             {mode === "landing" && "Welcome to MILIKI"}
             {mode === "signup" && "Create Your Account"}
             {mode === "signin" && "Welcome Back"}
           </h1>
-          <p className="mt-2 text-text-secondary text-center" style={{ fontSize: 13 }}>
+          <p
+            className="mt-2 text-text-secondary text-center"
+            style={{ fontSize: 13 }}
+          >
             {mode === "landing" && "Your financial co-pilot is ready."}
             {mode === "signup" && "Start tracking your wealth in minutes."}
             {mode === "signin" && "Sign in to continue your journey."}
@@ -95,7 +114,15 @@ export function AuthScreen() {
         </div>
       )}
 
-      <div style={{ flex: 1, width: "100%", maxWidth: 380, alignSelf: "center", marginTop: 32 }}>
+      <div
+        style={{
+          flex: 1,
+          width: "100%",
+          maxWidth: 380,
+          alignSelf: "center",
+          marginTop: 32,
+        }}
+      >
         {mode === "landing" && (
           <div className="flex flex-col gap-3">
             <button onClick={() => setTermsOpen(true)} style={goldButton}>
@@ -118,7 +145,10 @@ export function AuthScreen() {
             >
               I Already Have an Account
             </button>
-            <p className="text-center mt-3 text-text-muted px-4" style={{ fontSize: 11, lineHeight: 1.5 }}>
+            <p
+              className="text-center mt-3 text-text-muted px-4"
+              style={{ fontSize: 11, lineHeight: 1.5 }}
+            >
               By continuing, you agree to our Terms of Service and Privacy Policy
             </p>
           </div>
@@ -132,12 +162,14 @@ export function AuthScreen() {
             }}
           />
         )}
+
         {mode === "signin" && (
           <SignInForm
             onDone={() => navigate({ to: "/home" })}
             onForgot={() => setMode("forgot")}
           />
         )}
+
         {mode === "otp" && pendingSignup && (
           <OtpVerification
             email={pendingSignup.email}
@@ -146,7 +178,10 @@ export function AuthScreen() {
             onVerified={() => navigate({ to: "/home" })}
           />
         )}
-        {mode === "forgot" && <ForgotPassword onBack={() => setMode("signin")} />}
+
+        {mode === "forgot" && (
+          <ForgotPassword onBack={() => setMode("signin")} />
+        )}
       </div>
 
       <TermsModal
@@ -161,7 +196,11 @@ export function AuthScreen() {
   );
 }
 
-function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
+function SignUpForm({
+  onSubmitted,
+}: {
+  onSubmitted: (email: string, fullName: string) => void;
+}) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -173,7 +212,8 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const submit = async () => {
     if (!fullName.trim()) return notify.warning("Enter your full name");
     if (!email.trim()) return notify.warning("Enter your email");
-    if (password.length < 8) return notify.warning("Password must be at least 8 characters");
+    if (password.length < 8)
+      return notify.warning("Password must be at least 8 characters");
     if (password !== confirm) return notify.warning("Passwords don't match");
 
     setLoading(true);
@@ -200,15 +240,32 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
     <div className="flex flex-col" style={{ gap: 12 }}>
       <div>
         <label style={labelStyle}>Full Name</label>
-        <input style={inputStyle} placeholder="e.g. Kevin Inyangala" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <input
+          style={inputStyle}
+          placeholder="e.g. Kevin Inyangala"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+        />
       </div>
       <div>
         <label style={labelStyle}>Email</label>
-        <input style={inputStyle} type="email" placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          style={inputStyle}
+          type="email"
+          placeholder="your@email.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </div>
       <div>
         <label style={labelStyle}>Phone</label>
-        <input style={inputStyle} type="tel" placeholder="+254 7XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input
+          style={inputStyle}
+          type="tel"
+          placeholder="+254 7XX XXX XXX"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
       </div>
       <PasswordField
         label="Password"
@@ -222,20 +279,35 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         value={confirm}
         onChange={setConfirm}
       />
-      <button onClick={submit} disabled={loading} style={goldButton}>
-        {loading ? "Creating..." : "Create My Account"}
+      <button
+        onClick={submit}
+        disabled={loading}
+        style={{
+          ...goldButton,
+          opacity: loading ? 0.7 : 1,
+          cursor: loading ? "not-allowed" : "pointer",
+        }}
+      >
+        {loading ? "Creating account..." : "Create My Account"}
       </button>
     </div>
   );
 }
 
-function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => void }) {
+function SignInForm({
+  onDone,
+  onForgot,
+}: {
+  onDone: () => void;
+  onForgot: () => void;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
-    if (!email || !password) return notify.warning("Enter your email and password");
+    if (!email || !password)
+      return notify.warning("Enter your email and password");
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({
@@ -256,7 +328,13 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
     <div className="flex flex-col" style={{ gap: 12 }}>
       <div>
         <label style={labelStyle}>Email</label>
-        <input style={inputStyle} type="email" placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          style={inputStyle}
+          type="email"
+          placeholder="your@email.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </div>
       <PasswordField
         label="Password"
@@ -264,7 +342,15 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
         value={password}
         onChange={setPassword}
       />
-      <button onClick={submit} disabled={loading} style={goldButton}>
+      <button
+        onClick={submit}
+        disabled={loading}
+        style={{
+          ...goldButton,
+          opacity: loading ? 0.7 : 1,
+          cursor: loading ? "not-allowed" : "pointer",
+        }}
+      >
         {loading ? "Signing in..." : "Sign In"}
       </button>
       <BiometricSignIn onDone={onDone} />
