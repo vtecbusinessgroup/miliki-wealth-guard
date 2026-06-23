@@ -10,6 +10,7 @@ import {
   Shield,
   Lock,
   RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 
 type Billing = "monthly" | "annually";
@@ -398,8 +399,8 @@ function ProCard({
   return (
     <div
       style={{
-        background: "linear-gradient(135deg, #1A1A0A, #111111)",
-        border: "1px solid rgba(212,175,55,0.4)",
+        background: "#111111",
+        border: "2px solid #D4AF37", // UPDATED: Matches Premium yellow border
         borderRadius: 20,
         padding: 24,
         marginBottom: 16,
@@ -471,14 +472,16 @@ function ProCard({
       <Feature ok text="Family account (add partner)" />
       <Feature ok text="Annual financial review report" />
       <Feature ok text="1 free IMA course per quarter" />
+      
+      {/* UPDATED: Matches Premium solid gold button */}
       <button
         onClick={() => onSelect(price)}
         style={{
           width: "100%",
           height: 52,
-          background: "transparent",
-          border: "2px solid #D4AF37",
-          color: "#D4AF37",
+          background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+          color: "#000000",
+          border: "none",
           fontFamily: "Inter",
           fontSize: 14,
           fontWeight: 700,
@@ -542,50 +545,39 @@ function MpesaModal({
   billing: Billing;
   onClose: () => void;
 }) {
-  const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
-
   if (!plan) return null;
 
-  const handlePay = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (phone.trim().length < 9) {
-      toast.error("Please enter a valid M-Pesa phone number");
-      return;
-    }
-
-    setLoading(true);
-    // Simulate Daraja STK Push trigger
-    setTimeout(() => {
-      setLoading(false);
-      toast.success(
-        `STK Push sent to ${phone}! Check your phone to enter your PIN.`
-      );
-      onClose();
-    }, 1600);
+  const handleNoticeClick = () => {
+    toast.info(
+      "M-Pesa integration is currently undergoing final Google Play Store and server-side compliance rollout."
+    );
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 px-4">
       <div
-        className="w-full max-w-[340px] bg-[#111111] rounded-2xl p-5 relative border border-[#52B743]/40 shadow-2xl shadow-[#52B743]/10"
+        className="w-full max-w-[340px] bg-[#111111] rounded-2xl p-5 relative border border-[#52B743]/40 shadow-2xl shadow-[#52B743]/10 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer"
+          className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer z-10"
           style={{ background: "none", border: "none" }}
         >
           <X size={18} />
         </button>
 
-        {/* Safaricom M-PESA Official Header Graphic */}
-        <div className="flex items-center gap-2.5 bg-[#52B743]/10 border border-[#52B743]/30 px-3 py-2 rounded-xl mb-4 w-fit">
-          <span className="bg-[#52B743] text-black font-black italic px-1.5 py-0.5 rounded text-xs tracking-tighter">
-            M-PESA
-          </span>
-          <span className="text-xs font-bold text-[#52B743]">
-            Safaricom STK Express
+        {/* Safaricom M-PESA Official Header Graphic + COMING SOON BADGE */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2 bg-[#52B743]/10 border border-[#52B743]/30 px-2.5 py-1.5 rounded-xl">
+            <span className="bg-[#52B743] text-black font-black italic px-1.5 py-0.5 rounded text-[10px] tracking-tighter">
+              M-PESA
+            </span>
+            <span className="text-xs font-bold text-[#52B743]">Express</span>
+          </div>
+
+          <span className="bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider animate-pulse">
+            Coming Soon
           </span>
         </div>
 
@@ -603,39 +595,37 @@ function MpesaModal({
           </span>
         </div>
 
-        <form onSubmit={handlePay} className="flex flex-col gap-3">
+        {/* Locked out interactive section */}
+        <div onClick={handleNoticeClick} className="flex flex-col gap-3 cursor-pointer group">
           <div>
             <label className="text-xs text-gray-400 block mb-1.5">
               M-Pesa Mobile Number
             </label>
             <input
               type="tel"
-              placeholder="0712 345 678 or 0112..."
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-              className="w-full bg-[#0A0A0A] border border-white/10 rounded-xl px-3.5 py-3 text-white text-sm focus:outline-none focus:border-[#52B743] transition-colors"
+              disabled={true}
+              placeholder="🔒 Billed via Play Store (Soon)"
+              className="w-full bg-[#161616] border border-white/5 rounded-xl px-3.5 py-3 text-gray-500 text-sm cursor-not-allowed select-none"
             />
           </div>
 
           <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-[#52B743] hover:bg-[#429934] active:scale-[0.98] transition-all text-black font-extrabold py-3.5 rounded-xl mt-2 flex items-center justify-center gap-2 shadow-lg shadow-[#52B743]/20 disabled:opacity-50 cursor-pointer"
+            type="button"
+            disabled={true}
+            className="w-full bg-[#222222] text-gray-400 font-bold py-3.5 rounded-xl mt-2 flex items-center justify-center gap-2 border border-white/5 cursor-not-allowed select-none"
           >
-            {loading ? (
-              <span className="text-xs tracking-widest animate-pulse">
-                CONNECTING DARAJA...
-              </span>
-            ) : (
-              `Pay KES ${plan.price}`
-            )}
+            <Lock size={14} className="text-amber-400" />
+            <span className="text-xs tracking-wide">Payments Finalizing Rollout</span>
           </button>
-        </form>
+        </div>
 
-        <p className="text-[10px] text-gray-500 text-center mt-3">
-          An M-Pesa prompt will pop up on your phone automatically.
-        </p>
+        {/* Explicit explanatory banner for the user */}
+        <div className="mt-4 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-start gap-2.5 text-left">
+          <AlertCircle size={16} className="text-amber-400 flex-shrink-0 mt-0.5" />
+          <p className="text-[11px] text-gray-300 leading-relaxed">
+            We are continuing our rollout integration from the Google Play Store and secure Safaricom Daraja server side. Live automated billing unlocks soon!
+          </p>
+        </div>
       </div>
     </div>
   );
