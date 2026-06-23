@@ -38,6 +38,18 @@ const SETTINGS: SettingItem[] = [
 
 const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
 
+function formatJoinDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return "2025";
+  try {
+    return new Date(dateStr).toLocaleString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return "2025";
+  }
+}
+
 export function ProfileScreen() {
   useRequireAuth();
   const navigate = useNavigate();
@@ -52,6 +64,7 @@ export function ProfileScreen() {
   const plan = profile?.plan ?? "starter";
   const rank = profile?.rank ?? "Starter";
   const streak = profile?.streak ?? 0;
+  const joinDate = formatJoinDate(profile?.created_at);
   const activeGoals = goals.filter((g) => g.status === "active").length;
   const totalSaved = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
   const income = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
@@ -64,23 +77,38 @@ export function ProfileScreen() {
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] overflow-y-auto bg-background pb-20 animate-fade-in" style={{ paddingTop: 20 }}>
+    <div
+      className="flex flex-col h-[100dvh] overflow-y-auto bg-background pb-20 animate-fade-in"
+      style={{ paddingTop: 20 }}
+    >
       <div className="px-5 pt-2">
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3 }}>YOUR ACCOUNT</p>
-        <h1 className="font-display text-white" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>Profile</h1>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3 }}>
+          YOUR ACCOUNT
+        </p>
+        <h1 className="font-display text-white" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>
+          Profile
+        </h1>
       </div>
 
+      {/* ── Profile card ───────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
         <div
           className="flex flex-col items-center text-center"
-          style={{ background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)", border: "1px solid rgba(212,175,55,0.3)", borderRadius: 20, padding: 24 }}
+          style={{
+            background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
+            border: "1px solid rgba(212,175,55,0.3)",
+            borderRadius: 20, padding: 24,
+          }}
         >
+          {/* Avatar */}
           <div style={{ position: "relative", width: 72, height: 72 }}>
             <div
               className="flex items-center justify-center font-display text-white"
               style={{
                 width: 72, height: 72, borderRadius: "50%",
-                background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : "linear-gradient(135deg, #D4AF37, #A8860C)",
+                background: profile?.avatar_url
+                  ? `url(${profile.avatar_url}) center/cover`
+                  : "linear-gradient(135deg, #D4AF37, #A8860C)",
                 fontSize: 28, fontWeight: 700,
               }}
             >
@@ -88,25 +116,46 @@ export function ProfileScreen() {
             </div>
             <div
               className="flex items-center justify-center"
-              style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: "#D4AF37", border: "2px solid #0A0A0A" }}
+              style={{
+                position: "absolute", bottom: 0, right: 0,
+                width: 20, height: 20, borderRadius: "50%",
+                background: "#D4AF37", border: "2px solid #0A0A0A",
+              }}
             >
               <Camera size={10} color="#000000" />
             </div>
           </div>
-          <h2 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700, marginTop: 12 }}>{fullName}</h2>
-          <span
-            style={{
-              display: "inline-block", background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.3)",
-              borderRadius: 999, padding: "3px 12px", fontFamily: "Inter", fontSize: 10, color: "#D4AF37", letterSpacing: 1, marginTop: 6,
-            }}
+
+          {/* Name */}
+          <h2
+            className="font-display text-white"
+            style={{ fontSize: 20, fontWeight: 700, marginTop: 12 }}
           >
+            {fullName}
+          </h2>
+
+          {/* Plan badge */}
+          <span style={{
+            display: "inline-block",
+            background: "rgba(212,175,55,0.1)",
+            border: "1px solid rgba(212,175,55,0.3)",
+            borderRadius: 999, padding: "3px 12px",
+            fontFamily: "Inter", fontSize: 10,
+            color: "#D4AF37", letterSpacing: 1, marginTop: 6,
+          }}>
             ✦ {plan.toUpperCase()} PLAN
           </span>
+
+          {/* Rank + join date — now dynamic */}
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
-            {rank} · Since 2025
+            {rank} · Member since {joinDate}
           </p>
 
-          <div className="flex items-center justify-between" style={{ width: "100%", marginTop: 20, gap: 8 }}>
+          {/* Stats row */}
+          <div
+            className="flex items-center justify-between"
+            style={{ width: "100%", marginTop: 20, gap: 8 }}
+          >
             {[
               { label: "GOALS", value: String(activeGoals) },
               { label: "STREAK", value: `${streak} days` },
@@ -114,10 +163,16 @@ export function ProfileScreen() {
             ].map((p, i, arr) => (
               <Fragment key={p.label}>
                 <div style={{ flex: 1 }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "#A0A0A0", letterSpacing: 2 }}>{p.label}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#FFFFFF", marginTop: 4 }}>{p.value}</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "#A0A0A0", letterSpacing: 2 }}>
+                    {p.label}
+                  </p>
+                  <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#FFFFFF", marginTop: 4 }}>
+                    {p.value}
+                  </p>
                 </div>
-                {i < arr.length - 1 && <div style={{ width: 1, height: 32, background: "rgba(212,175,55,0.25)" }} />}
+                {i < arr.length - 1 && (
+                  <div style={{ width: 1, height: 32, background: "rgba(212,175,55,0.25)" }} />
+                )}
               </Fragment>
             ))}
           </div>
@@ -125,9 +180,11 @@ export function ProfileScreen() {
           <button
             onClick={() => setEditOpen(true)}
             style={{
-              marginTop: 20, border: "1px solid #D4AF37", color: "#D4AF37",
-              fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8,
-              padding: "8px 24px", background: "transparent",
+              marginTop: 20,
+              border: "1px solid #D4AF37", color: "#D4AF37",
+              fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+              borderRadius: 8, padding: "8px 24px", background: "transparent",
+              cursor: "pointer",
             }}
           >
             Edit Profile
@@ -135,30 +192,54 @@ export function ProfileScreen() {
         </div>
       </div>
 
+      {/* ── Rank card ───────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.2)", borderRadius: 16, padding: 20 }}>
+        <div style={{
+          background: "#111111",
+          border: "1px solid rgba(212,175,55,0.2)",
+          borderRadius: 16, padding: 20,
+        }}>
           <div className="flex items-center" style={{ gap: 8 }}>
             <Shield size={18} color="#D4AF37" />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>YOUR MILIKI RANK</span>
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>
+              YOUR MILIKI RANK
+            </span>
           </div>
-          <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: "#D4AF37", marginTop: 12 }}>{rank}</p>
+          <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: "#D4AF37", marginTop: 12 }}>
+            {rank}
+          </p>
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.5, marginTop: 4 }}>
             Begin your wealth journey. Add your first goal to level up.
           </p>
           <div className="flex items-center justify-between" style={{ marginTop: 16 }}>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>Progress to Wealth Builder</span>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{activeGoals} / 1 goals</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>
+              Progress to Wealth Builder
+            </span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>
+              {activeGoals} / 1 goals
+            </span>
           </div>
           <div style={{ height: 6, background: "#2A2A2A", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
-            <div style={{ width: `${Math.min(100, activeGoals * 100)}%`, height: "100%", background: "#D4AF37" }} />
+            <div style={{
+              width: `${Math.min(100, activeGoals * 100)}%`,
+              height: "100%", background: "#D4AF37",
+            }} />
           </div>
           <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
             {RANKS.map((r) => {
               const current = r.name === rank;
               return (
                 <div key={r.name} className="flex items-center" style={{ gap: 10 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: current ? "#D4AF37" : "transparent", border: current ? "none" : "1px solid #333333" }} />
-                  <span style={{ fontFamily: "Inter", fontSize: 12, color: current ? "#D4AF37" : "#555555", fontWeight: current ? 600 : 400 }}>
+                  <span style={{
+                    width: 8, height: 8, borderRadius: "50%",
+                    background: current ? "#D4AF37" : "transparent",
+                    border: current ? "none" : "1px solid #333333",
+                  }} />
+                  <span style={{
+                    fontFamily: "Inter", fontSize: 12,
+                    color: current ? "#D4AF37" : "#555555",
+                    fontWeight: current ? 600 : 400,
+                  }}>
                     {r.name}
                   </span>
                 </div>
@@ -168,11 +249,18 @@ export function ProfileScreen() {
         </div>
       </div>
 
+      {/* ── Financial snapshot ──────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: 20 }}>
+        <div style={{
+          background: "#111111",
+          border: "1px solid rgba(212,175,55,0.15)",
+          borderRadius: 16, padding: 20,
+        }}>
           <div className="flex items-center" style={{ gap: 8 }}>
             <BarChart2 size={16} color="#D4AF37" />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>FINANCIAL SNAPSHOT</span>
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>
+              FINANCIAL SNAPSHOT
+            </span>
           </div>
           {[
             { Icon: TrendingUp, color: "#22C55E", label: "Total Income Logged", value: fmt(income) },
@@ -183,38 +271,65 @@ export function ProfileScreen() {
             <div
               key={r.label}
               className="flex items-center justify-between"
-              style={{ padding: "12px 0", borderBottom: i < arr.length - 1 ? "1px solid #1A1A1A" : "none" }}
+              style={{
+                padding: "12px 0",
+                borderBottom: i < arr.length - 1 ? "1px solid #1A1A1A" : "none",
+              }}
             >
               <div className="flex items-center" style={{ gap: 10 }}>
                 <r.Icon size={16} color={r.color} />
-                <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>{r.label}</span>
+                <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>
+                  {r.label}
+                </span>
               </div>
-              <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>{r.value}</span>
+              <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+                {r.value}
+              </span>
             </div>
           ))}
         </div>
       </div>
 
+      {/* ── Biometric ───────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
         <BiometricEnroll />
       </div>
 
+      {/* ── Settings ────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 24 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3, marginBottom: 8 }}>
+          SETTINGS
+        </p>
         <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
           {SETTINGS.map((item, i) => (
             <button
               key={item.label}
-              onClick={() => (item.to ? navigate({ to: item.to }) : item.modal ? setOpenModal(item.modal) : null)}
+              onClick={() =>
+                item.to
+                  ? navigate({ to: item.to })
+                  : item.modal
+                  ? setOpenModal(item.modal)
+                  : null
+              }
               className="flex items-center justify-between w-full"
-              style={{ padding: "16px 20px", borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none", background: "transparent" }}
+              style={{
+                padding: "16px 20px",
+                borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none",
+                background: "transparent", cursor: "pointer",
+              }}
             >
               <div className="flex items-center" style={{ gap: 12 }}>
                 <item.icon size={16} color="#D4AF37" />
-                <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{item.label}</span>
+                <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>
+                  {item.label}
+                </span>
               </div>
               {item.badge ? (
-                <span style={{ background: "rgba(212,175,55,0.15)", color: "#D4AF37", fontFamily: "Inter", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "3px 8px", letterSpacing: 1 }}>
+                <span style={{
+                  background: "rgba(212,175,55,0.15)", color: "#D4AF37",
+                  fontFamily: "Inter", fontSize: 10, fontWeight: 700,
+                  borderRadius: 999, padding: "3px 8px", letterSpacing: 1,
+                }}>
                   {item.badge}
                 </span>
               ) : (
@@ -225,13 +340,16 @@ export function ProfileScreen() {
         </div>
       </div>
 
+      {/* ── Sign out ─────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 24 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#EF4444", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#EF4444", letterSpacing: 3, marginBottom: 8 }}>
+          ACCOUNT
+        </p>
         <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
           <button
             onClick={handleSignOut}
             className="flex items-center w-full"
-            style={{ padding: "16px 20px", gap: 12, background: "transparent" }}
+            style={{ padding: "16px 20px", gap: 12, background: "transparent", cursor: "pointer" }}
           >
             <LogOut size={16} color="#EF4444" />
             <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Sign Out</span>
@@ -239,10 +357,15 @@ export function ProfileScreen() {
         </div>
       </div>
 
+      {/* ── Footer ──────────────────────────────────────── */}
       <div className="flex flex-col items-center text-center" style={{ marginTop: 24 }}>
         <Crown size={16} color="#D4AF37" style={{ opacity: 0.5 }} />
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 4 }}>MILIKI by VTEC Business Group</p>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version 1.0.0 · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 4 }}>
+          MILIKI by VTEC Business Group
+        </p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>
+          Version 1.0.0 · vtecgroup.co.ke
+        </p>
       </div>
 
       <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
