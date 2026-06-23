@@ -291,3 +291,34 @@ export function useAddFeedback() {
     },
   });
 }
+// ── Budget hooks ──────────────────────────────────────────────
+export function useBudgets() {
+  const { data: session } = useSession();
+  return useQuery({
+    queryKey: ["budgets"],
+    enabled: !!session?.user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("budgets")
+        .select("*")
+        .order("category");
+      if (error) throw error;
+      return data as { id: string; category: string; monthly_limit: number }[];
+    },
+  });
+}
+
+export function useUpsertBudget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ category, monthly_limit }: { category: string; monthly_limit: number }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase
+        .from("budgets")
+        .upsert({ user_id: user.id, category, monthly_limit }, { onConflict: "user_id,category" });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
+  });
+}
