@@ -13,6 +13,9 @@ import {
   Wallet,
   PieChart,
   Sparkles,
+  X,
+  AlertTriangle,
+  CheckCircle2,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { notify } from "../lib/notify";
