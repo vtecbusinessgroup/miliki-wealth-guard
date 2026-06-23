@@ -328,3 +328,31 @@ export function useUpsertBudget() {
     },
   });
 }
+
+export function useUpdateGoal() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      saved_amount,
+      status,
+    }: {
+      id: string;
+      saved_amount?: number;
+      status?: string;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const patch: Record<string, any> = {};
+      if (saved_amount !== undefined) patch.saved_amount = saved_amount;
+      if (status !== undefined) patch.status = status;
+      const { error } = await supabase
+        .from("goals")
+        .update(patch)
+        .eq("id", id)
+        .eq("user_id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["goals"] }),
+  });
+}
