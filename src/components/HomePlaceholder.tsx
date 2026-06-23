@@ -87,6 +87,8 @@ export function HomePlaceholder(_props: { title?: string }) {
   const [openGoal, setOpenGoal] = useState(false);
   const [aiTip, setAiTip] = useState("");
   const [tipLoading, setTipLoading] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+recentTxs = transactions.slice(0, 5);
 
   // Current month
   const now = new Date();
@@ -133,6 +135,61 @@ export function HomePlaceholder(_props: { title?: string }) {
   const firstName = (profile?.full_name || "Friend").split(" ")[0];
   const initial = firstName[0]?.toUpperCase() ?? "M";
   const recentTxs = transactions.slice(0, 5);
+
+  // Derived budgeting notifications (no extra table needed)
+  const notifications = useMemo(() => {
+    const items: { id: string; icon: typeof AlertTriangle; color: string; text: string }[] = [];
+
+    if (budgetUsedPct >= 90) {
+      items.push({
+        id: "budget-critical",
+        icon: AlertTriangle,
+        color: "#EF4444",
+        text: `You've used ${budgetUsedPct}% of your ${monthName} budget. Slow down on spending.`,
+      });
+    } else if (budgetUsedPct >= 70) {
+      items.push({
+        id: "budget-warning",
+        icon: AlertTriangle,
+        color: "#F59E0B",
+        text: `You've used ${budgetUsedPct}% of your ${monthName} budget so far.`,
+      });
+    }
+
+    if (monthRemaining < 0) {
+      items.push({
+        id: "overspent",
+        icon: AlertTriangle,
+        color: "#EF4444",
+        text: `You've spent ${fmtKES(Math.abs(monthRemaining))} more than you earned this month.`,
+      });
+    }
+
+    const dueSoonGoals = goals.filter((g) => {
+      if (g.status === "completed" || !g.target_date) return false;
+      const daysLeft = (new Date(g.target_date).getTime() - Date.now()) / 86400000;
+      return daysLeft >= 0 && daysLeft <= 7;
+    });
+    dueSoonGoals.forEach((g) => {
+      items.push({
+        id: `goal-${g.id}`,
+        icon: Target,
+        color: "#D4AF37",
+        text: `Your goal "${g.title}" is due within 7 days.`,
+      });
+    });
+
+    if (items.length === 0 && monthIncome > 0) {
+      items.push({
+        id: "on-track",
+        icon: CheckCircle2,
+        color: "#22C55E",
+        text: `You're on track this ${monthName}. Keep it up.`,
+      });
+    }
+
+    return items;
+  }, [budgetUsedPct, monthRemaining, monthIncome, monthName, goals]);
 
   // Animated counters
   const animatedIncome = useCountUp(monthIncome);
@@ -207,25 +264,79 @@ export function HomePlaceholder(_props: { title?: string }) {
             {firstName}
           </h1>
         </div>
-        <div className="flex items-center gap-3">
-          <button style={{
-            width: 36, height: 36, borderRadius: "50%",
-            background: isDay ? "rgba(139,105,20,0.1)" : "#1A1A1A",
-            border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`,
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}>
+        <div className="flex items-center gap-3" style={{ position: "relative" }}>
+          <button
+            onClick={() => setNotifOpen((v) => !v)}
+            aria-label="Notifications"
+            style={{
+              width: 36, height: 36, borderRadius: "50%",
+              background: isDay ? "rgba(139,105,20,0.1)" : "#1A1A1A",
+              border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              cursor: "pointer", position: "relative",
+            }}
+          >
             <Bell size={18} color={gold} strokeWidth={1.75} />
+            {notifications.length > 0 && (
+              <div style={{
+                position: "absolute", top: 6, right: 6,
+                width: 8, height: 8, borderRadius: "50%",
+                background: "#EF4444",
+                border: `1.5px solid ${isDay ? "#F5F0E8" : "#0A0A0A"}`,
+              }} />
+            )}
           </button>
-          <div style={{
-            width: 40, height: 40, borderRadius: "50%",
-            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontFamily: "Inter", fontWeight: 700, fontSize: 16, color: "#0A0A0A",
-          }}>
+
+          <button
+            onClick={() => navigate({ to: "/profile" })}
+            aria-label="Go to profile"
+            style={{
+              width: 40, height: 40, borderRadius: "50%",
+              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontFamily: "Inter", fontWeight: 700, fontSize: 16, color: "#0A0A0A",
+              border: "none", cursor: "pointer", padding: 0,
+            }}
+          >
             {initial}
-          </div>
+          </button>
+
+          {notifOpen && (
+            <div style={{
+              position: "absolute", top: 44, right: 0, width: 280, zIndex: 50,
+              background: isDay ? "#FFFFFF" : "#141414",
+              border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)"}`,
+              borderRadius: 16, padding: 14,
+              boxShadow: "0 8px 30px rgba(0,0,0,0.35)",
+            }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+                <span style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: textMuted, fontWeight: 700 }}>
+                  NOTIFICATIONS
+                </span>
+                <button
+                  onClick={() => setNotifOpen(false)}
+                  aria-label="Close"
+                  style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex" }}
+                >
+                  <X size={14} color={textMuted} />
+                </button>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 280, overflowY: "auto" }}>
+                {notifications.map((n) => {
+                  const NIcon = n.icon;
+                  return (
+                    <div key={n.id} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                      <NIcon size={15} color={n.color} style={{ marginTop: 1, flexShrink: 0 }} />
+                      <p style={{ fontFamily: "Inter", fontSize: 12, color: textPrimary, lineHeight: 1.5 }}>
+                        {n.text}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
 
       {/* ── Day mode greeting banner ─────────────────────── */}
       {isDay && (
