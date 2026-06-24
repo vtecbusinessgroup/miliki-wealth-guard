@@ -30,6 +30,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { RecordTransactionModal } from "./modals/RecordTransactionModal";
 import { MpesaSyncModal } from "./modals/MpesaSyncModal";
 import { GoalModal } from "./modals/GoalModal";
+import { InstallPrompt } from "./InstallPrompt";
 import { useNavigate } from "@tanstack/react-router";
 
 const FALLBACK_TIPS = [
@@ -1392,6 +1393,7 @@ export function HomePlaceholder(_props: { title?: string }) {
       />
       <MpesaSyncModal open={openMpesa} onClose={() => setOpenMpesa(false)} />
       <GoalModal open={openGoal} onClose={() => setOpenGoal(false)} />
+      <InstallPrompt />
       <BottomNav />
     </div>
   );
