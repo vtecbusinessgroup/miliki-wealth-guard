@@ -571,12 +571,13 @@ function PartnerActionButton({
 }
 
 function PartnerCard({
-  bg, border, divider, avatarBg, avatarText, avatarColor,
+  bg, border, divider, avatarBg, avatarText, avatarColor, logoSrc,
   name, subtitle, stats, description, extra,
   partnerKey, onOpenDetail, onOpenWaitlist,
 }: {
   bg: string; border: string; divider: string;
   avatarBg: string; avatarText: string; avatarColor: string;
+  logoSrc?: string;
   name: string; subtitle: string;
   stats: { label: string; value: string; valueColor: string }[];
   description: string;
@@ -595,8 +596,17 @@ function PartnerCard({
             fontFamily: "Inter", fontWeight: 700,
             fontSize: avatarText.length > 2 ? 11 : 15,
             display: "flex", alignItems: "center", justifyContent: "center",
+            overflow: "hidden", flexShrink: 0,
           }}>
-            {avatarText}
+            {logoSrc ? (
+              <img
+                src={logoSrc}
+                alt={`${name} logo`}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            ) : (
+              avatarText
+            )}
           </div>
           <div>
             <p style={{ fontFamily: "Inter", fontSize: 15, color: "#FFFFFF", fontWeight: 700 }}>
@@ -718,6 +728,7 @@ function PartnersSection() {
         border="1px solid rgba(34,197,94,0.3)"
         divider="rgba(34,197,94,0.1)"
         avatarBg="#1A3A1A" avatarText="EC" avatarColor="#22C55E"
+        logoSrc="/1782389024011.jpg"
         name="Etica Capital" subtitle="Money Market Fund"
         stats={[
           { label: "ANNUAL RETURN", value: "10 - 12%", valueColor: "#22C55E" },
@@ -736,6 +747,7 @@ function PartnersSection() {
           border="1px solid rgba(59,130,246,0.3)"
           divider="rgba(59,130,246,0.1)"
           avatarBg="#1A1A3A" avatarText="OM" avatarColor="#3B82F6"
+          logoSrc="/1782389105336.jpg"
           name="Old Mutual" subtitle="Money Market Fund"
           stats={[
             { label: "ANNUAL RETURN", value: "9 - 11%", valueColor: "#3B82F6" },
@@ -760,6 +772,7 @@ function PartnersSection() {
           border="1px solid rgba(168,132,255,0.3)"
           divider="rgba(168,132,255,0.1)"
           avatarBg="#1A0F2E" avatarText="VK" avatarColor="#A884FF"
+          logoSrc="/1782389049135.jpg"
           name="Vuka by Acorn" subtitle="Income REIT"
           stats={[
             { label: "ANNUAL RETURN", value: "8 - 10%", valueColor: "#A884FF" },
