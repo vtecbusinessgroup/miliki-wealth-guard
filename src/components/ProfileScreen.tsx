@@ -358,9 +358,28 @@ export function ProfileScreen() {
       </div>
 
       {/* ── Footer ──────────────────────────────────────── */}
-      <div className="flex flex-col items-center text-center" style={{ marginTop: 24 }}>
-        <Crown size={16} color="#D4AF37" style={{ opacity: 0.5 }} />
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 4 }}>
+      <div className="flex flex-col items-center text-center" style={{ marginTop: 24, paddingBottom: 4 }}>
+        <div className="flex items-center justify-center" style={{ gap: 14 }}>
+          {/* MILIKI logo — already on dark background, sits naturally */}
+          <img
+            src="/1777262618427 (1).png"
+            alt="MILIKI"
+            style={{ height: 40, width: "auto", objectFit: "contain" }}
+          />
+          <div style={{ width: 1, height: 28, background: "rgba(212,175,55,0.25)" }} />
+          {/* VTEC logo — on white background, wrapped in a small card */}
+          <div style={{
+            background: "#FFFFFF", borderRadius: 8,
+            padding: "5px 10px", display: "flex", alignItems: "center",
+          }}>
+            <img
+              src="/file_000000004fbc71f5948d0a641025c95b.png"
+              alt="VTEC Business Group"
+              style={{ height: 26, width: "auto", objectFit: "contain" }}
+            />
+          </div>
+        </div>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 10 }}>
           MILIKI by VTEC Business Group
         </p>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>
