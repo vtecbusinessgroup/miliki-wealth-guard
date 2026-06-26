@@ -3,7 +3,7 @@ import {
   Plus, ArrowUpRight, Clock, Wallet, Building2, Landmark,
   PieChart, Sparkles, TrendingUp, BarChart2, ShieldCheck,
   UserPlus, BookOpen, PlusCircle, MinusCircle, ChevronDown,
-  ChevronUp, Target, Banknote,
+  ChevronUp, Target, Banknote, Pencil, Trash2, Check, X,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { useAssets, useAddAsset, type Asset } from "@/hooks/useMilikiData";
@@ -272,6 +272,11 @@ function AssetCard({ asset }: { asset: Asset }) {
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // ── Edit state ───────────────────────────────────────
+  const [editMode, setEditMode] = useState<"rename" | "delete" | null>(null);
+  const [newName, setNewName] = useState(asset.name);
+  const [editSaving, setEditSaving] = useState(false);
+
   const handleAction = async () => {
     const val = parseFloat(amount);
     if (!val || val <= 0) return notify.warning("Enter a valid amount");
@@ -293,12 +298,50 @@ function AssetCard({ asset }: { asset: Asset }) {
       notify.success(action === "add" ? "Funds added successfully" : "Withdrawal recorded");
       setAction(null);
       setAmount("");
-      // Refresh assets
       window.location.reload();
     } catch (e: any) {
       notify.warning(e.message ?? "Could not update asset");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // ── Rename handler ───────────────────────────────────
+  const handleRename = async () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return notify.warning("Name cannot be empty");
+    if (trimmed === asset.name) { setEditMode(null); return; }
+    setEditSaving(true);
+    try {
+      const { error } = await supabase
+        .from("assets")
+        .update({ name: trimmed })
+        .eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset renamed");
+      window.location.reload();
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not rename asset");
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  // ── Delete handler ───────────────────────────────────
+  const handleDelete = async () => {
+    setEditSaving(true);
+    try {
+      const { error } = await supabase
+        .from("assets")
+        .delete()
+        .eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset deleted");
+      window.location.reload();
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not delete asset");
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -344,7 +387,12 @@ function AssetCard({ asset }: { asset: Asset }) {
               {fmt(Number(asset.current_value))}
             </p>
             <button
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => {
+                setExpanded(!expanded);
+                setAction(null);
+                setEditMode(null);
+                setNewName(asset.name);
+              }}
               style={{
                 background: "none", border: "none",
                 cursor: "pointer", padding: "4px 0",
@@ -387,9 +435,11 @@ function AssetCard({ asset }: { asset: Asset }) {
       {expanded && (
         <div>
           <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} />
+
+          {/* ── Three action buttons: Add Funds | Withdraw | Edit ── */}
           <div style={{ display: "flex" }}>
             <button
-              onClick={() => { setAction(action === "add" ? null : "add"); setAmount(""); }}
+              onClick={() => { setAction(action === "add" ? null : "add"); setAmount(""); setEditMode(null); }}
               style={{
                 flex: 1, padding: "12px 0",
                 background: action === "add" ? `${config.bg}` : "transparent",
@@ -405,11 +455,12 @@ function AssetCard({ asset }: { asset: Asset }) {
               Add Funds
             </button>
             <button
-              onClick={() => { setAction(action === "withdraw" ? null : "withdraw"); setAmount(""); }}
+              onClick={() => { setAction(action === "withdraw" ? null : "withdraw"); setAmount(""); setEditMode(null); }}
               style={{
                 flex: 1, padding: "12px 0",
                 background: action === "withdraw" ? "rgba(239,68,68,0.08)" : "transparent",
                 border: "none",
+                borderRight: "1px solid rgba(255,255,255,0.05)",
                 color: action === "withdraw" ? "#EF4444" : "#A0A0A0",
                 fontFamily: "Inter", fontSize: 12, fontWeight: 600,
                 cursor: "pointer",
@@ -419,10 +470,30 @@ function AssetCard({ asset }: { asset: Asset }) {
               <MinusCircle size={14} />
               Withdraw
             </button>
+            <button
+              onClick={() => {
+                setAction(null);
+                setAmount("");
+                setEditMode(editMode ? null : "rename");
+                setNewName(asset.name);
+              }}
+              style={{
+                flex: 1, padding: "12px 0",
+                background: editMode ? "rgba(212,175,55,0.08)" : "transparent",
+                border: "none",
+                color: editMode ? "#D4AF37" : "#A0A0A0",
+                fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <Pencil size={14} />
+              Edit
+            </button>
           </div>
 
           {/* Partner link hint for investment types */}
-          {partnerLink && (
+          {partnerLink && !editMode && (
             <div style={{
               padding: "10px 16px",
               background: "rgba(255,255,255,0.02)",
@@ -435,7 +506,7 @@ function AssetCard({ asset }: { asset: Asset }) {
             </div>
           )}
 
-          {/* Amount input */}
+          {/* Amount input for add/withdraw */}
           {action && (
             <div style={{
               padding: "14px 16px",
@@ -490,6 +561,119 @@ function AssetCard({ asset }: { asset: Asset }) {
                 >
                   {saving ? "..." : action === "add" ? "Add" : "Withdraw"}
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── Edit panel: Rename + Delete ── */}
+          {editMode && (
+            <div style={{
+              borderTop: "1px solid rgba(212,175,55,0.12)",
+              background: "rgba(212,175,55,0.04)",
+            }}>
+              {/* Rename row */}
+              <div style={{ padding: "14px 16px", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>
+                  RENAME ASSET
+                </p>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    autoFocus={editMode === "rename"}
+                    maxLength={50}
+                    style={{
+                      flex: 1,
+                      background: "#1A1A1A",
+                      border: "1px solid rgba(212,175,55,0.3)",
+                      borderRadius: 10,
+                      padding: "10px 12px",
+                      fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                      outline: "none",
+                    }}
+                  />
+                  <button
+                    onClick={handleRename}
+                    disabled={editSaving}
+                    style={{
+                      background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                      border: "none", borderRadius: 10,
+                      width: 42, height: 42, flexShrink: 0,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      cursor: editSaving ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    {editSaving ? (
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#0A0A0A", fontWeight: 700 }}>...</span>
+                    ) : (
+                      <Check size={16} color="#0A0A0A" strokeWidth={2.5} />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Delete row */}
+              <div style={{ padding: "14px 16px" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(239,68,68,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>
+                  DELETE ASSET
+                </p>
+                {editMode !== "delete" ? (
+                  <button
+                    onClick={() => setEditMode("delete")}
+                    style={{
+                      width: "100%", height: 42, borderRadius: 10,
+                      background: "transparent",
+                      border: "1px solid rgba(239,68,68,0.3)",
+                      color: "#EF4444",
+                      fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                      cursor: "pointer",
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    Delete This Asset
+                  </button>
+                ) : (
+                  <div>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginBottom: 10, lineHeight: 1.5 }}>
+                      This will permanently delete <span style={{ color: "#FFFFFF", fontWeight: 600 }}>{asset.name}</span>. This cannot be undone.
+                    </p>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        onClick={() => setEditMode("rename")}
+                        style={{
+                          flex: 1, height: 42, borderRadius: 10,
+                          background: "transparent",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          color: "#A0A0A0",
+                          fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <X size={14} />
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleDelete}
+                        disabled={editSaving}
+                        style={{
+                          flex: 1, height: 42, borderRadius: 10,
+                          background: "linear-gradient(135deg, #EF4444, #DC2626)",
+                          border: "none",
+                          color: "#FFFFFF",
+                          fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+                          cursor: editSaving ? "not-allowed" : "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        {editSaving ? "Deleting..." : "Yes, Delete"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
