@@ -360,22 +360,29 @@ export function ProfileScreen() {
       {/* ── Footer ──────────────────────────────────────── */}
       <div className="flex flex-col items-center text-center" style={{ marginTop: 24, paddingBottom: 4 }}>
         <div className="flex items-center justify-center" style={{ gap: 14 }}>
-          {/* MILIKI logo — already on dark background, sits naturally */}
-          <img
-            src="/1777262618427 (1).png"
-            alt="MILIKI"
-            style={{ height: 40, width: "auto", objectFit: "contain" }}
-          />
-          <div style={{ width: 1, height: 28, background: "rgba(212,175,55,0.25)" }} />
-          {/* VTEC logo — on white background, wrapped in a small card */}
+          {/* MILIKI icon — cropped into a circle */}
           <div style={{
-            background: "#FFFFFF", borderRadius: 8,
-            padding: "5px 10px", display: "flex", alignItems: "center",
+            width: 40, height: 40, borderRadius: "50%",
+            overflow: "hidden", flexShrink: 0,
+            border: "1px solid rgba(212,175,55,0.3)",
           }}>
             <img
-              src="/file_000000004fbc71f5948d0a641025c95b.png"
+              src="/miliki-icon-512.png"
+              alt="MILIKI"
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          </div>
+          <div style={{ width: 1, height: 28, background: "rgba(212,175,55,0.25)" }} />
+          {/* VTEC icon — cropped into a circle */}
+          <div style={{
+            width: 40, height: 40, borderRadius: "50%",
+            overflow: "hidden", flexShrink: 0,
+            border: "1px solid rgba(212,175,55,0.3)",
+          }}>
+            <img
+              src="/vtec-icon-512.png"
               alt="VTEC Business Group"
-              style={{ height: 26, width: "auto", objectFit: "contain" }}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           </div>
         </div>
