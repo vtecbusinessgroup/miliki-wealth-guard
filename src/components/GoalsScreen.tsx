@@ -5,12 +5,13 @@ import {
   Heart, BookOpen, Package, AlertTriangle,
   CheckCircle, TrendingUp, PieChart,
   PlusCircle, Edit3, ChevronDown, ChevronUp,
-  Trash2,
+  Trash2, Flame, Zap as ZapIcon, BarChart2,
+  RefreshCw, Star, Receipt,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import {
   useGoals, useTransactions, useBudgets,
-  useUpsertBudget, useUpdateGoal,
+  useUpsertBudget, useUpdateGoal, useAddTransaction,
 } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { GoalModal } from "./modals/GoalModal";
@@ -34,6 +35,55 @@ const GOAL_CATEGORIES = ["All", "Savings", "Emergency", "Investment", "Travel", 
 
 type Tab = "budgets" | "goals";
 
+// ── Spend velocity helpers ──────────────────────────────────
+function getVelocityTag(pct: number, dayOfMonth: number, daysInMonth: number): {
+  label: string; color: string; bg: string; icon: "flame" | "check" | "warning" | null;
+} {
+  const expectedPct = Math.round((dayOfMonth / daysInMonth) * 100);
+  const diff = pct - expectedPct;
+
+  if (pct >= 100) return { label: "Limit reached", color: "#EF4444", bg: "rgba(239,68,68,0.12)", icon: "flame" };
+  if (diff >= 30) return { label: "Burning fast", color: "#EF4444", bg: "rgba(239,68,68,0.10)", icon: "flame" };
+  if (diff >= 15) return { label: "Slightly over pace", color: "#F59E0B", bg: "rgba(245,158,11,0.10)", icon: "warning" };
+  if (pct === 0) return { label: "Not started", color: "#555555", bg: "rgba(255,255,255,0.04)", icon: null };
+  if (diff <= -20) return { label: "Well under pace", color: "#22C55E", bg: "rgba(34,197,94,0.10)", icon: "check" };
+  return { label: "On track", color: "#22C55E", bg: "rgba(34,197,94,0.10)", icon: "check" };
+}
+
+// ── Budget health grade ─────────────────────────────────────
+function getBudgetGrade(pct: number, dayOfMonth: number, daysInMonth: number): {
+  grade: string; color: string;
+} {
+  const expectedPct = Math.round((dayOfMonth / daysInMonth) * 100);
+  const diff = pct - expectedPct;
+  if (pct >= 100) return { grade: "D", color: "#EF4444" };
+  if (diff >= 25) return { grade: "C", color: "#F59E0B" };
+  if (diff >= 0) return { grade: "B", color: "#D4AF37" };
+  return { grade: "A", color: "#22C55E" };
+}
+
+// ── Mini sparkline (4-bar) ─────────────────────────────────
+function MiniSparkline({ data, color }: { data: number[]; color: string }) {
+  const max = Math.max(...data, 1);
+  return (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 24 }}>
+      {data.map((v, i) => (
+        <div
+          key={i}
+          style={{
+            flex: 1,
+            height: `${Math.round((v / max) * 100)}%`,
+            minHeight: 3,
+            borderRadius: 3,
+            background: i === data.length - 1 ? color : `${color}55`,
+            transition: "height 0.4s ease",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function GoalsScreen() {
   useRequireAuth();
   const [tab, setTab] = useState<Tab>("budgets");
@@ -41,6 +91,12 @@ export function GoalsScreen() {
   const [modal, setModal] = useState(false);
   const [editingBudget, setEditingBudget] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+
+  // Quick-add transaction state
+  const [quickAddKey, setQuickAddKey] = useState<string | null>(null);
+  const [quickAddAmount, setQuickAddAmount] = useState("");
+  const [quickAddNote, setQuickAddNote] = useState("");
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
 
   // Goal interaction state
   const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
@@ -50,10 +106,11 @@ export function GoalsScreen() {
   const [editSavedAmount, setEditSavedAmount] = useState("");
 
   const { data: goals = [] } = useGoals();
-  const { data: transactions = [] } = useTransactions(200);
+  const { data: transactions = [] } = useTransactions(500);
   const { data: budgetRows = [] } = useBudgets();
   const upsertBudget = useUpsertBudget();
   const updateGoal = useUpdateGoal();
+  const addTransaction = useAddTransaction?.();
 
   const budgetLimits: Record<string, number> = Object.fromEntries(
     BUDGET_CATEGORIES.map((c) => {
@@ -62,8 +119,37 @@ export function GoalsScreen() {
     })
   );
 
+  // Rollover state — read from budgetRows, toggled via upsertBudget
+  const rolloverMap: Record<string, boolean> = Object.fromEntries(
+    BUDGET_CATEGORIES.map((c) => {
+      const row = budgetRows.find((r) => r.category === c.key);
+      return [c.key, row ? Boolean((row as any).rollover) : false];
+    })
+  );
+
   const now = new Date();
+  const dayOfMonth = now.getDate();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  // Build 4-month history for sparklines
+  const last4Months = Array.from({ length: 4 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (3 - i), 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+
+  const spendByCategoryByMonth: Record<string, Record<string, number>> = {};
+  for (const month of last4Months) {
+    spendByCategoryByMonth[month] = {};
+  }
+  for (const t of transactions) {
+    if (t.type !== "expense") continue;
+    const month = t.date?.slice(0, 7);
+    if (!month || !spendByCategoryByMonth[month]) continue;
+    const cat = t.category || "Other";
+    spendByCategoryByMonth[month][cat] = (spendByCategoryByMonth[month][cat] || 0) + Number(t.amount);
+  }
+
   const monthExpenses = transactions.filter(
     (t) => t.type === "expense" && t.date?.startsWith(currentMonth)
   );
@@ -72,6 +158,15 @@ export function GoalsScreen() {
     acc[cat] = (acc[cat] || 0) + Number(t.amount);
     return acc;
   }, {});
+
+  // Suggested budget: avg of last 3 months spend per category
+  const suggestedBudget = (key: string): number | null => {
+    const last3 = last4Months.slice(0, 3);
+    const vals = last3.map((m) => spendByCategoryByMonth[m][key] || 0);
+    const hasData = vals.some((v) => v > 0);
+    if (!hasData) return null;
+    return Math.ceil(vals.reduce((s, v) => s + v, 0) / 3);
+  };
 
   const totalBudgeted = Object.values(budgetLimits).reduce((s, v) => s + v, 0);
   const totalSpent = Object.values(spendByCategory).reduce((s, v) => s + v, 0);
@@ -92,6 +187,7 @@ export function GoalsScreen() {
   const startEditBudget = (key: string) => {
     setEditingBudget(key);
     setEditValue(String(budgetLimits[key] || ""));
+    setQuickAddKey(null);
   };
 
   const saveEditBudget = async (key: string) => {
@@ -102,17 +198,47 @@ export function GoalsScreen() {
     setEditingBudget(null);
   };
 
+  const toggleRollover = async (key: string) => {
+    const current = rolloverMap[key];
+    await upsertBudget.mutateAsync({
+      category: key,
+      monthly_limit: budgetLimits[key],
+      rollover: !current,
+    } as any);
+    notify.success(`Rollover ${!current ? "enabled" : "disabled"} for ${key}`);
+  };
+
+  // Quick-add transaction to a category
+  const handleQuickAdd = async (categoryKey: string) => {
+    const val = parseFloat(quickAddAmount);
+    if (!val || val <= 0) return notify.warning("Enter a valid amount");
+    setQuickAddSaving(true);
+    try {
+      await addTransaction?.mutateAsync?.({
+        type: "expense",
+        amount: val,
+        category: categoryKey,
+        description: quickAddNote.trim() || categoryKey,
+        date: now.toISOString().slice(0, 10),
+      });
+      notify.success(`KES ${val.toLocaleString()} logged to ${categoryKey}`);
+      setQuickAddKey(null);
+      setQuickAddAmount("");
+      setQuickAddNote("");
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not log transaction");
+    } finally {
+      setQuickAddSaving(false);
+    }
+  };
+
   // Add funds to a goal
   const handleAddFunds = async (goal: any) => {
     const amount = parseFloat(addFundsAmount);
     if (!amount || amount <= 0) return notify.warning("Enter a valid amount");
     const newSaved = Number(goal.saved_amount) + amount;
     const newStatus = newSaved >= Number(goal.target_amount) ? "completed" : "active";
-    await updateGoal.mutateAsync({
-      id: goal.id,
-      saved_amount: newSaved,
-      status: newStatus,
-    });
+    await updateGoal.mutateAsync({ id: goal.id, saved_amount: newSaved, status: newStatus });
     if (newStatus === "completed") {
       notify.success(`Goal "${goal.name}" completed!`);
     } else {
@@ -122,16 +248,11 @@ export function GoalsScreen() {
     setAddFundsAmount("");
   };
 
-  // Directly edit saved amount
   const handleEditSaved = async (goal: any) => {
     const amount = parseFloat(editSavedAmount);
     if (isNaN(amount) || amount < 0) return notify.warning("Enter a valid amount");
     const newStatus = amount >= Number(goal.target_amount) ? "completed" : "active";
-    await updateGoal.mutateAsync({
-      id: goal.id,
-      saved_amount: amount,
-      status: newStatus,
-    });
+    await updateGoal.mutateAsync({ id: goal.id, saved_amount: amount, status: newStatus });
     notify.success("Goal updated");
     setEditGoalId(null);
     setEditSavedAmount("");
@@ -254,6 +375,11 @@ export function GoalsScreen() {
                   boxShadow: "0 0 8px rgba(212,175,55,0.4)",
                 }} />
               </div>
+
+              {/* Day progress hint */}
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#555", marginTop: 10 }}>
+                Day {dayOfMonth} of {daysInMonth} — {Math.round((dayOfMonth / daysInMonth) * 100)}% through {monthName}
+              </p>
             </div>
           </div>
 
@@ -270,95 +396,294 @@ export function GoalsScreen() {
                 const isOver = spent > limit;
                 const isWarning = pct >= 80 && !isOver;
                 const isEditing = editingBudget === key;
+                const isQuickAdding = quickAddKey === key;
+                const velocity = getVelocityTag(pct, dayOfMonth, daysInMonth);
+                const grade = getBudgetGrade(pct, dayOfMonth, daysInMonth);
+                const sparkData = last4Months.map((m) => spendByCategoryByMonth[m][key] || 0);
+                const suggestion = suggestedBudget(key);
+                const hasRollover = rolloverMap[key];
+
                 return (
                   <div key={key} style={{
                     background: "#111111",
                     border: `1px solid ${isOver ? "rgba(239,68,68,0.3)" : isWarning ? "rgba(245,158,11,0.25)" : "rgba(212,175,55,0.12)"}`,
-                    borderRadius: 16, padding: 16,
+                    borderRadius: 16,
+                    overflow: "hidden",
                   }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    {/* ── Card top ── */}
+                    <div style={{ padding: 16 }}>
+                      {/* Row 1: icon + name + grade + velocity */}
+                      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <div style={{
+                            width: 34, height: 34, borderRadius: "50%",
+                            background: `${color}18`,
+                            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                          }}>
+                            <Icon size={16} color={color} strokeWidth={1.75} />
+                          </div>
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", fontWeight: 600 }}>{key}</p>
+                              {/* Budget health grade badge */}
+                              <span style={{
+                                fontFamily: "Inter", fontSize: 9, fontWeight: 800,
+                                color: grade.color, background: `${grade.color}18`,
+                                border: `1px solid ${grade.color}44`,
+                                borderRadius: 6, padding: "1px 6px", letterSpacing: 0.5,
+                              }}>
+                                {grade.grade}
+                              </span>
+                            </div>
+                            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 1 }}>
+                              {fmt(spent)} of {fmt(limit)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Right: pct + left */}
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          {isOver && <AlertTriangle size={14} color="#EF4444" />}
+                          <div style={{ textAlign: "right" }}>
+                            <p style={{
+                              fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                              color: isOver ? "#EF4444" : isWarning ? "#F59E0B" : "#D4AF37",
+                            }}>{pct}%</p>
+                            <p style={{ fontFamily: "Inter", fontSize: 10, color: isOver ? "#EF4444" : "#A0A0A0" }}>
+                              {isOver ? `+${fmt(Math.abs(remaining))} over` : `${fmt(remaining)} left`}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginBottom: 10 }}>
                         <div style={{
-                          width: 34, height: 34, borderRadius: "50%",
-                          background: `${color}18`,
-                          display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                          height: "100%", width: `${pct}%`, borderRadius: 99,
+                          background: isOver ? "#EF4444" : isWarning ? "#F59E0B" : color,
+                          opacity: 0.8, transition: "width 0.6s ease",
+                        }} />
+                      </div>
+
+                      {/* ── Velocity tag + sparkline row ── */}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                        {/* Velocity */}
+                        <div style={{
+                          display: "flex", alignItems: "center", gap: 5,
+                          background: velocity.bg,
+                          border: `1px solid ${velocity.color}33`,
+                          borderRadius: 999, padding: "4px 10px",
                         }}>
-                          <Icon size={16} color={color} strokeWidth={1.75} />
+                          {velocity.icon === "flame" && <Flame size={11} color={velocity.color} />}
+                          {velocity.icon === "check" && <CheckCircle size={11} color={velocity.color} />}
+                          {velocity.icon === "warning" && <AlertTriangle size={11} color={velocity.color} />}
+                          <span style={{ fontFamily: "Inter", fontSize: 10, color: velocity.color, fontWeight: 600 }}>
+                            {velocity.label}
+                          </span>
                         </div>
-                        <div>
-                          <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", fontWeight: 600 }}>{key}</p>
-                          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 1 }}>
-                            {fmt(spent)} of {fmt(limit)}
-                          </p>
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        {isOver && <AlertTriangle size={14} color="#EF4444" />}
-                        {!isOver && pct === 0 && <CheckCircle size={14} color="#22C55E" />}
-                        <div style={{ textAlign: "right" }}>
-                          <p style={{
-                            fontFamily: "Inter", fontSize: 13, fontWeight: 700,
-                            color: isOver ? "#EF4444" : isWarning ? "#F59E0B" : "#D4AF37",
-                          }}>{pct}%</p>
-                          <p style={{ fontFamily: "Inter", fontSize: 10, color: isOver ? "#EF4444" : "#A0A0A0" }}>
-                            {isOver ? `+${fmt(Math.abs(remaining))} over` : `${fmt(remaining)} left`}
-                          </p>
+
+                        {/* Sparkline — last 4 months */}
+                        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                          <p style={{ fontFamily: "Inter", fontSize: 8, color: "#444", letterSpacing: 1 }}>4-MONTH TREND</p>
+                          <div style={{ width: 60 }}>
+                            <MiniSparkline data={sparkData} color={color} />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginBottom: 10 }}>
+
+                      {/* ── Suggested budget hint ── */}
+                      {suggestion !== null && Math.abs(suggestion - limit) > 500 && (
+                        <div style={{
+                          background: "rgba(212,175,55,0.05)",
+                          border: "1px solid rgba(212,175,55,0.15)",
+                          borderRadius: 8, padding: "7px 10px",
+                          display: "flex", alignItems: "center", gap: 6,
+                          marginBottom: 10,
+                        }}>
+                          <Star size={11} color="#D4AF37" />
+                          <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", lineHeight: 1.4 }}>
+                            Based on your last 3 months, you avg{" "}
+                            <span style={{ color: "#D4AF37", fontWeight: 700 }}>{fmt(suggestion)}</span>
+                            {" "}on {key}.{" "}
+                            <span
+                              style={{ color: "#D4AF37", fontWeight: 700, cursor: "pointer" }}
+                              onClick={() => { setEditingBudget(key); setEditValue(String(suggestion)); }}
+                            >
+                              Apply →
+                            </span>
+                          </p>
+                        </div>
+                      )}
+
+                      {/* ── Rollover toggle ── */}
                       <div style={{
-                        height: "100%", width: `${pct}%`, borderRadius: 99,
-                        background: isOver ? "#EF4444" : isWarning ? "#F59E0B" : color,
-                        opacity: 0.8, transition: "width 0.6s ease",
-                      }} />
-                    </div>
-                    {isEditing ? (
-                      <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-                        <div style={{ position: "relative", flex: 1 }}>
-                          <span style={{
-                            position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
-                            fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
-                          }}>KES</span>
-                          <input
-                            type="number" value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            autoFocus
-                            style={{
-                              width: "100%", background: "#1A1A1A",
-                              border: "1px solid rgba(212,175,55,0.4)",
-                              borderRadius: 8, padding: "8px 12px 8px 42px",
-                              fontFamily: "Inter", fontSize: 12, color: "#FFFFFF",
-                              outline: "none", boxSizing: "border-box",
-                            }}
-                          />
-                        </div>
-<button onClick={() => saveEditBudget(key)} disabled={upsertBudget.isPending} style={{
-                          background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-                          border: "none", borderRadius: 8, padding: "8px 16px",
-                          fontFamily: "Inter", fontSize: 12, fontWeight: 700,
-                          color: "#0A0A0A", cursor: "pointer",
-                        }}>
-                          {upsertBudget.isPending ? "..." : "Save"}
-                        </button>
-                        <button onClick={() => setEditingBudget(null)} style={{
-                          background: "#2A2A2A", border: "none", borderRadius: 8,
-                          padding: "8px 12px", fontFamily: "Inter", fontSize: 12,
-                          color: "#A0A0A0", cursor: "pointer",
-                        }}>
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button onClick={() => startEditBudget(key)} style={{
-                        background: "transparent",
-                        border: "1px solid rgba(212,175,55,0.15)",
-                        borderRadius: 8, padding: "6px 12px",
-                        fontFamily: "Inter", fontSize: 11, color: "#A0A0A0",
-                        cursor: "pointer", width: "100%",
+                        display: "flex", alignItems: "center", justifyContent: "space-between",
+                        background: "rgba(255,255,255,0.02)",
+                        border: "1px solid rgba(255,255,255,0.05)",
+                        borderRadius: 8, padding: "8px 12px",
+                        marginBottom: 10,
                       }}>
-                        Edit limit — currently {fmt(limit)}/month
-                      </button>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <RefreshCw size={11} color={hasRollover ? "#D4AF37" : "#555"} />
+                          <span style={{ fontFamily: "Inter", fontSize: 11, color: hasRollover ? "#D4AF37" : "#555" }}>
+                            Rollover unspent budget
+                          </span>
+                        </div>
+                        {/* Toggle pill */}
+                        <div
+                          onClick={() => toggleRollover(key)}
+                          style={{
+                            width: 36, height: 20, borderRadius: 999,
+                            background: hasRollover ? "#D4AF37" : "#2A2A2A",
+                            position: "relative", cursor: "pointer",
+                            transition: "background 0.2s ease",
+                          }}
+                        >
+                          <div style={{
+                            position: "absolute",
+                            top: 2, left: hasRollover ? 18 : 2,
+                            width: 16, height: 16, borderRadius: "50%",
+                            background: hasRollover ? "#0A0A0A" : "#555",
+                            transition: "left 0.2s ease",
+                          }} />
+                        </div>
+                      </div>
+
+                      {/* ── Edit limit / Save / Cancel ── */}
+                      {isEditing ? (
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <div style={{ position: "relative", flex: 1 }}>
+                            <span style={{
+                              position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                              fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
+                            }}>KES</span>
+                            <input
+                              type="number" value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                              style={{
+                                width: "100%", background: "#1A1A1A",
+                                border: "1px solid rgba(212,175,55,0.4)",
+                                borderRadius: 8, padding: "8px 12px 8px 42px",
+                                fontFamily: "Inter", fontSize: 12, color: "#FFFFFF",
+                                outline: "none", boxSizing: "border-box",
+                              }}
+                            />
+                          </div>
+                          <button onClick={() => saveEditBudget(key)} disabled={upsertBudget.isPending} style={{
+                            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                            border: "none", borderRadius: 8, padding: "8px 16px",
+                            fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+                            color: "#0A0A0A", cursor: "pointer",
+                          }}>
+                            {upsertBudget.isPending ? "..." : "Save"}
+                          </button>
+                          <button onClick={() => setEditingBudget(null)} style={{
+                            background: "#2A2A2A", border: "none", borderRadius: 8,
+                            padding: "8px 12px", fontFamily: "Inter", fontSize: 12,
+                            color: "#A0A0A0", cursor: "pointer",
+                          }}>
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button onClick={() => startEditBudget(key)} style={{
+                          background: "transparent",
+                          border: "1px solid rgba(212,175,55,0.15)",
+                          borderRadius: 8, padding: "6px 12px",
+                          fontFamily: "Inter", fontSize: 11, color: "#A0A0A0",
+                          cursor: "pointer", width: "100%",
+                        }}>
+                          Edit limit — currently {fmt(limit)}/month
+                        </button>
+                      )}
+                    </div>
+
+                    {/* ── Quick-add transaction button ── */}
+                    {!isEditing && (
+                      <div>
+                        <div style={{ height: 1, background: "rgba(255,255,255,0.04)" }} />
+                        <button
+                          onClick={() => {
+                            setQuickAddKey(isQuickAdding ? null : key);
+                            setEditingBudget(null);
+                            setQuickAddAmount("");
+                            setQuickAddNote("");
+                          }}
+                          style={{
+                            width: "100%", padding: "11px 16px",
+                            background: isQuickAdding ? `${color}12` : "transparent",
+                            border: "none",
+                            color: isQuickAdding ? color : "#555",
+                            fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                            cursor: "pointer",
+                            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                          }}
+                        >
+                          <Receipt size={13} color={isQuickAdding ? color : "#555"} />
+                          {isQuickAdding ? "Close" : `Log ${key} expense`}
+                        </button>
+
+                        {/* Quick-add panel */}
+                        {isQuickAdding && (
+                          <div style={{
+                            padding: "14px 16px",
+                            background: `${color}08`,
+                            borderTop: `1px solid ${color}22`,
+                          }}>
+                            <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 1, marginBottom: 10 }}>
+                              LOG EXPENSE TO {key.toUpperCase()}
+                            </p>
+                            <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                              <div style={{ position: "relative", flex: 1 }}>
+                                <span style={{
+                                  position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                                  fontFamily: "Inter", fontSize: 11, color, fontWeight: 600,
+                                }}>KES</span>
+                                <input
+                                  type="number"
+                                  value={quickAddAmount}
+                                  onChange={(e) => setQuickAddAmount(e.target.value)}
+                                  placeholder="0"
+                                  autoFocus
+                                  style={{
+                                    width: "100%", background: "#1A1A1A",
+                                    border: `1px solid ${color}44`,
+                                    borderRadius: 10, padding: "10px 12px 10px 42px",
+                                    fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                                    outline: "none", boxSizing: "border-box",
+                                  }}
+                                />
+                              </div>
+                              <button
+                                onClick={() => handleQuickAdd(key)}
+                                disabled={quickAddSaving}
+                                style={{
+                                  background: `linear-gradient(135deg, ${color}, ${color}99)`,
+                                  border: "none", borderRadius: 10, padding: "10px 18px",
+                                  fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                                  color: "#FFFFFF", cursor: quickAddSaving ? "not-allowed" : "pointer",
+                                }}
+                              >
+                                {quickAddSaving ? "..." : "Log"}
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={quickAddNote}
+                              onChange={(e) => setQuickAddNote(e.target.value)}
+                              placeholder="Note (optional) — e.g. Naivas grocery run"
+                              style={{
+                                width: "100%", background: "#1A1A1A",
+                                border: "1px solid #2A2A2A",
+                                borderRadius: 10, padding: "9px 12px",
+                                fontFamily: "Inter", fontSize: 12, color: "#FFFFFF",
+                                outline: "none", boxSizing: "border-box",
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
@@ -486,7 +811,6 @@ export function GoalsScreen() {
                   borderRadius: 18,
                   overflow: "hidden",
                 }}>
-                  {/* Main card content */}
                   <div style={{ padding: 20 }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -557,12 +881,9 @@ export function GoalsScreen() {
                     )}
                   </div>
 
-                  {/* Action buttons — always visible */}
+                  {/* Action buttons */}
                   {!isCompleted && (
-                    <div style={{
-                      display: "flex", gap: 0,
-                      borderTop: "1px solid #1A1A1A",
-                    }}>
+                    <div style={{ display: "flex", gap: 0, borderTop: "1px solid #1A1A1A" }}>
                       <button
                         onClick={() => {
                           setAddFundsId(isAddingFunds ? null : g.id);
@@ -698,7 +1019,7 @@ export function GoalsScreen() {
                     </div>
                   )}
 
-                  {/* Expanded insight */}
+                  {/* Expanded savings plan insight */}
                   {isExpanded && !isCompleted && remaining > 0 && (
                     <div style={{
                       padding: "14px 16px",
