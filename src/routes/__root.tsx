@@ -8,11 +8,10 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-
 import { Toaster } from "sonner";
-
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { ThemeProvider } from "../hooks/ThemeContext";
 
 function NotFoundComponent() {
   return (
@@ -54,10 +53,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            onClick={() => { router.invalidate(); reset(); }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Try again
@@ -134,17 +130,19 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster
-        position="bottom-center"
-        offset={90}
-        gap={8}
-        toastOptions={{
-          unstyled: false,
-          className: "miliki-toast",
-        }}
-      />
+      {/* ThemeProvider wraps everything so all 6 tabs share one theme state */}
+      <ThemeProvider>
+        <Outlet />
+        <Toaster
+          position="bottom-center"
+          offset={90}
+          gap={8}
+          toastOptions={{
+            unstyled: false,
+            className: "miliki-toast",
+          }}
+        />
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
