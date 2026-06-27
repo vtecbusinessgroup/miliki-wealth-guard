@@ -1,1402 +1,1073 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
-  Bell,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Plus,
-  Smartphone,
-  Target,
-  TrendingUp,
-  Lightbulb,
-  ChevronRight,
-  Activity,
-  Wallet,
-  PieChart,
-  Sparkles,
-  X,
-  AlertTriangle,
-  CheckCircle2,
+  Plus, Target, CalendarDays,
+  ShoppingBag, Car, Home, Zap, Film,
+  Heart, BookOpen, Package, AlertTriangle,
+  CheckCircle, TrendingUp, PieChart,
+  PlusCircle, Edit3, ChevronDown, ChevronUp,
+  Trash2, Flame, RefreshCw, Star, Receipt,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
-import { notify } from "../lib/notify";
 import {
-  useAssets,
-  useGoals,
-  useProfile,
-  useTransactions,
+  useGoals, useTransactions, useBudgets,
+  useUpsertBudget, useUpdateGoal, useAddTransaction,
 } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
-import { useTheme } from "@/hooks/useTheme";
-import { RecordTransactionModal } from "./modals/RecordTransactionModal";
-import { MpesaSyncModal } from "./modals/MpesaSyncModal";
 import { GoalModal } from "./modals/GoalModal";
-import { InstallPrompt } from "./InstallPrompt";
-import { useNavigate } from "@tanstack/react-router";
+import { notify } from "@/lib/notify";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
-const FALLBACK_TIPS = [
-  "Saving 10% of every income — no matter the amount — is the first habit that separates wealth builders from everyone else.",
-  "Compound interest rewards patience. KES 5,000 saved monthly at 12% annual return becomes over KES 1.2M in 10 years.",
-  "Your net worth is not your salary. It is the gap between what you earn and what you keep. MILIKI helps you protect that gap.",
+const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
+
+const BUDGET_CATEGORIES = [
+  { key: "Food",          icon: ShoppingBag, color: "#EF4444", default: 8000 },
+  { key: "Transport",     icon: Car,         color: "#F97316", default: 5000 },
+  { key: "Rent",          icon: Home,        color: "#8B5CF6", default: 15000 },
+  { key: "Utilities",     icon: Zap,         color: "#3B82F6", default: 3000 },
+  { key: "Entertainment", icon: Film,        color: "#EC4899", default: 2000 },
+  { key: "Health",        icon: Heart,       color: "#10B981", default: 3000 },
+  { key: "Education",     icon: BookOpen,    color: "#F59E0B", default: 2000 },
+  { key: "Shopping",      icon: ShoppingBag, color: "#06B6D4", default: 3000 },
+  { key: "Other",         icon: Package,     color: "#6B7280", default: 2000 },
 ];
 
-const fmtKES = (n: number) =>
-  "KES " + Math.round(n).toLocaleString("en-US");
+const GOAL_CATEGORIES = ["All", "Savings", "Emergency", "Investment", "Travel", "Custom"];
 
-const CATEGORY_COLORS: Record<string, string> = {
-  Food: "#EF4444",
-  Transport: "#F97316",
-  Rent: "#8B5CF6",
-  Utilities: "#3B82F6",
-  Entertainment: "#EC4899",
-  Health: "#10B981",
-  Education: "#F59E0B",
-  Shopping: "#06B6D4",
-  Other: "#6B7280",
-};
+type Tab = "budgets" | "goals";
 
-// Animated counter hook
-function useCountUp(target: number, duration = 900) {
-  const [value, setValue] = useState(0);
-  const raf = useRef<number>();
-  useEffect(() => {
-    const start = performance.now();
-    const step = (now: number) => {
-      const pct = Math.min((now - start) / duration, 1);
-      const ease = 1 - Math.pow(1 - pct, 3);
-      setValue(Math.round(target * ease));
-      if (pct < 1) raf.current = requestAnimationFrame(step);
-    };
-    raf.current = requestAnimationFrame(step);
-    return () => {
-      if (raf.current) cancelAnimationFrame(raf.current);
-    };
-  }, [target, duration]);
-  return value;
+// ── Velocity helper ──────────────────────────────────────────
+function getVelocityTag(pct: number, dayOfMonth: number, daysInMonth: number) {
+  const expectedPct = Math.round((dayOfMonth / daysInMonth) * 100);
+  const diff = pct - expectedPct;
+  if (pct >= 100)  return { label: "Limit reached",      color: "#EF4444", bg: "rgba(239,68,68,0.12)",   icon: "flame"   };
+  if (diff >= 30)  return { label: "Burning fast",        color: "#EF4444", bg: "rgba(239,68,68,0.10)",   icon: "flame"   };
+  if (diff >= 15)  return { label: "Slightly over pace",  color: "#F59E0B", bg: "rgba(245,158,11,0.10)",  icon: "warning" };
+  if (pct === 0)   return { label: "Not started",         color: "#555555", bg: "rgba(255,255,255,0.04)", icon: null      };
+  if (diff <= -20) return { label: "Well under pace",     color: "#22C55E", bg: "rgba(34,197,94,0.10)",   icon: "check"   };
+  return             { label: "On track",               color: "#22C55E", bg: "rgba(34,197,94,0.10)",   icon: "check"   };
 }
 
-export function HomePlaceholder(_props: { title?: string }) {
-  useRequireAuth();
-  const navigate = useNavigate();
-  const theme = useTheme();
-  const isDay = theme.mode === "day";
+// ── Grade helper ────────────────────────────────────────────
+function getBudgetGrade(pct: number, dayOfMonth: number, daysInMonth: number) {
+  const expectedPct = Math.round((dayOfMonth / daysInMonth) * 100);
+  const diff = pct - expectedPct;
+  if (pct >= 100) return { grade: "D", color: "#EF4444" };
+  if (diff >= 25) return { grade: "C", color: "#F59E0B" };
+  if (diff >= 0)  return { grade: "B", color: "#D4AF37" };
+  return            { grade: "A", color: "#22C55E" };
+}
 
-  // Supabase Live Data Hooks
-  const { data: profile } = useProfile();
-  const { data: assets = [] } = useAssets();
-  const { data: goals = [] } = useGoals();
-  const { data: transactions = [] } = useTransactions(50);
+// ── Mini sparkline ───────────────────────────────────────────
+function MiniSparkline({ data, color }: { data: number[]; color: string }) {
+  const max = Math.max(...data, 1);
+  return (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 24 }}>
+      {data.map((v, i) => (
+        <div key={i} style={{
+          flex: 1,
+          height: `${Math.round((v / max) * 100)}%`,
+          minHeight: 3, borderRadius: 3,
+          background: i === data.length - 1 ? color : `${color}55`,
+          transition: "height 0.4s ease",
+        }} />
+      ))}
+    </div>
+  );
+}
 
-  const [openRecord, setOpenRecord] = useState(false);
-  const [openMpesa, setOpenMpesa] = useState(false);
-  const [openGoal, setOpenGoal] = useState(false);
-  const [aiTip, setAiTip] = useState("");
-  const [tipLoading, setTipLoading] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
+// ── Rollover toggle (self-contained, fully optimistic) ───────
+function RolloverToggle({
+  categoryKey,
+  initialValue,
+  userId,
+  monthlyLimit,
+}: {
+  categoryKey: string;
+  initialValue: boolean;
+  userId: string | undefined;
+  monthlyLimit: number;
+}) {
+  const [enabled, setEnabled] = useState(initialValue);
+  const [saving, setSaving] = useState(false);
 
-  // Current month calculations
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const monthName = now.toLocaleString("en-US", { month: "long" });
+  // Stay in sync if budgetRows reload
+  useEffect(() => { setEnabled(initialValue); }, [initialValue]);
 
-  const monthTxs = transactions.filter((t) => t.date?.startsWith(currentMonth));
-  const monthIncome = monthTxs
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const monthExpenses = monthTxs
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const monthRemaining = monthIncome - monthExpenses;
-  const budgetUsedPct =
-    monthIncome > 0
-      ? Math.min(100, Math.round((monthExpenses / monthIncome) * 100))
-      : monthExpenses > 0
-        ? 100
-        : 0;
-
-  // Health score clamped 0–100
-  const healthScore =
-    monthIncome > 0
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            Math.round(((monthIncome - monthExpenses) / monthIncome) * 100)
-          )
-        )
-      : 0;
-  const healthColor =
-    healthScore >= 60 ? "#22C55E" : healthScore >= 30 ? "#F59E0B" : "#EF4444";
-  const healthLabel =
-    healthScore >= 60
-      ? "Saving well this month"
-      : healthScore >= 30
-        ? "Watch your spending"
-        : monthExpenses > 0
-          ? "Expenses exceed income"
-          : "Add transactions to generate score";
-
-  // Top spending categories
-  const categoryTotals = monthTxs
-    .filter((t) => t.type === "expense")
-    .reduce((acc: Record<string, number>, t) => {
-      const cat = t.category || "Other";
-      acc[cat] = (acc[cat] || 0) + Number(t.amount);
-      return acc;
-    }, {});
-  const topCategories = Object.entries(categoryTotals)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3);
-
-  // Net worth
-  const totalWealth = assets.reduce((s, a) => s + Number(a.current_value), 0);
-  const savings = assets
-    .filter((a) => a.asset_type === "Savings")
-    .reduce((s, a) => s + Number(a.current_value), 0);
-  const investments = assets
-    .filter((a) => ["Stocks", "T-Bills", "Sacco"].includes(a.asset_type))
-    .reduce((s, a) => s + Number(a.current_value), 0);
-
-  const goalsMet = goals.filter((g) => g.status === "completed").length;
-  const firstName = (profile?.full_name || "Friend").split(" ")[0];
-  const initial = firstName[0]?.toUpperCase() ?? "M";
-  const recentTxs = transactions.slice(0, 5);
-
-  // Derived Supabase budgeting notifications
-  const notifications = useMemo(() => {
-    const items: {
-      id: string;
-      icon: typeof AlertTriangle;
-      color: string;
-      text: string;
-    }[] = [];
-
-    if (budgetUsedPct >= 90) {
-      items.push({
-        id: "budget-critical",
-        icon: AlertTriangle,
-        color: "#EF4444",
-        text: `You've used ${budgetUsedPct}% of your ${monthName} budget. High risk of overspending.`,
-      });
-    } else if (budgetUsedPct >= 70) {
-      items.push({
-        id: "budget-warning",
-        icon: AlertTriangle,
-        color: "#F59E0B",
-        text: `You've used ${budgetUsedPct}% of your ${monthName} budget so far.`,
-      });
+  const toggle = async () => {
+    if (!userId || saving) return;
+    const next = !enabled;
+    setEnabled(next); // optimistic — update UI immediately
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from("budgets")
+        .upsert(
+          {
+            user_id: userId,
+            category: categoryKey,
+            monthly_limit: monthlyLimit,
+            rollover: next,
+          },
+          { onConflict: "user_id,category" }
+        );
+      if (error) throw error;
+      notify.success(`Rollover ${next ? "enabled" : "disabled"} for ${categoryKey}`);
+    } catch (e: any) {
+      setEnabled(!next); // revert on failure
+      notify.warning(e.message ?? "Could not update rollover");
+    } finally {
+      setSaving(false);
     }
-
-    if (monthRemaining < 0) {
-      items.push({
-        id: "overspent",
-        icon: AlertTriangle,
-        color: "#EF4444",
-        text: `Deficit Alert: You have spent ${fmtKES(Math.abs(monthRemaining))} more than your registered income this month.`,
-      });
-    }
-
-    const dueSoonGoals = goals.filter((g) => {
-      if (g.status === "completed" || !g.target_date) return false;
-      const daysLeft =
-        (new Date(g.target_date).getTime() - Date.now()) / 86400000;
-      return daysLeft >= 0 && daysLeft <= 7;
-    });
-
-    dueSoonGoals.forEach((g) => {
-      items.push({
-        id: `goal-${g.id}`,
-        icon: Target,
-        color: "#D4AF37",
-        text: `Goal Target: "${g.title}" is scheduled for completion in less than 7 days.`,
-      });
-    });
-
-    if (items.length === 0 && monthIncome > 0) {
-      items.push({
-        id: "on-track",
-        icon: CheckCircle2,
-        color: "#22C55E",
-        text: `Excellent discipline. Your ${monthName} cashflow is completely healthy.`,
-      });
-    }
-
-    return items;
-  }, [budgetUsedPct, monthRemaining, monthIncome, monthName, goals]);
-
-  // Animated counters
-  const animatedIncome = useCountUp(monthIncome);
-  const animatedExpenses = useCountUp(monthExpenses);
-  const animatedRemaining = useCountUp(Math.abs(monthRemaining));
-  const animatedHealth = useCountUp(healthScore);
-
-  // Fallback tip generator
-  const fallbackTip = useMemo(() => {
-    const d = new Date();
-    const idx = Math.floor(
-      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86400000
-    );
-    return FALLBACK_TIPS[idx % FALLBACK_TIPS.length];
-  }, []);
-
-  // MALI AI tip request
-  useEffect(() => {
-    let cancelled = false;
-    const fetchTip = async () => {
-      setTipLoading(true);
-      try {
-        const context = {
-          monthIncome,
-          monthExpenses,
-          monthRemaining,
-          healthScore,
-          topCategories: topCategories.map(([cat, amt]) => ({ cat, amt })),
-          totalWealth,
-          goalsMet,
-          totalGoals: goals.length,
-        };
-        const res = await fetch("/api/mali/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: `Based on this user's financial snapshot, give one short powerful wealth tip in 1-2 sentences. Be specific to their numbers. No labels or formatting, just the tip. Context: ${JSON.stringify(context)}`,
-            context,
-          }),
-        });
-        if (!res.ok) throw new Error("API error");
-        const data = await res.json();
-        const tip = data?.reply || data?.insights?.[0]?.detail || "";
-        if (!cancelled && tip) setAiTip(tip);
-      } catch {
-        /* silently fall back */
-      } finally {
-        if (!cancelled) setTipLoading(false);
-      }
-    };
-    if (transactions.length > 0 || assets.length > 0) fetchTip();
-    return () => {
-      cancelled = true;
-    };
-  }, [transactions.length, assets.length]);
-
-  const displayTip = aiTip || fallbackTip;
-
-  // Theme surface definitions
-  const surface = {
-    background: isDay ? "#FFFFFF" : "#111111",
-    border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)"}`,
   };
 
-  const textPrimary = isDay ? "#1A1400" : "#FFFFFF";
-  const textMuted = isDay ? "#6B5A2A" : "#A0A0A0";
-  const gold = isDay ? "#8B6914" : "#D4AF37";
-  const goldDim = isDay ? "rgba(139,105,20,0.7)" : "rgba(212,175,55,0.7)";
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      background: enabled ? "rgba(212,175,55,0.06)" : "rgba(255,255,255,0.02)",
+      border: `1px solid ${enabled ? "rgba(212,175,55,0.25)" : "rgba(255,255,255,0.05)"}`,
+      borderRadius: 8, padding: "8px 12px",
+      marginBottom: 10,
+      transition: "background 0.2s ease, border 0.2s ease",
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <RefreshCw
+          size={11}
+          color={enabled ? "#D4AF37" : "#555"}
+          style={{ transition: "color 0.2s ease" }}
+        />
+        <span style={{
+          fontFamily: "Inter", fontSize: 11,
+          color: enabled ? "#D4AF37" : "#555",
+          fontWeight: enabled ? 600 : 400,
+          transition: "color 0.2s ease",
+        }}>
+          {enabled ? "Rollover ON — unspent carries forward" : "Rollover unspent budget"}
+        </span>
+      </div>
+
+      {/* Toggle pill */}
+      <div
+        onClick={toggle}
+        style={{
+          width: 38, height: 22, borderRadius: 999,
+          background: enabled ? "#D4AF37" : "#2A2A2A",
+          border: `1px solid ${enabled ? "#A8860C" : "#3A3A3A"}`,
+          position: "relative", cursor: saving ? "not-allowed" : "pointer",
+          opacity: saving ? 0.7 : 1,
+          transition: "background 0.25s ease, border 0.25s ease",
+          flexShrink: 0,
+        }}
+      >
+        <div style={{
+          position: "absolute",
+          top: 2,
+          left: enabled ? 18 : 2,
+          width: 16, height: 16, borderRadius: "50%",
+          background: enabled ? "#0A0A0A" : "#666",
+          transition: "left 0.25s ease, background 0.25s ease",
+          boxShadow: enabled ? "0 1px 4px rgba(0,0,0,0.4)" : "none",
+        }} />
+      </div>
+    </div>
+  );
+}
+
+export function GoalsScreen() {
+  useRequireAuth();
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>("budgets");
+  const [goalCategory, setGoalCategory] = useState("All");
+  const [modal, setModal] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
+
+  // Quick-add transaction state
+  const [quickAddKey, setQuickAddKey] = useState<string | null>(null);
+  const [quickAddAmount, setQuickAddAmount] = useState("");
+  const [quickAddNote, setQuickAddNote] = useState("");
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
+
+  // Goal interaction state
+  const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
+  const [addFundsId, setAddFundsId] = useState<string | null>(null);
+  const [addFundsAmount, setAddFundsAmount] = useState("");
+  const [editGoalId, setEditGoalId] = useState<string | null>(null);
+  const [editSavedAmount, setEditSavedAmount] = useState("");
+
+  const { data: goals = [] } = useGoals();
+  const { data: transactions = [] } = useTransactions(500);
+  const { data: budgetRows = [] } = useBudgets();
+  const upsertBudget = useUpsertBudget();
+  const updateGoal = useUpdateGoal();
+  const addTransaction = useAddTransaction?.();
+
+  // ── Derived budget limits ────────────────────────────────
+  const budgetLimits: Record<string, number> = Object.fromEntries(
+    BUDGET_CATEGORIES.map((c) => {
+      const row = budgetRows.find((r) => r.category === c.key);
+      return [c.key, row ? Number(row.monthly_limit) : c.default];
+    })
+  );
+
+  // ── Rollover initial values from DB ─────────────────────
+  const rolloverInitial: Record<string, boolean> = Object.fromEntries(
+    BUDGET_CATEGORIES.map((c) => {
+      const row = budgetRows.find((r) => r.category === c.key);
+      return [c.key, row ? Boolean((row as any).rollover) : false];
+    })
+  );
+
+  // ── Date helpers ─────────────────────────────────────────
+  const now = new Date();
+  const dayOfMonth = now.getDate();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  // ── 4-month spend history for sparklines ────────────────
+  const last4Months = Array.from({ length: 4 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (3 - i), 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+
+  const spendByCategoryByMonth: Record<string, Record<string, number>> = {};
+  for (const month of last4Months) spendByCategoryByMonth[month] = {};
+  for (const t of transactions) {
+    if (t.type !== "expense") continue;
+    const month = t.date?.slice(0, 7);
+    if (!month || !spendByCategoryByMonth[month]) continue;
+    const cat = t.category || "Other";
+    spendByCategoryByMonth[month][cat] = (spendByCategoryByMonth[month][cat] || 0) + Number(t.amount);
+  }
+
+  // ── Current month spend ──────────────────────────────────
+  const monthExpenses = transactions.filter(
+    (t) => t.type === "expense" && t.date?.startsWith(currentMonth)
+  );
+  const spendByCategory = monthExpenses.reduce((acc: Record<string, number>, t) => {
+    const cat = t.category || "Other";
+    acc[cat] = (acc[cat] || 0) + Number(t.amount);
+    return acc;
+  }, {});
+
+  // ── Suggested budget: avg last 3 months ──────────────────
+  const suggestedBudget = (key: string): number | null => {
+    const last3 = last4Months.slice(0, 3);
+    const vals = last3.map((m) => spendByCategoryByMonth[m][key] || 0);
+    if (!vals.some((v) => v > 0)) return null;
+    return Math.ceil(vals.reduce((s, v) => s + v, 0) / 3);
+  };
+
+  // ── Totals ───────────────────────────────────────────────
+  const totalBudgeted = Object.values(budgetLimits).reduce((s, v) => s + v, 0);
+  const totalSpent = Object.values(spendByCategory).reduce((s, v) => s + v, 0);
+  const totalRemaining = totalBudgeted - totalSpent;
+  const budgetUsedPct = totalBudgeted > 0
+    ? Math.min(100, Math.round((totalSpent / totalBudgeted) * 100)) : 0;
+
+  const activeCount = goals.filter((g) => g.status === "active").length;
+  const completedCount = goals.filter((g) => g.status === "completed").length;
+  const totalSaved = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
+  const totalTarget = goals.reduce((s, g) => s + Number(g.target_amount), 0);
+  const overallPct = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
+
+  const filtered = goalCategory === "All"
+    ? goals : goals.filter((g) => g.category === goalCategory);
+  const monthName = now.toLocaleString("en-US", { month: "long" });
+
+  const startEditBudget = (key: string) => {
+    setEditingBudget(key);
+    setEditValue(String(budgetLimits[key] || ""));
+    setQuickAddKey(null);
+  };
+
+  const saveEditBudget = async (key: string) => {
+    const val = parseFloat(editValue);
+    if (!isNaN(val) && val >= 0) {
+      await upsertBudget.mutateAsync({ category: key, monthly_limit: val });
+    }
+    setEditingBudget(null);
+  };
+
+  // ── Quick-add transaction ────────────────────────────────
+  const handleQuickAdd = async (categoryKey: string) => {
+    const val = parseFloat(quickAddAmount);
+    if (!val || val <= 0) return notify.warning("Enter a valid amount");
+    setQuickAddSaving(true);
+    try {
+      await addTransaction?.mutateAsync?.({
+        type: "expense",
+        amount: val,
+        category: categoryKey,
+        description: quickAddNote.trim() || categoryKey,
+        date: now.toISOString().slice(0, 10),
+      });
+      notify.success(`KES ${val.toLocaleString()} logged to ${categoryKey}`);
+      setQuickAddKey(null);
+      setQuickAddAmount("");
+      setQuickAddNote("");
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not log transaction");
+    } finally {
+      setQuickAddSaving(false);
+    }
+  };
+
+  // ── Goal handlers ────────────────────────────────────────
+  const handleAddFunds = async (goal: any) => {
+    const amount = parseFloat(addFundsAmount);
+    if (!amount || amount <= 0) return notify.warning("Enter a valid amount");
+    const newSaved = Number(goal.saved_amount) + amount;
+    const newStatus = newSaved >= Number(goal.target_amount) ? "completed" : "active";
+    await updateGoal.mutateAsync({ id: goal.id, saved_amount: newSaved, status: newStatus });
+    if (newStatus === "completed") notify.success(`Goal "${goal.name}" completed!`);
+    else notify.success(`KES ${amount.toLocaleString()} added to ${goal.name}`);
+    setAddFundsId(null);
+    setAddFundsAmount("");
+  };
+
+  const handleEditSaved = async (goal: any) => {
+    const amount = parseFloat(editSavedAmount);
+    if (isNaN(amount) || amount < 0) return notify.warning("Enter a valid amount");
+    const newStatus = amount >= Number(goal.target_amount) ? "completed" : "active";
+    await updateGoal.mutateAsync({ id: goal.id, saved_amount: amount, status: newStatus });
+    notify.success("Goal updated");
+    setEditGoalId(null);
+    setEditSavedAmount("");
+  };
 
   return (
     <div
-      className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in relative"
-      style={{
-        paddingTop: 20,
-        background: isDay
-          ? "linear-gradient(180deg, #F0E8D0 0%, #F5F0E8 40%, #EDE5D0 100%)"
-          : "#0A0A0A",
-        transition: "background 1s ease",
-      }}
+      className="flex flex-col h-[100dvh] overflow-y-auto bg-background pb-20 animate-fade-in"
+      style={{ paddingTop: 20 }}
     >
-      {/* ── Header ─────────────────────────────────────────── */}
+      {/* ── Header ────────────────────────────────────────── */}
       <div className="flex items-center justify-between px-5 pt-2">
         <div>
-          <p
-            style={{
-              fontFamily: "Inter",
-              fontSize: 11,
-              color: textMuted,
-              letterSpacing: 2,
-            }}
-          >
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", letterSpacing: 2 }}>
             KARIBU,
           </p>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 26,
-              fontWeight: 700,
-              marginTop: 2,
-              color: textPrimary,
-            }}
-          >
-            {firstName}
+          <h1 className="font-display text-white" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>
+            {tab === "budgets" ? "My Budgets" : "My Goals"}
           </h1>
         </div>
+        <button
+          onClick={() => setModal(true)}
+          style={{
+            width: 40, height: 40, borderRadius: "50%",
+            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            border: "none", cursor: "pointer",
+          }}
+        >
+          <Plus size={20} color="#000000" strokeWidth={2.25} />
+        </button>
+      </div>
 
-        <div className="flex items-center gap-3">
-          {/* UPDATE 1: Responsive Database Notification Trigger */}
-          <button
-            onClick={() => setNotifOpen((v) => !v)}
-            aria-label="Notifications"
-            className="transition-transform active:scale-90 hover:scale-105"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: "50%",
-              background: isDay ? "rgba(139,105,20,0.1)" : "#1A1A1A",
-              border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              position: "relative",
-            }}
-          >
-            <Bell size={18} color={gold} strokeWidth={1.75} />
-            {notifications.length > 0 &&
-              notifications[0].id !== "on-track" && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 6,
-                    right: 6,
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: "#EF4444",
-                    border: `1.5px solid ${isDay ? "#F5F0E8" : "#0A0A0A"}`,
-                  }}
-                />
-              )}
-          </button>
-
-{/* UPDATE 2: Supabase-Connected Responsive Profile Avatar */}
-          <button
-            onClick={() => navigate({ to: "/profile" })}
-            aria-label="Go to profile tab"
-            className="transition-all duration-150 active:scale-90 hover:scale-105 shadow-sm"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontFamily: "Inter",
-              fontWeight: 700,
-              fontSize: 16,
-              color: "#0A0A0A",
-              border: "1px solid rgba(255, 255, 255, 0.2)",
-              cursor: "pointer",
-              padding: 0,
-              userSelect: "none",
-            }}
-          >
-            {initial}
-          </button>
-        </div>
-
-        {/* Responsive Notifications Pop-up Overlay (Mobile Safe) */}
-        {notifOpen && (
-          <div
-            className="fixed top-16 right-4 w-[calc(100vw-32px)] max-w-[340px] z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-            style={{
-              background: isDay ? "#FFFFFF" : "#141414",
-              border: `1px solid ${isDay ? "rgba(139,105,20,0.25)" : "rgba(212,175,55,0.25)"}`,
-              borderRadius: 20,
-              padding: 16,
-              boxShadow: isDay
-                ? "0 12px 40px -8px rgba(139,105,20,0.3)"
-                : "0 16px 40px -8px rgba(0,0,0,0.8)",
-            }}
-          >
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-black/5 dark:border-white/10">
-              <div className="flex items-center gap-1.5">
-                <Bell size={14} color={gold} />
-                <span
-                  style={{
-                    fontFamily: "Inter",
-                    fontSize: 11,
-                    letterSpacing: 1.2,
-                    color: textMuted,
-                    fontWeight: 700,
-                  }}
-                >
-                  BUDGET & GOALS
-                </span>
-              </div>
-              <button
-                onClick={() => setNotifOpen(false)}
-                className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                style={{ border: "none", background: "none", cursor: "pointer" }}
-              >
-                <X size={15} color={textMuted} />
+      {/* ── Tab switcher ──────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 16 }}>
+        <div style={{
+          display: "flex", background: "#1A1A1A",
+          border: "1px solid #2A2A2A", borderRadius: 14, padding: 4,
+        }}>
+          {(["budgets", "goals"] as Tab[]).map((t) => {
+            const isActive = tab === t;
+            const Icon = t === "budgets" ? PieChart : Target;
+            return (
+              <button key={t} onClick={() => setTab(t)} style={{
+                flex: 1, height: 40, borderRadius: 10,
+                background: isActive
+                  ? "linear-gradient(135deg, rgba(212,175,55,0.2), rgba(212,175,55,0.08))"
+                  : "transparent",
+                border: isActive ? "1px solid rgba(212,175,55,0.3)" : "1px solid transparent",
+                color: isActive ? "#D4AF37" : "#666",
+                fontFamily: "Inter", fontSize: 13, fontWeight: isActive ? 700 : 500,
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                cursor: "pointer",
+              }}>
+                <Icon size={14} />
+                {t === "budgets" ? "Monthly Budgets" : "Savings Goals"}
               </button>
-            </div>
+            );
+          })}
+        </div>
+      </div>
 
-            <div className="flex flex-col gap-2.5 max-h-[280px] overflow-y-auto pr-1">
-              {notifications.map((n) => {
-                const NIcon = n.icon;
-                return (
-                  <div
-                    key={n.id}
-                    className="flex gap-3 items-start p-2.5 rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-                  >
-                    <div
-                      className="p-1.5 rounded-lg mt-0.5 flex-shrink-0"
-                      style={{ background: `${n.color}18` }}
-                    >
-                      <NIcon size={16} color={n.color} />
-                    </div>
-                    <p
-                      style={{
-                        fontFamily: "Inter",
-                        fontSize: 12,
-                        color: textPrimary,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {n.text}
+      {/* ════════════ BUDGETS TAB ════════════ */}
+      {tab === "budgets" && (
+        <>
+          {/* ── Monthly overview card ── */}
+          <div className="px-5" style={{ marginTop: 16 }}>
+            <div style={{
+              background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
+              border: "1px solid rgba(212,175,55,0.35)",
+              borderRadius: 22, padding: 22,
+              boxShadow: "0 4px 24px rgba(212,175,55,0.08)",
+            }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                <div>
+                  <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(212,175,55,0.6)" }}>
+                    MONTHLY BUDGET
+                  </p>
+                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#D4AF37", marginTop: 2 }}>
+                    {monthName} Overview
+                  </p>
+                </div>
+                <div style={{
+                  background: "rgba(212,175,55,0.1)",
+                  border: "1px solid rgba(212,175,55,0.2)",
+                  borderRadius: 10, padding: "6px 12px",
+                }}>
+                  <span style={{ fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600 }}>
+                    {budgetUsedPct}% used
+                  </span>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
+                {[
+                  { label: "BUDGETED",   value: fmt(totalBudgeted),                              color: "#D4AF37" },
+                  { label: "SPENT",      value: fmt(totalSpent),                                 color: "#EF4444" },
+                  { label: "REMAINING",  value: fmt(Math.max(0, totalRemaining)),                 color: totalRemaining >= 0 ? "#22C55E" : "#EF4444" },
+                ].map((item) => (
+                  <div key={item.label} style={{
+                    background: "rgba(255,255,255,0.04)", borderRadius: 12,
+                    padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)",
+                  }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>
+                      {item.label}
                     </p>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: item.color, lineHeight: 1.2 }}>
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ height: 6, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
+                <div style={{
+                  height: "100%", width: `${budgetUsedPct}%`, borderRadius: 99,
+                  background: budgetUsedPct >= 90
+                    ? "linear-gradient(90deg, #EF4444, #DC2626)"
+                    : budgetUsedPct >= 70
+                    ? "linear-gradient(90deg, #F59E0B, #D97706)"
+                    : "linear-gradient(90deg, #D4AF37, #A8860C)",
+                  transition: "width 0.8s ease",
+                  boxShadow: "0 0 8px rgba(212,175,55,0.4)",
+                }} />
+              </div>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#555", marginTop: 10 }}>
+                Day {dayOfMonth} of {daysInMonth} — {Math.round((dayOfMonth / daysInMonth) * 100)}% through {monthName}
+              </p>
+            </div>
+          </div>
+
+          {/* ── Category cards ── */}
+          <div className="px-5" style={{ marginTop: 16 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: "#A0A0A0", marginBottom: 12 }}>
+              CATEGORY BUDGETS
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {BUDGET_CATEGORIES.map(({ key, icon: Icon, color }) => {
+                const limit       = budgetLimits[key] || 0;
+                const spent       = spendByCategory[key] || 0;
+                const pct         = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
+                const remaining   = limit - spent;
+                const isOver      = spent > limit;
+                const isWarning   = pct >= 80 && !isOver;
+                const isEditing   = editingBudget === key;
+                const isQuickAdding = quickAddKey === key;
+                const velocity    = getVelocityTag(pct, dayOfMonth, daysInMonth);
+                const grade       = getBudgetGrade(pct, dayOfMonth, daysInMonth);
+                const sparkData   = last4Months.map((m) => spendByCategoryByMonth[m][key] || 0);
+                const suggestion  = suggestedBudget(key);
+
+                return (
+                  <div key={key} style={{
+                    background: "#111111",
+                    border: `1px solid ${isOver ? "rgba(239,68,68,0.3)" : isWarning ? "rgba(245,158,11,0.25)" : "rgba(212,175,55,0.12)"}`,
+                    borderRadius: 16, overflow: "hidden",
+                  }}>
+                    <div style={{ padding: 16 }}>
+
+                      {/* Row 1: icon + name + grade + pct */}
+                      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <div style={{
+                            width: 34, height: 34, borderRadius: "50%",
+                            background: `${color}18`,
+                            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                          }}>
+                            <Icon size={16} color={color} strokeWidth={1.75} />
+                          </div>
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", fontWeight: 600 }}>{key}</p>
+                              <span style={{
+                                fontFamily: "Inter", fontSize: 9, fontWeight: 800,
+                                color: grade.color, background: `${grade.color}18`,
+                                border: `1px solid ${grade.color}44`,
+                                borderRadius: 6, padding: "1px 6px", letterSpacing: 0.5,
+                              }}>
+                                {grade.grade}
+                              </span>
+                            </div>
+                            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 1 }}>
+                              {fmt(spent)} of {fmt(limit)}
+                            </p>
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          {isOver && <AlertTriangle size={14} color="#EF4444" />}
+                          <div style={{ textAlign: "right" }}>
+                            <p style={{
+                              fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                              color: isOver ? "#EF4444" : isWarning ? "#F59E0B" : "#D4AF37",
+                            }}>{pct}%</p>
+                            <p style={{ fontFamily: "Inter", fontSize: 10, color: isOver ? "#EF4444" : "#A0A0A0" }}>
+                              {isOver ? `+${fmt(Math.abs(remaining))} over` : `${fmt(remaining)} left`}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginBottom: 10 }}>
+                        <div style={{
+                          height: "100%", width: `${pct}%`, borderRadius: 99,
+                          background: isOver ? "#EF4444" : isWarning ? "#F59E0B" : color,
+                          opacity: 0.85, transition: "width 0.6s ease",
+                        }} />
+                      </div>
+
+                      {/* Velocity + sparkline */}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                        <div style={{
+                          display: "flex", alignItems: "center", gap: 5,
+                          background: velocity.bg,
+                          border: `1px solid ${velocity.color}33`,
+                          borderRadius: 999, padding: "4px 10px",
+                        }}>
+                          {velocity.icon === "flame"   && <Flame         size={11} color={velocity.color} />}
+                          {velocity.icon === "check"   && <CheckCircle   size={11} color={velocity.color} />}
+                          {velocity.icon === "warning" && <AlertTriangle size={11} color={velocity.color} />}
+                          <span style={{ fontFamily: "Inter", fontSize: 10, color: velocity.color, fontWeight: 600 }}>
+                            {velocity.label}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                          <p style={{ fontFamily: "Inter", fontSize: 8, color: "#444", letterSpacing: 1 }}>4-MONTH TREND</p>
+                          <div style={{ width: 60 }}>
+                            <MiniSparkline data={sparkData} color={color} />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Suggested budget hint */}
+                      {suggestion !== null && Math.abs(suggestion - limit) > 500 && (
+                        <div style={{
+                          background: "rgba(212,175,55,0.05)",
+                          border: "1px solid rgba(212,175,55,0.15)",
+                          borderRadius: 8, padding: "7px 10px",
+                          display: "flex", alignItems: "center", gap: 6,
+                          marginBottom: 10,
+                        }}>
+                          <Star size={11} color="#D4AF37" />
+                          <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", lineHeight: 1.4 }}>
+                            Based on last 3 months, you avg{" "}
+                            <span style={{ color: "#D4AF37", fontWeight: 700 }}>{fmt(suggestion)}</span>
+                            {" "}on {key}.{" "}
+                            <span
+                              style={{ color: "#D4AF37", fontWeight: 700, cursor: "pointer" }}
+                              onClick={() => { setEditingBudget(key); setEditValue(String(suggestion)); }}
+                            >
+                              Apply →
+                            </span>
+                          </p>
+                        </div>
+                      )}
+
+                      {/* ── Rollover toggle — fully self-contained ── */}
+                      <RolloverToggle
+                        categoryKey={key}
+                        initialValue={rolloverInitial[key]}
+                        userId={user?.id}
+                        monthlyLimit={limit}
+                      />
+
+                      {/* Edit limit */}
+                      {isEditing ? (
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <div style={{ position: "relative", flex: 1 }}>
+                            <span style={{
+                              position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                              fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
+                            }}>KES</span>
+                            <input
+                              type="number" value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                              style={{
+                                width: "100%", background: "#1A1A1A",
+                                border: "1px solid rgba(212,175,55,0.4)",
+                                borderRadius: 8, padding: "8px 12px 8px 42px",
+                                fontFamily: "Inter", fontSize: 12, color: "#FFFFFF",
+                                outline: "none", boxSizing: "border-box",
+                              }}
+                            />
+                          </div>
+                          <button onClick={() => saveEditBudget(key)} disabled={upsertBudget.isPending} style={{
+                            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                            border: "none", borderRadius: 8, padding: "8px 16px",
+                            fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+                            color: "#0A0A0A", cursor: "pointer",
+                          }}>
+                            {upsertBudget.isPending ? "..." : "Save"}
+                          </button>
+                          <button onClick={() => setEditingBudget(null)} style={{
+                            background: "#2A2A2A", border: "none", borderRadius: 8,
+                            padding: "8px 12px", fontFamily: "Inter", fontSize: 12,
+                            color: "#A0A0A0", cursor: "pointer",
+                          }}>
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button onClick={() => startEditBudget(key)} style={{
+                          background: "transparent",
+                          border: "1px solid rgba(212,175,55,0.15)",
+                          borderRadius: 8, padding: "6px 12px",
+                          fontFamily: "Inter", fontSize: 11, color: "#A0A0A0",
+                          cursor: "pointer", width: "100%",
+                        }}>
+                          Edit limit — currently {fmt(limit)}/month
+                        </button>
+                      )}
+                    </div>
+
+                    {/* ── Quick-add transaction ── */}
+                    {!isEditing && (
+                      <div>
+                        <div style={{ height: 1, background: "rgba(255,255,255,0.04)" }} />
+                        <button
+                          onClick={() => {
+                            setQuickAddKey(isQuickAdding ? null : key);
+                            setEditingBudget(null);
+                            setQuickAddAmount("");
+                            setQuickAddNote("");
+                          }}
+                          style={{
+                            width: "100%", padding: "11px 16px",
+                            background: isQuickAdding ? `${color}12` : "transparent",
+                            border: "none",
+                            color: isQuickAdding ? color : "#555",
+                            fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                            cursor: "pointer",
+                            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                          }}
+                        >
+                          <Receipt size={13} color={isQuickAdding ? color : "#555"} />
+                          {isQuickAdding ? "Close" : `Log ${key} expense`}
+                        </button>
+
+                        {isQuickAdding && (
+                          <div style={{
+                            padding: "14px 16px",
+                            background: `${color}08`,
+                            borderTop: `1px solid ${color}22`,
+                          }}>
+                            <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 1, marginBottom: 10 }}>
+                              LOG EXPENSE TO {key.toUpperCase()}
+                            </p>
+                            <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                              <div style={{ position: "relative", flex: 1 }}>
+                                <span style={{
+                                  position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                                  fontFamily: "Inter", fontSize: 11, color, fontWeight: 600,
+                                }}>KES</span>
+                                <input
+                                  type="number"
+                                  value={quickAddAmount}
+                                  onChange={(e) => setQuickAddAmount(e.target.value)}
+                                  placeholder="0"
+                                  autoFocus
+                                  style={{
+                                    width: "100%", background: "#1A1A1A",
+                                    border: `1px solid ${color}44`,
+                                    borderRadius: 10, padding: "10px 12px 10px 42px",
+                                    fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                                    outline: "none", boxSizing: "border-box",
+                                  }}
+                                />
+                              </div>
+                              <button
+                                onClick={() => handleQuickAdd(key)}
+                                disabled={quickAddSaving}
+                                style={{
+                                  background: `linear-gradient(135deg, ${color}, ${color}99)`,
+                                  border: "none", borderRadius: 10, padding: "10px 18px",
+                                  fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                                  color: "#FFFFFF", cursor: quickAddSaving ? "not-allowed" : "pointer",
+                                }}
+                              >
+                                {quickAddSaving ? "..." : "Log"}
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={quickAddNote}
+                              onChange={(e) => setQuickAddNote(e.target.value)}
+                              placeholder="Note (optional) — e.g. Naivas grocery run"
+                              style={{
+                                width: "100%", background: "#1A1A1A",
+                                border: "1px solid #2A2A2A",
+                                borderRadius: 10, padding: "9px 12px",
+                                fontFamily: "Inter", fontSize: 12, color: "#FFFFFF",
+                                outline: "none", boxSizing: "border-box",
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
-        )}
-      </div>
 
-      {/* ── Day mode greeting banner ─────────────────────── */}
-      {isDay && (
-        <div className="px-5" style={{ marginTop: 8 }}>
-          <p
-            style={{
-              fontFamily: "Inter",
-              fontSize: 12,
-              color: "#8B6914",
-              fontWeight: 500,
-            }}
-          >
-            Good {new Date().getHours() < 12 ? "morning" : "afternoon"} — here
-            is your financial overview.
-          </p>
-        </div>
+          {/* 50/30/20 tip */}
+          <div className="px-5" style={{ marginTop: 16 }}>
+            <div style={{
+              background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.15)",
+              borderRadius: 14, padding: 16,
+              display: "flex", alignItems: "flex-start", gap: 12,
+            }}>
+              <TrendingUp size={16} color="#22C55E" style={{ flexShrink: 0, marginTop: 2 }} />
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
+                The <span style={{ color: "#FFFFFF" }}>50/30/20 rule</span> recommends: 50% of income on needs (Rent, Food, Utilities), 30% on wants, and 20% on savings and investments.
+              </p>
+            </div>
+          </div>
+        </>
       )}
 
-      {/* ── THIS MONTH animated hero card ───────────────── */}
-      <div className="px-5" style={{ marginTop: isDay ? 12 : 20 }}>
-        <div
-          style={{
-            background: theme.heroGradient,
-            border: `1px solid ${theme.cardBorder}`,
-            borderRadius: 24,
-            padding: 22,
-            boxShadow: theme.heroGlow,
-            position: "relative",
-            overflow: "hidden",
-          }}
-        >
-          {/* Decorative shimmer line */}
-          <div
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 1,
-              background:
-                "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)",
-            }}
-          />
-
-          {/* Decorative background orb */}
-          <div
-            style={{
-              position: "absolute",
-              top: -40,
-              right: -40,
-              width: 160,
-              height: 160,
-              borderRadius: "50%",
-              background:
-                "radial-gradient(circle, rgba(212,175,55,0.08) 0%, transparent 70%)",
-              pointerEvents: "none",
-            }}
-          />
-
-          {/* Card header */}
-          <div
-            className="flex items-center justify-between"
-            style={{ marginBottom: 18 }}
-          >
-            <div>
-              <p
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 10,
-                  letterSpacing: 3,
-                  color: "rgba(212,175,55,0.6)",
-                }}
-              >
-                THIS MONTH
-              </p>
-              <p
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 16,
-                  fontWeight: 700,
-                  color: "#D4AF37",
-                  marginTop: 2,
-                }}
-              >
-                {monthName} Budget
+      {/* ════════════ GOALS TAB ════════════ */}
+      {tab === "goals" && (
+        <>
+          <div className="px-5" style={{ marginTop: 16 }}>
+            <div style={{
+              background: "rgba(212,175,55,0.06)",
+              border: "1px solid rgba(212,175,55,0.15)",
+              borderRadius: 14, padding: "12px 16px",
+              display: "flex", alignItems: "flex-start", gap: 10,
+            }}>
+              <Target size={14} color="#D4AF37" style={{ flexShrink: 0, marginTop: 2 }} />
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
+                <span style={{ color: "#D4AF37", fontWeight: 600 }}>How it works:</span> Set a savings target, then manually record progress as you save money in your M-Pesa, bank or SACCO. MILIKI tracks your journey — you stay in control of your money.
               </p>
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                background: "rgba(34,197,94,0.12)",
-                border: "1px solid rgba(34,197,94,0.25)",
-                borderRadius: 20,
-                padding: "4px 10px",
-              }}
-            >
-              <div
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: "50%",
-                  background: "#22C55E",
-                  animation: "pulse 2s ease-in-out infinite",
-                }}
-              />
-              <span
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 10,
-                  color: "#22C55E",
-                  fontWeight: 600,
-                }}
-              >
-                LIVE
-              </span>
-            </div>
           </div>
 
-          {/* Income / Spent / Remaining — animated */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
-              gap: 8,
-              marginBottom: 18,
-            }}
-          >
-            {[
-              {
-                label: "INCOME",
-                value: "KES " + animatedIncome.toLocaleString("en-US"),
-                color: "#22C55E",
-              },
-              {
-                label: "SPENT",
-                value: "KES " + animatedExpenses.toLocaleString("en-US"),
-                color: "#EF4444",
-              },
-              {
-                label: "REMAINING",
-                value:
-                  (monthRemaining < 0 ? "-" : "") +
-                  "KES " +
-                  animatedRemaining.toLocaleString("en-US"),
-                color: monthRemaining >= 0 ? "#D4AF37" : "#EF4444",
-              },
-            ].map((item) => (
-              <div
-                key={item.label}
-                style={{
-                  background: "rgba(255,255,255,0.04)",
-                  borderRadius: 12,
-                  padding: "10px 8px",
-                  border: "1px solid rgba(255,255,255,0.06)",
-                }}
-              >
-                <p
-                  style={{
-                    fontFamily: "Inter",
-                    fontSize: 8,
-                    letterSpacing: 2,
-                    color: "rgba(255,255,255,0.35)",
-                    marginBottom: 5,
-                  }}
-                >
-                  {item.label}
-                </p>
-                <p
-                  style={{
-                    fontFamily: "Inter",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: item.color,
-                    lineHeight: 1.2,
-                  }}
-                >
-                  {item.value}
-                </p>
+          <div className="px-5" style={{ marginTop: 14 }}>
+            <div style={{
+              background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
+              border: "1px solid rgba(212,175,55,0.35)",
+              borderRadius: 22, padding: 22,
+            }}>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 3 }}>
+                GOALS OVERVIEW
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 14 }}>
+                {[
+                  { label: "ACTIVE",     value: String(activeCount),    color: "#D4AF37" },
+                  { label: "COMPLETED",  value: String(completedCount), color: "#22C55E" },
+                  { label: "TOTAL SAVED",value: fmt(totalSaved),        color: "#FFFFFF" },
+                ].map((p) => (
+                  <div key={p.label} style={{
+                    background: "rgba(255,255,255,0.04)", borderRadius: 12,
+                    padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)",
+                  }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>
+                      {p.label}
+                    </p>
+                    <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: p.color }}>
+                      {p.value}
+                    </p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-
-          {/* Budget progress bar */}
-          <div style={{ marginBottom: 16 }}>
-            <div
-              className="flex items-center justify-between"
-              style={{ marginBottom: 7 }}
-            >
-              <span
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 10,
-                  color: "rgba(255,255,255,0.4)",
-                }}
-              >
-                Budget used
-              </span>
-              <span
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: budgetUsedPct >= 80 ? "#EF4444" : "#D4AF37",
-                }}
-              >
-                {budgetUsedPct}%
-              </span>
-            </div>
-            <div
-              style={{
-                height: 7,
-                background: "rgba(255,255,255,0.06)",
-                borderRadius: 99,
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  height: "100%",
-                  width: `${budgetUsedPct}%`,
-                  borderRadius: 99,
-                  background:
-                    budgetUsedPct >= 80
-                      ? "linear-gradient(90deg, #EF4444, #DC2626)"
-                      : "linear-gradient(90deg, #D4AF37, #F0C040, #A8860C)",
-                  transition: "width 1s cubic-bezier(0.4,0,0.2,1)",
-                  boxShadow:
-                    budgetUsedPct >= 80
-                      ? "0 0 10px rgba(239,68,68,0.6)"
-                      : "0 0 10px rgba(212,175,55,0.5)",
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Goals strip */}
-          <div
-            style={{
-              height: 1,
-              background: "rgba(212,175,55,0.1)",
-              marginBottom: 12,
-            }}
-          />
-          <div className="flex items-center justify-between">
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 11,
-                color: "rgba(255,255,255,0.45)",
-              }}
-            >
-              Goals met:{" "}
-              <span style={{ color: "#FFFFFF", fontWeight: 700 }}>
-                {goalsMet}/{goals.length}
-              </span>
-            </span>
-            <button
-              onClick={() => navigate({ to: "/goals" })}
-              className="flex items-center"
-              style={{ gap: 3 }}
-            >
-              <span
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 10,
-                  color: goldDim,
-                }}
-              >
-                View goals
-              </span>
-              <ChevronRight size={11} color={goldDim} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-{/* ── Net Worth strip ─────────────────────────────── */}
-      <div className="px-5" style={{ marginTop: 10 }}>
-        <div
-          style={{
-            ...surface,
-            borderRadius: 14,
-            padding: "13px 16px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Wallet size={15} color={gold} strokeWidth={1.5} />
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 10,
-                color: textMuted,
-                letterSpacing: 1.5,
-              }}
-            >
-              NET WORTH
-            </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 15,
-                fontWeight: 700,
-                color: gold,
-              }}
-            >
-              {fmtKES(totalWealth)}
-            </span>
-            <div
-              style={{
-                width: 1,
-                height: 14,
-                background: isDay ? "#D4C89A" : "#2A2A2A",
-              }}
-            />
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 11,
-                color: textMuted,
-              }}
-            >
-              S: <span style={{ color: textPrimary }}>{fmtKES(savings)}</span>
-            </span>
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 11,
-                color: textMuted,
-              }}
-            >
-              I:{" "}
-              <span style={{ color: textPrimary }}>{fmtKES(investments)}</span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Quick Actions ───────────────────────────────── */}
-      <div className="px-5" style={{ marginTop: 18 }}>
-        <p
-          style={{
-            fontFamily: "Inter",
-            fontSize: 11,
-            letterSpacing: 1.5,
-            color: textMuted,
-            marginBottom: 12,
-          }}
-        >
-          QUICK ACTIONS
-        </p>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr 1fr",
-            gap: 10,
-          }}
-        >
-          {[
-            {
-              icon: Plus,
-              label: "Add\nTransaction",
-              onClick: () => setOpenRecord(true),
-            },
-            {
-              icon: Smartphone,
-              label: "M-Pesa\nSync",
-              onClick: () => setOpenMpesa(true),
-            },
-            {
-              icon: Target,
-              label: "New\nGoal",
-              onClick: () => setOpenGoal(true),
-            },
-            {
-              icon: TrendingUp,
-              label: "Projector",
-              onClick: () => navigate({ to: "/projector" }),
-            },
-          ].map(({ icon: Icon, label, onClick }) => (
-            <button
-              key={label}
-              onClick={onClick}
-              style={{
-                background: isDay ? "#FFFFFF" : "#141414",
-                border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)"}`,
-                borderRadius: 16,
-                padding: "14px 8px",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 8,
-                cursor: "pointer",
-                boxShadow: isDay
-                  ? "0 1px 4px rgba(139,105,20,0.08)"
-                  : "none",
-              }}
-            >
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: "50%",
-                  background: isDay
-                    ? "linear-gradient(135deg, rgba(139,105,20,0.12), rgba(139,105,20,0.05))"
-                    : "linear-gradient(135deg, rgba(212,175,55,0.15), rgba(212,175,55,0.05))",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon size={18} color={gold} strokeWidth={1.75} />
+              <div style={{ height: 1, background: "rgba(212,175,55,0.1)", margin: "14px 0" }} />
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Overall progress</span>
+                <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>{overallPct}%</span>
               </div>
-              <span
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 10,
-                  color: textPrimary,
-                  textAlign: "center",
-                  lineHeight: 1.4,
-                  whiteSpace: "pre-line",
-                }}
-              >
-                {label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Financial Health ────────────────────────────── */}
-      <div className="px-5" style={{ marginTop: 18 }}>
-        <div
-          style={{
-            ...surface,
-            borderRadius: 20,
-            padding: 20,
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <p
-              style={{
-                fontFamily: "Inter",
-                fontSize: 10,
-                letterSpacing: 2,
-                color: textMuted,
-              }}
-            >
-              FINANCIAL HEALTH
-            </p>
-            <p
-              className="font-display"
-              style={{
-                fontSize: 32,
-                fontWeight: 700,
-                marginTop: 6,
-                lineHeight: 1,
-                color:
-                  healthScore === 0
-                    ? isDay
-                      ? "#C0B090"
-                      : "#555"
-                    : healthColor,
-              }}
-            >
-              {animatedHealth}%
-            </p>
-            <p
-              style={{
-                fontFamily: "Inter",
-                fontSize: 11,
-                color: textMuted,
-                marginTop: 6,
-                lineHeight: 1.5,
-              }}
-            >
-              {healthLabel}
-            </p>
-          </div>
-          <div
-            style={{
-              position: "relative",
-              width: 76,
-              height: 76,
-              flexShrink: 0,
-            }}
-          >
-            <svg width={76} height={76} style={{ transform: "rotate(-90deg)" }}>
-              <circle
-                cx={38}
-                cy={38}
-                r={34}
-                fill="none"
-                stroke={
-                  isDay ? "rgba(139,105,20,0.1)" : "rgba(255,255,255,0.05)"
-                }
-                strokeWidth={7}
-              />
-              <circle
-                cx={38}
-                cy={38}
-                r={34}
-                fill="none"
-                stroke={
-                  healthScore === 0
-                    ? isDay
-                      ? "#D4C89A"
-                      : "#2A2A2A"
-                    : healthColor
-                }
-                strokeOpacity={0.85}
-                strokeWidth={7}
-                strokeDasharray={`${(healthScore / 100) * 213.6} 213.6`}
-                strokeLinecap="round"
-                style={{ transition: "stroke-dasharray 1s ease" }}
-              />
-            </svg>
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontFamily: "Inter",
-                fontSize: 14,
-                fontWeight: 700,
-                color:
-                  healthScore === 0
-                    ? isDay
-                      ? "#C0B090"
-                      : "#555"
-                    : textPrimary,
-              }}
-            >
-              {animatedHealth}%
+              <div style={{ height: 6, background: "rgba(255,255,255,0.06)", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
+                <div style={{
+                  width: `${overallPct}%`, height: "100%",
+                  background: "linear-gradient(90deg, #D4AF37, #A8860C)",
+                  borderRadius: 999, transition: "width 0.8s ease",
+                }} />
+              </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* ── Top Spending ────────────────────────────────── */}
-      {topCategories.length > 0 && (
-        <div className="px-5" style={{ marginTop: 18 }}>
-          <div
-            className="flex items-center justify-between"
-            style={{ marginBottom: 12 }}
-          >
-            <p
-              style={{
-                fontFamily: "Inter",
-                fontSize: 11,
-                letterSpacing: 1.5,
-                color: textMuted,
-              }}
-            >
-              TOP SPENDING
-            </p>
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <PieChart size={11} color={textMuted} />
-              <span
-                style={{
-                  fontFamily: "Inter",
-                  fontSize: 10,
-                  color: textMuted,
-                }}
-              >
-                {monthName}
-              </span>
-            </div>
-          </div>
-          <div style={{ ...surface, borderRadius: 18, overflow: "hidden" }}>
-            {topCategories.map(([cat, amount], i) => {
-              const pct =
-                monthExpenses > 0
-                  ? Math.round((amount / monthExpenses) * 100)
-                  : 0;
-              const color = CATEGORY_COLORS[cat] || "#6B7280";
+          <div className="flex overflow-x-auto px-5" style={{ gap: 8, margin: "14px 0", scrollbarWidth: "none" }}>
+            {GOAL_CATEGORIES.map((c) => {
+              const isActive = c === goalCategory;
               return (
-                <div
-                  key={cat}
-                  style={{
-                    padding: "14px 16px",
-                    borderBottom:
-                      i < topCategories.length - 1
-                        ? `1px solid ${isDay ? "rgba(139,105,20,0.08)" : "#1A1A1A"}`
-                        : "none",
-                  }}
-                >
-                  <div
-                    className="flex items-center justify-between"
-                    style={{ marginBottom: 7 }}
-                  >
-                    <div
-                      style={{ display: "flex", alignItems: "center", gap: 8 }}
-                    >
-                      <div
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: "50%",
-                          background: color,
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontFamily: "Inter",
-                          fontSize: 13,
-                          color: textPrimary,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {cat}
-                      </span>
-                    </div>
-                    <div
-                      style={{ display: "flex", alignItems: "center", gap: 8 }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: "Inter",
-                          fontSize: 11,
-                          color: textMuted,
-                        }}
-                      >
-                        {pct}%
-                      </span>
-                      <span
-                        style={{
-                          fontFamily: "Inter",
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color,
-                        }}
-                      >
-                        {fmtKES(amount)}
-                      </span>
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      height: 5,
-                      background: isDay
-                        ? "rgba(0,0,0,0.06)"
-                        : "rgba(255,255,255,0.05)",
-                      borderRadius: 99,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <div
-                      style={{
-                        height: "100%",
-                        width: `${pct}%`,
-                        borderRadius: 99,
-                        background: color,
-                        opacity: 0.75,
-                      }}
-                    />
-                  </div>
-                </div>
+                <button key={c} onClick={() => setGoalCategory(c)} style={{
+                  flex: "0 0 auto",
+                  background: isActive ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "#1A1A1A",
+                  border: isActive ? "1px solid transparent" : "1px solid #2A2A2A",
+                  color: isActive ? "#0A0A0A" : "#A0A0A0",
+                  borderRadius: 999, padding: "6px 16px",
+                  fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500, cursor: "pointer",
+                }}>
+                  {c}
+                </button>
               );
             })}
           </div>
-        </div>
-      )}
 
-      {/* ── MILIKI AI Wealth Tip ──────────────────────────── */}
-      <div className="px-5" style={{ marginTop: 18 }}>
-        <div
-          style={{
-            background: isDay
-              ? "linear-gradient(145deg, #F0FFF0, #E8F5E8)"
-              : "linear-gradient(145deg, #081A08, #0A1A0A)",
-            border: `1px solid ${isDay ? "rgba(34,197,94,0.3)" : "rgba(34,197,94,0.2)"}`,
-            borderRadius: 20,
-            padding: 20,
-            boxShadow: isDay
-              ? "0 2px 16px rgba(34,197,94,0.08)"
-              : "0 4px 24px rgba(34,197,94,0.05)",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              marginBottom: 12,
-            }}
-          >
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: "50%",
-                background: "rgba(34,197,94,0.15)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {tipLoading ? (
-                <Sparkles size={14} color="#22C55E" />
-              ) : (
-                <Lightbulb size={14} color="#22C55E" />
-              )}
-            </div>
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 10,
-                letterSpacing: 2,
-                color: "#22C55E",
-                fontWeight: 700,
-              }}
-            >
-              {tipLoading ? "MILIKI AI THINKING..." : "MILIKI AI WEALTH TIP"}
-            </span>
-          </div>
+          <div className="px-5" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {filtered.map((g) => {
+              const pct = g.target_amount > 0
+                ? Math.min(100, Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100)) : 0;
+              const remaining = Math.max(0, Number(g.target_amount) - Number(g.saved_amount));
+              const isCompleted = g.status === "completed";
+              const isOverdue = g.target_date && new Date(g.target_date) < now && !isCompleted;
+              const isExpanded = expandedGoal === g.id;
+              const isAddingFunds = addFundsId === g.id;
+              const isEditingSaved = editGoalId === g.id;
 
-          {tipLoading ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {[100, 85, 60].map((w) => (
-                <div
-                  key={w}
-                  style={{
-                    height: 10,
-                    width: `${w}%`,
-                    background: isDay
-                      ? "rgba(0,0,0,0.06)"
-                      : "rgba(255,255,255,0.06)",
-                    borderRadius: 6,
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            <p
-              style={{
-                fontFamily: "Inter",
-                fontSize: 13,
-                color: isDay ? "#1A3A1A" : "#FFFFFF",
-                lineHeight: 1.7,
-              }}
-            >
-              {displayTip}
-            </p>
-          )}
-
-          <button
-            onClick={() => navigate({ to: "/mali" })}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              marginTop: 14,
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              padding: 0,
-            }}
-          >
-            <span
-              style={{
-                fontFamily: "Inter",
-                fontSize: 11,
-                color: goldDim,
-                fontWeight: 600,
-              }}
-            >
-              Chat with MILIKI AI
-            </span>
-            <ChevronRight size={12} color={goldDim} />
-          </button>
-        </div>
-      </div>
-
-      {/* ── Recent Activity ─────────────────────────────── */}
-      <div className="px-5" style={{ marginTop: 18 }}>
-        <p
-          style={{
-            fontFamily: "Inter",
-            fontSize: 11,
-            letterSpacing: 1.5,
-            color: textMuted,
-            marginBottom: 12,
-          }}
-        >
-          RECENT ACTIVITY
-        </p>
-        {recentTxs.length === 0 ? (
-          <div
-            style={{
-              ...surface,
-              borderRadius: 18,
-              padding: 28,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              textAlign: "center",
-              borderStyle: "dashed",
-            }}
-          >
-            <Activity
-              size={32}
-              color={gold}
-              style={{ opacity: 0.3 }}
-              strokeWidth={1.5}
-            />
-            <p
-              style={{
-                fontFamily: "Inter",
-                fontSize: 13,
-                color: textPrimary,
-                marginTop: 10,
-              }}
-            >
-              No transactions yet
-            </p>
-            <p
-              style={{
-                fontFamily: "Inter",
-                fontSize: 12,
-                color: textMuted,
-                marginTop: 4,
-              }}
-            >
-              Tap Add Transaction or M-Pesa Sync to get started
-            </p>
-          </div>
-        ) : (
-          <div style={{ ...surface, borderRadius: 18, overflow: "hidden" }}>
-            {recentTxs.map((t, i) => {
-              const isIncome = t.type === "income";
-              const Icon = isIncome ? ArrowUpRight : ArrowDownLeft;
-              const color = isIncome ? "#22C55E" : "#EF4444";
               return (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between"
-                  style={{
-                    padding: "14px 16px",
-                    borderBottom:
-                      i < recentTxs.length - 1
-                        ? `1px solid ${isDay ? "rgba(139,105,20,0.08)" : "#1A1A1A"}`
-                        : "none",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      minWidth: 0,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: "50%",
-                        flexShrink: 0,
-                        background: isIncome
-                          ? "rgba(34,197,94,0.12)"
-                          : "rgba(239,68,68,0.12)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Icon size={16} color={color} />
+                <div key={g.id} style={{
+                  background: "#111111",
+                  border: `1px solid ${isCompleted ? "rgba(34,197,94,0.25)" : isOverdue ? "rgba(239,68,68,0.2)" : "rgba(212,175,55,0.15)"}`,
+                  borderRadius: 18, overflow: "hidden",
+                }}>
+                  <div style={{ padding: 20 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{
+                          width: 36, height: 36, borderRadius: "50%",
+                          background: isCompleted ? "rgba(34,197,94,0.15)" : "rgba(212,175,55,0.1)",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                        }}>
+                          <Target size={18} color={isCompleted ? "#22C55E" : "#D4AF37"} strokeWidth={1.75} />
+                        </div>
+                        <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}>
+                          {g.name}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{
+                          fontFamily: "Inter", fontSize: 10, fontWeight: 700,
+                          borderRadius: 999, padding: "3px 10px",
+                          background: isCompleted ? "rgba(34,197,94,0.15)" : isOverdue ? "rgba(239,68,68,0.15)" : "rgba(212,175,55,0.1)",
+                          color: isCompleted ? "#22C55E" : isOverdue ? "#EF4444" : "#D4AF37",
+                        }}>
+                          {isCompleted ? "COMPLETE" : isOverdue ? "OVERDUE" : "ACTIVE"}
+                        </span>
+                        <button
+                          onClick={() => setExpandedGoal(isExpanded ? null : g.id)}
+                          style={{ background: "none", border: "none", cursor: "pointer", padding: 4 }}
+                        >
+                          {isExpanded ? <ChevronUp size={16} color="#A0A0A0" /> : <ChevronDown size={16} color="#A0A0A0" />}
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ minWidth: 0 }}>
-                      <p
-                        style={{
-                          fontFamily: "Inter",
-                          fontSize: 13,
-                          color: textPrimary,
-                          fontWeight: 600,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {t.description || t.category}
-                      </p>
-                      <p
-                        style={{
-                          fontFamily: "Inter",
-                          fontSize: 11,
-                          color: textMuted,
-                          marginTop: 2,
-                        }}
-                      >
-                        {t.category} · {t.date}
-                      </p>
+
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>
+                      Target · {fmt(Number(g.target_amount))}
+                    </p>
+                    <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: "#D4AF37", marginTop: 4 }}>
+                      {fmt(Number(g.saved_amount))}
+                    </p>
+
+                    <div style={{ height: 7, background: "#1A1A1A", borderRadius: 999, marginTop: 12, overflow: "hidden" }}>
+                      <div style={{
+                        width: `${pct}%`, height: "100%",
+                        background: isCompleted
+                          ? "linear-gradient(90deg, #22C55E, #16A34A)"
+                          : "linear-gradient(90deg, #D4AF37, #A8860C)",
+                        borderRadius: 999, transition: "width 0.8s ease",
+                      }} />
                     </div>
+
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{pct}% complete</span>
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{fmt(remaining)} remaining</span>
+                    </div>
+
+                    {g.target_date && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 10 }}>
+                        <CalendarDays size={12} color={isOverdue ? "#EF4444" : "#555"} />
+                        <span style={{ fontFamily: "Inter", fontSize: 11, color: isOverdue ? "#EF4444" : "#555" }}>
+                          Target: {g.target_date}{isOverdue ? " — Past due" : ""}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <span
-                    style={{
-                      fontFamily: "Inter",
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color,
-                      flexShrink: 0,
-                      marginLeft: 8,
-                    }}
-                  >
-                    {isIncome ? "+" : "-"}
-                    {fmtKES(Number(t.amount))}
-                  </span>
+
+                  {!isCompleted && (
+                    <div style={{ display: "flex", borderTop: "1px solid #1A1A1A" }}>
+                      <button
+                        onClick={() => { setAddFundsId(isAddingFunds ? null : g.id); setEditGoalId(null); setAddFundsAmount(""); }}
+                        style={{
+                          flex: 1, padding: "12px 0",
+                          background: isAddingFunds ? "rgba(212,175,55,0.1)" : "transparent",
+                          border: "none", borderRight: "1px solid #1A1A1A",
+                          color: "#D4AF37", fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <PlusCircle size={14} /> Add Funds
+                      </button>
+                      <button
+                        onClick={() => { setEditGoalId(isEditingSaved ? null : g.id); setAddFundsId(null); setEditSavedAmount(String(g.saved_amount)); }}
+                        style={{
+                          flex: 1, padding: "12px 0",
+                          background: isEditingSaved ? "rgba(212,175,55,0.08)" : "transparent",
+                          border: "none",
+                          color: "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <Edit3 size={14} /> Edit Saved
+                      </button>
+                    </div>
+                  )}
+
+                  {isAddingFunds && (
+                    <div style={{ padding: "14px 16px", background: "rgba(212,175,55,0.04)", borderTop: "1px solid rgba(212,175,55,0.1)" }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>
+                        How much did you set aside toward this goal?
+                      </p>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <div style={{ position: "relative", flex: 1 }}>
+                          <span style={{
+                            position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                            fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
+                          }}>KES</span>
+                          <input
+                            type="number" value={addFundsAmount}
+                            onChange={(e) => setAddFundsAmount(e.target.value)}
+                            placeholder="0" autoFocus
+                            style={{
+                              width: "100%", background: "#1A1A1A",
+                              border: "1px solid rgba(212,175,55,0.3)",
+                              borderRadius: 10, padding: "10px 12px 10px 42px",
+                              fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                              outline: "none", boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                        <button
+                          onClick={() => handleAddFunds(g)}
+                          disabled={updateGoal.isPending}
+                          style={{
+                            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                            border: "none", borderRadius: 10, padding: "10px 18px",
+                            fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                            color: "#0A0A0A", cursor: "pointer",
+                          }}
+                        >
+                          {updateGoal.isPending ? "..." : "Save"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {isEditingSaved && (
+                    <div style={{ padding: "14px 16px", background: "rgba(255,255,255,0.02)", borderTop: "1px solid #1A1A1A" }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>
+                        Update total saved amount (e.g. if you've been saving outside the app):
+                      </p>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <div style={{ position: "relative", flex: 1 }}>
+                          <span style={{
+                            position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                            fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600,
+                          }}>KES</span>
+                          <input
+                            type="number" value={editSavedAmount}
+                            onChange={(e) => setEditSavedAmount(e.target.value)}
+                            autoFocus
+                            style={{
+                              width: "100%", background: "#1A1A1A",
+                              border: "1px solid #2A2A2A",
+                              borderRadius: 10, padding: "10px 12px 10px 42px",
+                              fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                              outline: "none", boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                        <button
+                          onClick={() => handleEditSaved(g)}
+                          disabled={updateGoal.isPending}
+                          style={{
+                            background: "#2A2A2A", border: "1px solid #3A3A3A",
+                            borderRadius: 10, padding: "10px 18px",
+                            fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                            color: "#FFFFFF", cursor: "pointer",
+                          }}
+                        >
+                          {updateGoal.isPending ? "..." : "Update"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {isExpanded && !isCompleted && remaining > 0 && (
+                    <div style={{ padding: "14px 16px", background: "rgba(212,175,55,0.03)", borderTop: "1px solid #1A1A1A" }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 8 }}>
+                        Savings plan to reach this goal:
+                      </p>
+                      {[1, 3, 6].map((months) => (
+                        <div key={months} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                          <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>
+                            In {months} month{months > 1 ? "s" : ""}
+                          </span>
+                          <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>
+                            {fmt(Math.ceil(remaining / months))}/month
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
-          </div>
-        )}
-      </div>
 
-      <RecordTransactionModal
-        open={openRecord}
-        onClose={() => setOpenRecord(false)}
-      />
-      <MpesaSyncModal open={openMpesa} onClose={() => setOpenMpesa(false)} />
-      <GoalModal open={openGoal} onClose={() => setOpenGoal(false)} />
-      <InstallPrompt />
+            {goals.length === 0 && (
+              <div style={{
+                background: "#111111", border: "1px dashed rgba(212,175,55,0.2)",
+                borderRadius: 16, padding: 28,
+                display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center",
+              }}>
+                <Target size={32} color="#D4AF37" style={{ opacity: 0.3 }} strokeWidth={1.5} />
+                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", marginTop: 10 }}>No goals yet</p>
+                <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555", marginTop: 4, lineHeight: 1.5 }}>
+                  Create a savings target and record your progress as you save toward it.
+                </p>
+                <button onClick={() => setModal(true)} style={{
+                  marginTop: 16, width: "100%",
+                  background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                  color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 14,
+                  borderRadius: 12, padding: "12px 0", border: "none", cursor: "pointer",
+                }}>
+                  Create First Goal
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <GoalModal open={modal} onClose={() => setModal(false)} />
       <BottomNav />
     </div>
   );
 }
-
-void notify;
