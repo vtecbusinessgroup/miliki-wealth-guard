@@ -7,6 +7,7 @@ import {
 import { BottomNav } from "./BottomNav";
 import { useTransactions, useGoals } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useTheme } from "@/hooks/useTheme";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
 
@@ -51,85 +52,35 @@ const EXPENSE_CATS = [
   "Entertainment", "Health", "Education", "Shopping", "Other",
 ];
 
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  background: "#1A1A1A",
-  border: "1px solid rgba(212,175,55,0.2)",
-  borderRadius: 12,
-  padding: "13px 14px",
-  color: "#FFFFFF",
-  fontFamily: "Inter",
-  fontSize: 14,
-  outline: "none",
-  boxSizing: "border-box",
-};
-
-const labelStyle: React.CSSProperties = {
-  fontFamily: "Inter",
-  fontSize: 12,
-  color: "#A0A0A0",
-  marginBottom: 6,
-  display: "block",
-};
-
-// ── Tool back header ──────────────────────────────────────────
-function ToolHeader({
-  title, subtitle, onBack, accentColor = "#D4AF37",
-}: {
-  title: string; subtitle: string; onBack: () => void; accentColor?: string;
-}) {
-  return (
-    <div style={{ marginBottom: 18 }}>
-      <button
-        onClick={onBack}
-        style={{
-          display: "flex", alignItems: "center", gap: 8,
-          background: "transparent", border: "none",
-          cursor: "pointer", padding: "4px 0", marginBottom: 16,
-        }}
-      >
-        <div style={{
-          width: 32, height: 32, borderRadius: "50%",
-          background: "#1A1A1A",
-          border: "1px solid #2A2A2A",
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <ArrowLeft size={15} color="#A0A0A0" />
-        </div>
-        <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>
-          All Tools
-        </span>
-      </button>
-
-      <div style={{
-        background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
-        border: `1px solid ${accentColor}55`,
-        borderRadius: 20, padding: 20,
-        position: "relative", overflow: "hidden",
-      }}>
-        <div style={{
-          position: "absolute", top: 0, left: 0, right: 0, height: 1,
-          background: `linear-gradient(90deg, transparent, ${accentColor}80, transparent)`,
-        }} />
-        <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: `${accentColor}99` }}>
-          WEALTH PROJECTOR
-        </p>
-        <p style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: accentColor, marginTop: 4 }}>
-          {title}
-        </p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6, lineHeight: 1.5 }}>
-          {subtitle}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export function ProjectorScreen() {
   useRequireAuth();
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
   const { data: transactions = [] } = useTransactions(200);
   const { data: goals = [] } = useGoals();
   const [activeTool, setActiveTool] = useState<Tool>("landing");
+
+  // input styles — theme-aware
+  const inputStyle: React.CSSProperties = {
+    width: "100%",
+    background: isDay ? "#FFFFFF" : "#1A1A1A",
+    border: `1px solid ${isDay ? "rgba(139,105,20,0.25)" : "rgba(212,175,55,0.2)"}`,
+    borderRadius: 12,
+    padding: "13px 14px",
+    color: theme.textPrimary,
+    fontFamily: "Inter",
+    fontSize: 14,
+    outline: "none",
+    boxSizing: "border-box",
+  };
+
+  const labelStyle: React.CSSProperties = {
+    fontFamily: "Inter",
+    fontSize: 12,
+    color: theme.textMuted,
+    marginBottom: 6,
+    display: "block",
+  };
 
   // ── Compound state ────────────────────────────────────────
   const [monthly, setMonthly] = useState("5000");
@@ -145,29 +96,19 @@ export function ProjectorScreen() {
     const fv = compound(pmt, r, yr, pv);
     const totalSaved = pmt * yr * 12 + pv;
     const interest = fv - totalSaved;
-    return {
-      fv, totalSaved, interest,
-      growthPct: (interest / Math.max(totalSaved, 1)) * 100,
-      monthly: pmt, rate: r, years: yr, isDemo: true,
-    };
+    return { fv, totalSaved, interest, growthPct: (interest / Math.max(totalSaved, 1)) * 100, monthly: pmt, rate: r, years: yr, isDemo: true };
   });
 
-  // ── What-if state ─────────────────────────────────────────
   const [whatifCat, setWhatifCat] = useState("Food");
   const [whatifCut, setWhatifCut] = useState("2000");
   const [whatifYears, setWhatifYears] = useState(5);
   const [whatifRate, setWhatifRate] = useState("12");
-
-  // ── Goal path state ───────────────────────────────────────
   const [selectedGoalId, setSelectedGoalId] = useState<string>("");
   const [goalRate, setGoalRate] = useState("12");
-
-  // ── Debt state ────────────────────────────────────────────
   const [debtAmount, setDebtAmount] = useState("");
   const [debtRate, setDebtRate] = useState("24");
   const [debtMonthly, setDebtMonthly] = useState("");
 
-  // ── Live data ─────────────────────────────────────────────
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const monthTxs = transactions.filter((t) => t.date?.startsWith(currentMonth));
@@ -178,13 +119,11 @@ export function ProjectorScreen() {
   const recommended = Math.round(monthIncome * 0.2);
   const savingsGap = recommended - Math.max(0, monthlySavings);
 
-  const spendByCat = monthTxs
-    .filter((t) => t.type === "expense")
-    .reduce((acc: Record<string, number>, t) => {
-      const cat = t.category || "Other";
-      acc[cat] = (acc[cat] || 0) + Number(t.amount);
-      return acc;
-    }, {});
+  const spendByCat = monthTxs.filter((t) => t.type === "expense").reduce((acc: Record<string, number>, t) => {
+    const cat = t.category || "Other";
+    acc[cat] = (acc[cat] || 0) + Number(t.amount);
+    return acc;
+  }, {});
 
   const calculateCompound = () => {
     const pmt = parseFloat(monthly) || 0;
@@ -193,11 +132,7 @@ export function ProjectorScreen() {
     const fv = compound(pmt, r, years, pv);
     const totalSaved = pmt * years * 12 + pv;
     const interest = fv - totalSaved;
-    setCompoundResult({
-      fv, totalSaved, interest,
-      growthPct: totalSaved > 0 ? (interest / totalSaved) * 100 : 0,
-      monthly: pmt, rate: r, years, isDemo: false,
-    });
+    setCompoundResult({ fv, totalSaved, interest, growthPct: totalSaved > 0 ? (interest / totalSaved) * 100 : 0, monthly: pmt, rate: r, years, isDemo: false });
   };
 
   const barHeights = (() => {
@@ -214,9 +149,7 @@ export function ProjectorScreen() {
   const whatifFv = compound(cutAmount, parseFloat(whatifRate) || 12, whatifYears, 0);
   const currentCatSpend = spendByCat[whatifCat] || 0;
   const selectedGoal = goals.find((g) => g.id === selectedGoalId);
-  const goalRemaining = selectedGoal
-    ? Math.max(0, Number(selectedGoal.target_amount) - Number(selectedGoal.saved_amount))
-    : 0;
+  const goalRemaining = selectedGoal ? Math.max(0, Number(selectedGoal.target_amount) - Number(selectedGoal.saved_amount)) : 0;
   const goalMonthsLeft = selectedGoal?.target_date
     ? Math.max(1, Math.round((new Date(selectedGoal.target_date).getTime() - now.getTime()) / (1000 * 60 * 60 * 24 * 30)))
     : 12;
@@ -228,262 +161,122 @@ export function ProjectorScreen() {
   const dRate = parseFloat(debtRate) || 0;
   const dMonthly = parseFloat(debtMonthly) || 0;
   const debtMonths = dMonthly > 0 && debt > 0
-    ? monthsToTarget(dMonthly, 0, 0, debt + (debt * dRate / 100 / 12))
-    : null;
+    ? monthsToTarget(dMonthly, 0, 0, debt + (debt * dRate / 100 / 12)) : null;
   const totalInterestPaid = dMonthly > 0 && debt > 0 && debtMonths
-    ? Math.max(0, dMonthly * debtMonths - debt)
-    : 0;
+    ? Math.max(0, dMonthly * debtMonths - debt) : 0;
 
   const goBack = () => setActiveTool("landing");
 
-  // ── Tool definitions for landing ─────────────────────────
+  // Theme-aware surface
+  const surface = {
+    background: isDay ? "#FFFFFF" : "#111111",
+    border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)"}`,
+  };
+
+  // ── ToolHeader (themed) ──────────────────────────────────
+  function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37" }: {
+    title: string; subtitle: string; onBack: () => void; accentColor?: string;
+  }) {
+    return (
+      <div style={{ marginBottom: 18 }}>
+        <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", cursor: "pointer", padding: "4px 0", marginBottom: 16 }}>
+          <div style={{ width: 32, height: 32, borderRadius: "50%", background: isDay ? "#E8E0D0" : "#1A1A1A", border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "#2A2A2A"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <ArrowLeft size={15} color={theme.textMuted} />
+          </div>
+          <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>All Tools</span>
+        </button>
+        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: `1px solid ${accentColor}55`, borderRadius: 20, padding: 20, position: "relative", overflow: "hidden" }}>
+          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${accentColor}80, transparent)` }} />
+          <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: `${accentColor}99` }}>WEALTH PROJECTOR</p>
+          <p style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: accentColor, marginTop: 4 }}>{title}</p>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6, lineHeight: 1.5 }}>{subtitle}</p>
+        </div>
+      </div>
+    );
+  }
+
   const TOOLS = [
-    {
-      key: "analyzer" as Tool,
-      icon: TrendingUp,
-      label: "Savings Analyzer",
-      desc: "See your savings rate vs the 20% rule and close the gap.",
-      color: "#22C55E",
-      bg: "rgba(34,197,94,0.08)",
-      border: "rgba(34,197,94,0.2)",
-      insight: monthIncome > 0
-        ? `Your savings rate is ${savingsRate}% this month`
-        : "Add income to see your savings rate",
-      insightColor: savingsRate >= 20 ? "#22C55E" : "#F59E0B",
-    },
-    {
-      key: "whatif" as Tool,
-      icon: Scissors,
-      label: "What-If Modeler",
-      desc: "Cut one expense. See how much wealth it creates over time.",
-      color: "#D4AF37",
-      bg: "rgba(212,175,55,0.08)",
-      border: "rgba(212,175,55,0.2)",
-      insight: currentCatSpend > 0
-        ? `You spent ${fmt(currentCatSpend)} on ${whatifCat} this month`
-        : "Model spending cuts to grow wealth faster",
-      insightColor: "#D4AF37",
-    },
-    {
-      key: "goalpath" as Tool,
-      icon: Target,
-      label: "Goal Path Calculator",
-      desc: "Pick a goal. Get the exact monthly savings plan to hit it on time.",
-      color: "#A884FF",
-      bg: "rgba(168,132,255,0.08)",
-      border: "rgba(168,132,255,0.2)",
-      insight: goals.length > 0
-        ? `You have ${goals.filter((g) => g.status === "active").length} active goal${goals.filter((g) => g.status === "active").length !== 1 ? "s" : ""}`
-        : "Create a goal to plan your path",
-      insightColor: "#A884FF",
-    },
-    {
-      key: "debt" as Tool,
-      icon: CreditCard,
-      label: "Debt Payoff Planner",
-      desc: "Enter your debt. See the fastest, cheapest way to clear it.",
-      color: "#EF4444",
-      bg: "rgba(239,68,68,0.08)",
-      border: "rgba(239,68,68,0.2)",
-      insight: "M-Shwari, Fuliza, bank loans, credit cards",
-      insightColor: "#EF4444",
-    },
-    {
-      key: "compound" as Tool,
-      icon: Calculator,
-      label: "Compound Calculator",
-      desc: "Set your monthly savings and see how wealth compounds over years.",
-      color: "#F59E0B",
-      bg: "rgba(245,158,11,0.08)",
-      border: "rgba(245,158,11,0.2)",
-      insight: "KES 5,000/month at 12% = KES 408,000 in 5 years",
-      insightColor: "#F59E0B",
-    },
+    { key: "analyzer" as Tool, icon: TrendingUp, label: "Savings Analyzer", desc: "See your savings rate vs the 20% rule and close the gap.", color: "#22C55E", bg: "rgba(34,197,94,0.08)", border: "rgba(34,197,94,0.2)", insight: monthIncome > 0 ? `Your savings rate is ${savingsRate}% this month` : "Add income to see your savings rate", insightColor: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
+    { key: "whatif" as Tool, icon: Scissors, label: "What-If Modeler", desc: "Cut one expense. See how much wealth it creates over time.", color: "#D4AF37", bg: "rgba(212,175,55,0.08)", border: "rgba(212,175,55,0.2)", insight: currentCatSpend > 0 ? `You spent ${fmt(currentCatSpend)} on ${whatifCat} this month` : "Model spending cuts to grow wealth faster", insightColor: "#D4AF37" },
+    { key: "goalpath" as Tool, icon: Target, label: "Goal Path Calculator", desc: "Pick a goal. Get the exact monthly savings plan to hit it on time.", color: "#A884FF", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.2)", insight: goals.length > 0 ? `You have ${goals.filter((g) => g.status === "active").length} active goal${goals.filter((g) => g.status === "active").length !== 1 ? "s" : ""}` : "Create a goal to plan your path", insightColor: "#A884FF" },
+    { key: "debt" as Tool, icon: CreditCard, label: "Debt Payoff Planner", desc: "Enter your debt. See the fastest, cheapest way to clear it.", color: "#EF4444", bg: "rgba(239,68,68,0.08)", border: "rgba(239,68,68,0.2)", insight: "M-Shwari, Fuliza, bank loans, credit cards", insightColor: "#EF4444" },
+    { key: "compound" as Tool, icon: Calculator, label: "Compound Calculator", desc: "Set your monthly savings and see how wealth compounds over years.", color: "#F59E0B", bg: "rgba(245,158,11,0.08)", border: "rgba(245,158,11,0.2)", insight: "KES 5,000/month at 12% = KES 408,000 in 5 years", insightColor: "#F59E0B" },
   ];
 
   return (
     <div
-      className="flex flex-col h-[100dvh] overflow-y-auto bg-background pb-20 animate-fade-in"
-      style={{ paddingTop: 20 }}
+      className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in"
+      style={{ paddingTop: 20, background: theme.pageBg, transition: "background 0.3s ease" }}
     >
-      {/* ── Header — always visible ─────────────────────── */}
+      {/* Header */}
       <div className="px-5 pt-2">
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", letterSpacing: 2 }}>
-          KARIBU,
-        </p>
-        <h1 className="font-display text-white" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>
-          Wealth Projector
-        </h1>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginTop: 4 }}>
-          Plan, simulate and grow your wealth.
-        </p>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, letterSpacing: 2 }}>KARIBU,</p>
+        <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Wealth Projector</h1>
+        <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textMuted, marginTop: 4 }}>Plan, simulate and grow your wealth.</p>
       </div>
 
-      {/* ════════════════════════════════════════════════════
-          LANDING SCREEN
-      ════════════════════════════════════════════════════ */}
+      {/* ── LANDING ── */}
       {activeTool === "landing" && (
         <div className="px-5" style={{ marginTop: 20 }}>
-
-          {/* Live snapshot card */}
-          <div style={{
-            background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
-            border: "1px solid rgba(212,175,55,0.3)",
-            borderRadius: 20, padding: 20, marginBottom: 24,
-            position: "relative", overflow: "hidden",
-          }}>
-            <div style={{
-              position: "absolute", top: 0, left: 0, right: 0, height: 1,
-              background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)",
-            }} />
+          {/* Snapshot card — always dark gold */}
+          <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.3)", borderRadius: 20, padding: 20, marginBottom: 24, position: "relative", overflow: "hidden" }}>
+            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)" }} />
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: "50%",
-                background: "rgba(212,175,55,0.12)",
-                border: "1px solid rgba(212,175,55,0.2)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}>
+              <div style={{ width: 32, height: 32, borderRadius: "50%", background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <Brain size={16} color="#D4AF37" />
               </div>
-              <div>
-                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 2 }}>
-                  YOUR SNAPSHOT
-                </p>
-              </div>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 2 }}>YOUR SNAPSHOT</p>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
               {[
-                {
-                  label: "SAVINGS RATE",
-                  value: monthIncome > 0 ? `${savingsRate}%` : "—",
-                  color: savingsRate >= 20 ? "#22C55E" : "#F59E0B",
-                },
-                {
-                  label: "MONTHLY SAVED",
-                  value: monthIncome > 0 ? fmt(Math.max(0, monthlySavings)) : "—",
-                  color: "#D4AF37",
-                },
-                {
-                  label: "ACTIVE GOALS",
-                  value: String(goals.filter((g) => g.status === "active").length),
-                  color: "#A884FF",
-                },
+                { label: "SAVINGS RATE", value: monthIncome > 0 ? `${savingsRate}%` : "—", color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
+                { label: "MONTHLY SAVED", value: monthIncome > 0 ? fmt(Math.max(0, monthlySavings)) : "—", color: "#D4AF37" },
+                { label: "ACTIVE GOALS", value: String(goals.filter((g) => g.status === "active").length), color: "#A884FF" },
               ].map((item) => (
-                <div key={item.label} style={{
-                  background: "rgba(255,255,255,0.03)",
-                  borderRadius: 12, padding: "10px 8px",
-                  border: "1px solid rgba(255,255,255,0.05)",
-                  textAlign: "center",
-                }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 1.5, color: "rgba(255,255,255,0.3)", marginBottom: 5 }}>
-                    {item.label}
-                  </p>
-                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: item.color }}>
-                    {item.value}
-                  </p>
+                <div key={item.label} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)", textAlign: "center" }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 1.5, color: "rgba(255,255,255,0.3)", marginBottom: 5 }}>{item.label}</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: item.color }}>{item.value}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Tool cards */}
-          <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: "#A0A0A0", marginBottom: 14 }}>
-            FINANCIAL TOOLS
-          </p>
+          <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 14 }}>FINANCIAL TOOLS</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {TOOLS.map(({ key, icon: Icon, label, desc, color, bg, border, insight, insightColor }) => (
-              <button
-                key={key}
-                onClick={() => setActiveTool(key)}
-                style={{
-                  background: "#111111",
-                  border: `1px solid ${border}`,
-                  borderRadius: 18, padding: 18,
-                  display: "flex", alignItems: "center", gap: 16,
-                  cursor: "pointer", textAlign: "left",
-                  transition: "border-color 0.2s",
-                }}
-              >
-                {/* Icon */}
-                <div style={{
-                  width: 46, height: 46, borderRadius: 14,
-                  background: bg,
-                  border: `1px solid ${border}`,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  flexShrink: 0,
-                }}>
+              <button key={key} onClick={() => setActiveTool(key)} style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px solid ${border}`, borderRadius: 18, padding: 18, display: "flex", alignItems: "center", gap: 16, cursor: "pointer", textAlign: "left" }}>
+                <div style={{ width: 46, height: 46, borderRadius: 14, background: bg, border: `1px solid ${border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <Icon size={20} color={color} strokeWidth={1.75} />
                 </div>
-
-                {/* Text */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700, marginBottom: 3 }}>
-                    {label}
-                  </p>
-                  <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", lineHeight: 1.5 }}>
-                    {desc}
-                  </p>
-                  {/* Live insight chip */}
-                  <div style={{
-                    display: "inline-flex", alignItems: "center", gap: 4,
-                    marginTop: 8,
-                    background: `${insightColor}12`,
-                    border: `1px solid ${insightColor}30`,
-                    borderRadius: 999, padding: "3px 10px",
-                  }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 14, color: theme.textPrimary, fontWeight: 700, marginBottom: 3 }}>{label}</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, lineHeight: 1.5 }}>{desc}</p>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, background: `${insightColor}12`, border: `1px solid ${insightColor}30`, borderRadius: 999, padding: "3px 10px" }}>
                     <Zap size={9} color={insightColor} />
-                    <span style={{ fontFamily: "Inter", fontSize: 10, color: insightColor, fontWeight: 500 }}>
-                      {insight}
-                    </span>
+                    <span style={{ fontFamily: "Inter", fontSize: 10, color: insightColor, fontWeight: 500 }}>{insight}</span>
                   </div>
                 </div>
-
-                <ChevronRight size={16} color="#444" style={{ flexShrink: 0 }} />
+                <ChevronRight size={16} color={isDay ? "#C0A870" : "#444"} style={{ flexShrink: 0 }} />
               </button>
             ))}
           </div>
 
-          {/* Trust strip */}
-          <div style={{
-            marginTop: 24,
-            background: "#0A0A0A",
-            border: "1px solid #1A1A1A",
-            borderRadius: 14, padding: 16,
-            display: "flex", alignItems: "center", gap: 12,
-          }}>
-            <Shield size={16} color="#555" style={{ flexShrink: 0 }} />
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555", lineHeight: 1.6 }}>
+          <div style={{ marginTop: 24, background: isDay ? "#F0E8D0" : "#0A0A0A", border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#1A1A1A"}`, borderRadius: 14, padding: 16, display: "flex", alignItems: "flex-start", gap: 12 }}>
+            <Shield size={16} color={isDay ? "#B09040" : "#555"} style={{ flexShrink: 0 }} />
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, lineHeight: 1.6 }}>
               All projections are estimates based on your inputs. MILIKI does not provide regulated financial advice. Consult a licensed advisor for investment decisions.
             </p>
           </div>
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════
-          TOOL 1 — SAVINGS ANALYZER
-      ════════════════════════════════════════════════════ */}
+      {/* ── TOOL 1: SAVINGS ANALYZER ── */}
       {activeTool === "analyzer" && (
         <div className="px-5" style={{ marginTop: 18 }}>
-          <ToolHeader
-            title="Savings Rate Analyzer"
-            subtitle="Your live savings rate vs the 20% rule — and what the gap costs you."
-            onBack={goBack}
-            accentColor="#22C55E"
-          />
-
-          <div style={{
-            background: "linear-gradient(145deg, #071A07, #0A1A0A)",
-            border: "1px solid rgba(34,197,94,0.3)",
-            borderRadius: 20, padding: 22, marginBottom: 14,
-            boxShadow: "0 4px 24px rgba(34,197,94,0.06)",
-          }}>
-            <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(34,197,94,0.6)" }}>
-              THIS MONTH
-            </p>
-            <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#22C55E", marginTop: 2, marginBottom: 16 }}>
-              Savings Rate Analysis
-            </p>
-
+          <ToolHeader title="Savings Rate Analyzer" subtitle="Your live savings rate vs the 20% rule — and what the gap costs you." onBack={goBack} accentColor="#22C55E" />
+          <div style={{ background: "linear-gradient(145deg, #071A07, #0A1A0A)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 20, padding: 22, marginBottom: 14 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(34,197,94,0.6)" }}>THIS MONTH</p>
+            <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#22C55E", marginTop: 2, marginBottom: 16 }}>Savings Rate Analysis</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
               {[
                 { label: "YOUR RATE", value: `${savingsRate}%`, color: savingsRate >= 20 ? "#22C55E" : savingsRate >= 10 ? "#F59E0B" : "#EF4444" },
@@ -491,127 +284,70 @@ export function ProjectorScreen() {
                 { label: "YOU SAVE", value: fmt(Math.max(0, monthlySavings)), color: "#22C55E" },
                 { label: "TARGET SAVE", value: fmt(recommended), color: "#D4AF37" },
               ].map((item) => (
-                <div key={item.label} style={{
-                  background: "rgba(255,255,255,0.04)",
-                  borderRadius: 12, padding: "12px 10px",
-                  border: "1px solid rgba(255,255,255,0.05)",
-                }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>
-                    {item.label}
-                  </p>
-                  <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: item.color }}>
-                    {item.value}
-                  </p>
+                <div key={item.label} style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "12px 10px", border: "1px solid rgba(255,255,255,0.05)" }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>{item.label}</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: item.color }}>{item.value}</p>
                 </div>
               ))}
             </div>
-
             <div style={{ marginBottom: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                 <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.4)" }}>Savings rate</span>
-                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" }}>
-                  {savingsRate}% / 20% goal
-                </span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" }}>{savingsRate}% / 20% goal</span>
               </div>
               <div style={{ height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", position: "relative" }}>
-                <div style={{
-                  height: "100%", width: `${Math.min(100, savingsRate)}%`,
-                  background: savingsRate >= 20 ? "linear-gradient(90deg, #22C55E, #16A34A)" : "linear-gradient(90deg, #F59E0B, #D97706)",
-                  borderRadius: 99, transition: "width 0.8s ease",
-                }} />
+                <div style={{ height: "100%", width: `${Math.min(100, savingsRate)}%`, background: savingsRate >= 20 ? "linear-gradient(90deg, #22C55E, #16A34A)" : "linear-gradient(90deg, #F59E0B, #D97706)", borderRadius: 99 }} />
                 <div style={{ position: "absolute", top: 0, bottom: 0, left: "20%", width: 2, background: "rgba(212,175,55,0.8)" }} />
               </div>
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", marginTop: 4 }}>
-                Gold line = 20% recommended savings rate
-              </p>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", marginTop: 4 }}>Gold line = 20% recommended savings rate</p>
             </div>
           </div>
-
           {savingsGap > 0 && monthIncome > 0 && (
-            <div style={{
-              background: "#111111", border: "1px solid rgba(245,158,11,0.25)",
-              borderRadius: 16, padding: 16, marginBottom: 14,
-            }}>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#FFFFFF", fontWeight: 600, marginBottom: 6 }}>
-                Savings Gap: <span style={{ color: "#F59E0B" }}>{fmt(savingsGap)}/month</span>
-              </p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
-                To reach 20% on {fmt(monthIncome)} income, save an additional {fmt(savingsGap)}/month.
-              </p>
+            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 16, padding: 16, marginBottom: 14 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, fontWeight: 600, marginBottom: 6 }}>Savings Gap: <span style={{ color: "#F59E0B" }}>{fmt(savingsGap)}/month</span></p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>To reach 20% on {fmt(monthIncome)} income, save an additional {fmt(savingsGap)}/month.</p>
               <div style={{ marginTop: 12 }}>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 8 }}>
-                  Invested at 12% annually, that extra {fmt(savingsGap)}/month becomes:
-                </p>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 8 }}>Invested at 12% annually, that extra {fmt(savingsGap)}/month becomes:</p>
                 {[1, 3, 5].map((yr) => (
                   <div key={yr} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                    <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>{yr} year{yr > 1 ? "s" : ""}</span>
-                    <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>
-                      {fmt(compound(savingsGap, 12, yr, 0))}
-                    </span>
+                    <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{yr} year{yr > 1 ? "s" : ""}</span>
+                    <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>{fmt(compound(savingsGap, 12, yr, 0))}</span>
                   </div>
                 ))}
               </div>
             </div>
           )}
-
           {savingsRate >= 20 && (
             <div style={{ background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.2)", borderRadius: 16, padding: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <Trophy size={16} color="#22C55E" />
-                <span style={{ fontFamily: "Inter", fontSize: 12, color: "#22C55E", fontWeight: 700 }}>
-                  Excellent savings discipline
-                </span>
+                <span style={{ fontFamily: "Inter", fontSize: 12, color: "#22C55E", fontWeight: 700 }}>Excellent savings discipline</span>
               </div>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
-                You are saving {savingsRate}% of your income — above the recommended 20%. Keep this discipline and your wealth will compound significantly over time.
-              </p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>You are saving {savingsRate}% of your income — above the recommended 20%. Keep this discipline and your wealth will compound significantly over time.</p>
             </div>
           )}
-
           {monthIncome === 0 && (
-            <div style={{ background: "#111111", border: "1px dashed rgba(212,175,55,0.2)", borderRadius: 16, padding: 20, textAlign: "center" }}>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>No income recorded this month</p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
-                Add your income to see your savings rate analysis.
-              </p>
+            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 20, textAlign: "center" }}>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary }}>No income recorded this month</p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Add your income to see your savings rate analysis.</p>
             </div>
           )}
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════
-          TOOL 2 — WHAT-IF MODELER
-      ════════════════════════════════════════════════════ */}
+      {/* ── TOOL 2: WHAT-IF ── */}
       {activeTool === "whatif" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader
-            title="What-If Modeler"
-            subtitle="Reduce one spending category. See how much wealth it builds over time."
-            onBack={goBack}
-            accentColor="#D4AF37"
-          />
-
+          <ToolHeader title="What-If Modeler" subtitle="Reduce one spending category. See how much wealth it builds over time." onBack={goBack} accentColor="#D4AF37" />
           <div>
             <label style={labelStyle}>Category to cut</label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {EXPENSE_CATS.map((c) => (
-                <button key={c} onClick={() => setWhatifCat(c)} style={{
-                  background: whatifCat === c ? "rgba(212,175,55,0.15)" : "#1A1A1A",
-                  border: whatifCat === c ? "1px solid rgba(212,175,55,0.4)" : "1px solid #2A2A2A",
-                  borderRadius: 999, padding: "6px 14px",
-                  fontFamily: "Inter", fontSize: 12,
-                  color: whatifCat === c ? "#D4AF37" : "#888",
-                  fontWeight: whatifCat === c ? 700 : 400, cursor: "pointer",
-                }}>{c}</button>
+                <button key={c} onClick={() => setWhatifCat(c)} style={{ background: whatifCat === c ? "rgba(212,175,55,0.15)" : isDay ? "#F0E8D8" : "#1A1A1A", border: whatifCat === c ? "1px solid rgba(212,175,55,0.4)" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, borderRadius: 999, padding: "6px 14px", fontFamily: "Inter", fontSize: 12, color: whatifCat === c ? "#D4AF37" : theme.textMuted, fontWeight: whatifCat === c ? 700 : 400, cursor: "pointer" }}>{c}</button>
               ))}
             </div>
-            {currentCatSpend > 0 && (
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 8 }}>
-                You currently spend <span style={{ color: "#EF4444", fontWeight: 700 }}>{fmt(currentCatSpend)}</span> on {whatifCat} this month.
-              </p>
-            )}
+            {currentCatSpend > 0 && <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 8 }}>You currently spend <span style={{ color: "#EF4444", fontWeight: 700 }}>{fmt(currentCatSpend)}</span> on {whatifCat} this month.</p>}
           </div>
-
           <div>
             <label style={labelStyle}>Monthly reduction amount (KES)</label>
             <div style={{ position: "relative" }}>
@@ -619,48 +355,34 @@ export function ProjectorScreen() {
               <input type="number" value={whatifCut} onChange={(e) => setWhatifCut(e.target.value)} style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
             </div>
           </div>
-
           <div>
             <label style={labelStyle}>Invested at annual return (%)</label>
             <div style={{ position: "relative" }}>
               <input type="number" value={whatifRate} onChange={(e) => setWhatifRate(e.target.value)} style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
-              <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: "#A0A0A0", fontFamily: "Inter", fontSize: 12 }}>%</span>
+              <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
             </div>
           </div>
-
           <div>
             <label style={labelStyle}>Over how many years</label>
             <div style={{ display: "flex", gap: 8 }}>
               {PERIODS.map((p) => (
-                <button key={p.label} onClick={() => setWhatifYears(p.years)} style={{
-                  flex: 1,
-                  background: whatifYears === p.years ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "#1A1A1A",
-                  border: whatifYears === p.years ? "1px solid transparent" : "1px solid #2A2A2A",
-                  color: whatifYears === p.years ? "#0A0A0A" : "#A0A0A0",
-                  borderRadius: 999, padding: "10px 0",
-                  fontFamily: "Inter", fontSize: 12, fontWeight: whatifYears === p.years ? 700 : 500, cursor: "pointer",
-                }}>{p.label}</button>
+                <button key={p.label} onClick={() => setWhatifYears(p.years)} style={{ flex: 1, background: whatifYears === p.years ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A", border: whatifYears === p.years ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, color: whatifYears === p.years ? "#0A0A0A" : theme.textMuted, borderRadius: 999, padding: "10px 0", fontFamily: "Inter", fontSize: 12, fontWeight: whatifYears === p.years ? 700 : 500, cursor: "pointer" }}>{p.label}</button>
               ))}
             </div>
           </div>
-
           {cutAmount > 0 && (
-            <div style={{ background: "#111111", border: "1px solid rgba(34,197,94,0.25)", borderRadius: 18, padding: 20 }}>
+            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(34,197,94,0.25)", borderRadius: 18, padding: 20 }}>
               <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#22C55E", marginBottom: 12 }}>SCENARIO RESULT</p>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginBottom: 6 }}>
-                Cutting <span style={{ color: "#FFFFFF", fontWeight: 600 }}>{fmt(cutAmount)}</span> from {whatifCat} monthly and investing at {whatifRate}% for {whatifYears} year{whatifYears > 1 ? "s" : ""}:
-              </p>
-              <p className="font-display" style={{ fontSize: 32, fontWeight: 700, color: "#22C55E", marginBottom: 16 }}>
-                {fmt(whatifFv)}
-              </p>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textMuted, marginBottom: 6 }}>Cutting <span style={{ color: theme.textPrimary, fontWeight: 600 }}>{fmt(cutAmount)}</span> from {whatifCat} monthly and investing at {whatifRate}% for {whatifYears} year{whatifYears > 1 ? "s" : ""}:</p>
+              <p className="font-display" style={{ fontSize: 32, fontWeight: 700, color: "#22C55E", marginBottom: 16 }}>{fmt(whatifFv)}</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 {[
                   { label: "TOTAL INVESTED", value: fmt(cutAmount * whatifYears * 12) },
                   { label: "INTEREST EARNED", value: fmt(Math.max(0, whatifFv - cutAmount * whatifYears * 12)) },
                 ].map((item) => (
-                  <div key={item.label} style={{ background: "#1A1A1A", borderRadius: 10, padding: "10px 12px" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.5, color: "#A0A0A0", marginBottom: 4 }}>{item.label}</p>
-                    <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}>{item.value}</p>
+                  <div key={item.label} style={{ background: isDay ? "#F5F0E8" : "#1A1A1A", borderRadius: 10, padding: "10px 12px" }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 4 }}>{item.label}</p>
+                    <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary }}>{item.value}</p>
                   </div>
                 ))}
               </div>
@@ -669,25 +391,15 @@ export function ProjectorScreen() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════
-          TOOL 3 — GOAL PATH
-      ════════════════════════════════════════════════════ */}
+      {/* ── TOOL 3: GOAL PATH ── */}
       {activeTool === "goalpath" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader
-            title="Goal Path Calculator"
-            subtitle="Select a goal and get the exact monthly savings plan to hit it on time."
-            onBack={goBack}
-            accentColor="#A884FF"
-          />
-
+          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor="#A884FF" />
           {goals.length === 0 ? (
-            <div style={{ background: "#111111", border: "1px dashed rgba(212,175,55,0.2)", borderRadius: 16, padding: 24, textAlign: "center" }}>
+            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 24, textAlign: "center" }}>
               <Target size={28} color="#D4AF37" style={{ opacity: 0.3, margin: "0 auto 10px" }} />
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>No goals found</p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
-                Create a savings goal from the Goals tab first.
-              </p>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary }}>No goals found</p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Create a savings goal from the Goals tab first.</p>
             </div>
           ) : (
             <>
@@ -695,21 +407,12 @@ export function ProjectorScreen() {
                 <label style={labelStyle}>Select a goal</label>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {goals.filter((g) => g.status === "active").map((g) => {
-                    const pct = g.target_amount > 0
-                      ? Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100) : 0;
+                    const pct = g.target_amount > 0 ? Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100) : 0;
                     return (
-                      <button key={g.id} onClick={() => setSelectedGoalId(g.id)} style={{
-                        background: selectedGoalId === g.id ? "rgba(168,132,255,0.1)" : "#1A1A1A",
-                        border: selectedGoalId === g.id ? "1px solid rgba(168,132,255,0.4)" : "1px solid #2A2A2A",
-                        borderRadius: 14, padding: "14px 16px",
-                        display: "flex", alignItems: "center", justifyContent: "space-between",
-                        cursor: "pointer",
-                      }}>
+                      <button key={g.id} onClick={() => setSelectedGoalId(g.id)} style={{ background: selectedGoalId === g.id ? "rgba(168,132,255,0.1)" : isDay ? "#F5F0E8" : "#1A1A1A", border: selectedGoalId === g.id ? "1px solid rgba(168,132,255,0.4)" : `1px solid ${isDay ? "rgba(139,105,20,0.12)" : "#2A2A2A"}`, borderRadius: 14, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}>
                         <div style={{ textAlign: "left" }}>
-                          <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", fontWeight: 600 }}>{g.name}</p>
-                          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>
-                            {fmt(Number(g.saved_amount))} of {fmt(Number(g.target_amount))} · {pct}%
-                          </p>
+                          <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, fontWeight: 600 }}>{g.name}</p>
+                          <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 2 }}>{fmt(Number(g.saved_amount))} of {fmt(Number(g.target_amount))} · {pct}%</p>
                         </div>
                         <ChevronRight size={16} color={selectedGoalId === g.id ? "#A884FF" : "#444"} />
                       </button>
@@ -717,18 +420,16 @@ export function ProjectorScreen() {
                   })}
                 </div>
               </div>
-
               {selectedGoal && (
                 <>
                   <div>
                     <label style={labelStyle}>Expected annual return on savings (%)</label>
                     <div style={{ position: "relative" }}>
                       <input type="number" value={goalRate} onChange={(e) => setGoalRate(e.target.value)} style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
-                      <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: "#A0A0A0", fontFamily: "Inter", fontSize: 12 }}>%</span>
+                      <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
                     </div>
                   </div>
-
-                  <div style={{ background: "#111111", border: "1px solid rgba(168,132,255,0.2)", borderRadius: 18, padding: 20 }}>
+                  <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(168,132,255,0.2)", borderRadius: 18, padding: 20 }}>
                     <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#A884FF", marginBottom: 14 }}>GOAL PLAN</p>
                     {[
                       { label: "Goal", value: selectedGoal.name },
@@ -736,24 +437,13 @@ export function ProjectorScreen() {
                       { label: "Time left", value: selectedGoal.target_date ? `${goalMonthsLeft} months` : "No deadline set" },
                       { label: "Save monthly", value: fmt(goalMonthlyNeeded), highlight: true },
                     ].map((row) => (
-                      <div key={row.label} style={{
-                        display: "flex", justifyContent: "space-between", alignItems: "center",
-                        paddingBottom: 10, marginBottom: 10, borderBottom: "1px solid #1A1A1A",
-                      }}>
-                        <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>{row.label}</span>
-                        <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: (row as any).highlight ? "#A884FF" : "#FFFFFF" }}>
-                          {row.value}
-                        </span>
+                      <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 10, marginBottom: 10, borderBottom: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "#1A1A1A"}` }}>
+                        <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{row.label}</span>
+                        <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: (row as any).highlight ? "#A884FF" : theme.textPrimary }}>{row.value}</span>
                       </div>
                     ))}
                     <div style={{ background: "rgba(168,132,255,0.06)", border: "1px solid rgba(168,132,255,0.12)", borderRadius: 10, padding: "10px 14px", marginTop: 4 }}>
-                      <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
-                        At {goalRate}% return, saving {fmt(goalMonthlyNeeded)}/month gets you to{" "}
-                        <span style={{ color: "#A884FF", fontWeight: 700 }}>{selectedGoal.name}</span> in{" "}
-                        <span style={{ color: "#FFFFFF", fontWeight: 700 }}>
-                          {goalWithInterest !== null ? `${goalWithInterest} months` : "your target timeframe"}
-                        </span>.
-                      </p>
+                      <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>At {goalRate}% return, saving {fmt(goalMonthlyNeeded)}/month gets you to <span style={{ color: "#A884FF", fontWeight: 700 }}>{selectedGoal.name}</span> in <span style={{ color: theme.textPrimary, fontWeight: 700 }}>{goalWithInterest !== null ? `${goalWithInterest} months` : "your target timeframe"}</span>.</p>
                     </div>
                   </div>
                 </>
@@ -763,18 +453,10 @@ export function ProjectorScreen() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════
-          TOOL 4 — DEBT PAYOFF
-      ════════════════════════════════════════════════════ */}
+      {/* ── TOOL 4: DEBT PAYOFF ── */}
       {activeTool === "debt" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader
-            title="Debt Payoff Planner"
-            subtitle="Enter your debt. See the fastest, cheapest path to financial freedom."
-            onBack={goBack}
-            accentColor="#EF4444"
-          />
-
+          <ToolHeader title="Debt Payoff Planner" subtitle="Enter your debt. See the fastest, cheapest path to financial freedom." onBack={goBack} accentColor="#EF4444" />
           <div>
             <label style={labelStyle}>Total debt amount (KES)</label>
             <div style={{ position: "relative" }}>
@@ -782,18 +464,14 @@ export function ProjectorScreen() {
               <input type="number" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} placeholder="e.g. 50,000" style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
             </div>
           </div>
-
           <div>
             <label style={labelStyle}>Annual interest rate (%)</label>
             <div style={{ position: "relative" }}>
               <input type="number" value={debtRate} onChange={(e) => setDebtRate(e.target.value)} placeholder="e.g. 24" style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
-              <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: "#A0A0A0", fontFamily: "Inter", fontSize: 12 }}>%</span>
+              <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
             </div>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 6 }}>
-              Typical M-Shwari: 7.5% · Bank loan: 13–18% · Credit card: 24–36%
-            </p>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 6 }}>Typical M-Shwari: 7.5% · Bank loan: 13–18% · Credit card: 24–36%</p>
           </div>
-
           <div>
             <label style={labelStyle}>Monthly payment (KES)</label>
             <div style={{ position: "relative" }}>
@@ -801,52 +479,38 @@ export function ProjectorScreen() {
               <input type="number" value={debtMonthly} onChange={(e) => setDebtMonthly(e.target.value)} placeholder="e.g. 5,000" style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
             </div>
           </div>
-
           {debt > 0 && dMonthly > 0 && (
-            <div style={{ background: "#111111", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 18, padding: 20 }}>
+            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 18, padding: 20 }}>
               <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#EF4444", marginBottom: 14 }}>PAYOFF PROJECTION</p>
               {debtMonths !== null ? (
                 <>
                   {[
                     { label: "Debt free in", value: `${Math.floor(debtMonths / 12)}yr ${debtMonths % 12}mo`, color: "#22C55E" },
-                    { label: "Total payments", value: fmt(dMonthly * debtMonths), color: "#FFFFFF" },
+                    { label: "Total payments", value: fmt(dMonthly * debtMonths), color: theme.textPrimary },
                     { label: "Interest paid", value: fmt(totalInterestPaid), color: "#EF4444" },
                     { label: "Monthly payment", value: fmt(dMonthly), color: "#D4AF37" },
                   ].map((row) => (
-                    <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 10, marginBottom: 10, borderBottom: "1px solid #1A1A1A" }}>
-                      <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>{row.label}</span>
+                    <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 10, marginBottom: 10, borderBottom: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "#1A1A1A"}` }}>
+                      <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{row.label}</span>
                       <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: row.color }}>{row.value}</span>
                     </div>
                   ))}
                   <div style={{ background: "rgba(34,197,94,0.05)", border: "1px solid rgba(34,197,94,0.15)", borderRadius: 10, padding: "10px 14px", marginTop: 4 }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
-                      After clearing this debt, redirect {fmt(dMonthly)}/month to investments. At 12% annual return, that becomes{" "}
-                      <span style={{ color: "#22C55E", fontWeight: 700 }}>{fmt(compound(dMonthly, 12, 5, 0))}</span> in 5 years.
-                    </p>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>After clearing this debt, redirect {fmt(dMonthly)}/month to investments. At 12% annual return, that becomes <span style={{ color: "#22C55E", fontWeight: 700 }}>{fmt(compound(dMonthly, 12, 5, 0))}</span> in 5 years.</p>
                   </div>
                 </>
               ) : (
-                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#EF4444" }}>
-                  Monthly payment is too low to cover interest. Increase your payment amount.
-                </p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#EF4444" }}>Monthly payment is too low to cover interest. Increase your payment amount.</p>
               )}
             </div>
           )}
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════
-          TOOL 5 — COMPOUND CALCULATOR
-      ════════════════════════════════════════════════════ */}
+      {/* ── TOOL 5: COMPOUND ── */}
       {activeTool === "compound" && (
         <div className="px-5" style={{ marginTop: 18 }}>
-          <ToolHeader
-            title="Compound Calculator"
-            subtitle="See how consistent saving builds extraordinary wealth over time."
-            onBack={goBack}
-            accentColor="#F59E0B"
-          />
-
+          <ToolHeader title="Compound Calculator" subtitle="See how consistent saving builds extraordinary wealth over time." onBack={goBack} accentColor="#F59E0B" />
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
               <label style={labelStyle}>Monthly Savings (KES)</label>
@@ -855,31 +519,21 @@ export function ProjectorScreen() {
                 <input type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
               </div>
             </div>
-
             <div>
               <label style={labelStyle}>Expected Annual Return (%)</label>
               <div style={{ position: "relative" }}>
                 <input type="number" value={rate} onChange={(e) => setRate(e.target.value)} style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
-                <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: "#A0A0A0", fontFamily: "Inter", fontSize: 12 }}>%</span>
+                <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
               </div>
             </div>
-
             <div>
               <label style={labelStyle}>Investment Period</label>
               <div style={{ display: "flex", gap: 8 }}>
                 {PERIODS.map((p) => (
-                  <button key={p.label} onClick={() => setYears(p.years)} style={{
-                    flex: 1,
-                    background: years === p.years ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "#1A1A1A",
-                    border: years === p.years ? "1px solid transparent" : "1px solid #2A2A2A",
-                    color: years === p.years ? "#0A0A0A" : "#A0A0A0",
-                    borderRadius: 999, padding: "10px 0",
-                    fontFamily: "Inter", fontSize: 12, fontWeight: years === p.years ? 700 : 500, cursor: "pointer",
-                  }}>{p.label}</button>
+                  <button key={p.label} onClick={() => setYears(p.years)} style={{ flex: 1, background: years === p.years ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A", border: years === p.years ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, color: years === p.years ? "#0A0A0A" : theme.textMuted, borderRadius: 999, padding: "10px 0", fontFamily: "Inter", fontSize: 12, fontWeight: years === p.years ? 700 : 500, cursor: "pointer" }}>{p.label}</button>
                 ))}
               </div>
             </div>
-
             <div>
               <label style={labelStyle}>Starting Amount (KES) — Optional</label>
               <div style={{ position: "relative" }}>
@@ -887,77 +541,51 @@ export function ProjectorScreen() {
                 <input type="number" value={starting} onChange={(e) => setStarting(e.target.value)} style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
               </div>
             </div>
-
-            <button onClick={calculateCompound} style={{
-              height: 50, background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-              color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 15,
-              borderRadius: 12, width: "100%", border: "none", cursor: "pointer",
-            }}>
+            <button onClick={calculateCompound} style={{ height: 50, background: "linear-gradient(135deg, #D4AF37, #A8860C)", color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 15, borderRadius: 12, width: "100%", border: "none", cursor: "pointer" }}>
               Calculate My Wealth
             </button>
-
-            <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.25)", borderRadius: 20, padding: 22 }}>
+            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px solid ${isDay ? "rgba(212,175,55,0.3)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 22 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>PROJECTION RESULT</span>
-                {compoundResult.isDemo && (
-                  <span style={{ background: "rgba(34,197,94,0.15)", color: "#22C55E", fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px" }}>DEMO</span>
-                )}
+                <span style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 2 }}>PROJECTION RESULT</span>
+                {compoundResult.isDemo && <span style={{ background: "rgba(34,197,94,0.15)", color: "#22C55E", fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px" }}>DEMO</span>}
               </div>
-              <p className="font-display" style={{ fontSize: 34, fontWeight: 700, color: "#D4AF37", lineHeight: 1.1 }}>
-                {fmt(compoundResult.fv)}
-              </p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6, marginTop: 8 }}>
-                Based on {fmt(compoundResult.monthly)}/month at {compoundResult.rate}% over {compoundResult.years} years.
-              </p>
-
+              <p className="font-display" style={{ fontSize: 34, fontWeight: 700, color: "#D4AF37", lineHeight: 1.1 }}>{fmt(compoundResult.fv)}</p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6, marginTop: 8 }}>Based on {fmt(compoundResult.monthly)}/month at {compoundResult.rate}% over {compoundResult.years} years.</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 16 }}>
                 {[
                   { label: "TOTAL SAVED", value: fmt(compoundResult.totalSaved) },
                   { label: "INTEREST", value: fmt(compoundResult.interest) },
                   { label: "GROWTH", value: `${Math.round(compoundResult.growthPct)}%` },
                 ].map((p) => (
-                  <div key={p.label} style={{ background: "#1A1A1A", borderRadius: 10, padding: "10px 8px" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 8, color: "#A0A0A0", letterSpacing: 1.5, marginBottom: 4 }}>{p.label}</p>
-                    <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>{p.value}</p>
+                  <div key={p.label} style={{ background: isDay ? "#F5F0E8" : "#1A1A1A", borderRadius: 10, padding: "10px 8px" }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 8, color: theme.textMuted, letterSpacing: 1.5, marginBottom: 4 }}>{p.label}</p>
+                    <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: theme.textPrimary }}>{p.value}</p>
                   </div>
                 ))}
               </div>
-
               <div style={{ height: 1, background: "rgba(212,175,55,0.1)", margin: "18px 0 14px" }} />
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>Year-by-Year Growth</p>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>Year-by-Year Growth</p>
               <div style={{ display: "flex", alignItems: "flex-end", height: 80, gap: 8 }}>
                 {barHeights.map((h, i) => (
                   <div key={i} style={{ flex: 1, height: "100%", display: "flex", alignItems: "flex-end" }}>
-                    <div style={{
-                      width: "100%", height: `${Math.max(h, 6)}%`,
-                      background: "linear-gradient(180deg, #D4AF37, #A8860C)",
-                      borderRadius: "4px 4px 0 0",
-                    }} />
+                    <div style={{ width: "100%", height: `${Math.max(h, 6)}%`, background: "linear-gradient(180deg, #D4AF37, #A8860C)", borderRadius: "4px 4px 0 0" }} />
                   </div>
                 ))}
               </div>
               <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
                 {[1, 2, 3, 4, 5].map((y) => (
-                  <div key={y} style={{ flex: 1, textAlign: "center", fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>Y{y}</div>
+                  <div key={y} style={{ flex: 1, textAlign: "center", fontFamily: "Inter", fontSize: 10, color: theme.textMuted }}>Y{y}</div>
                 ))}
               </div>
             </div>
-
             {milestone && (
               <div style={{ background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.2)", borderRadius: 16, padding: 18 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                   <Trophy size={16} color="#22C55E" />
                   <span style={{ fontFamily: "Inter", fontSize: 10, color: "#22C55E", letterSpacing: 2 }}>WEALTH MILESTONE</span>
                 </div>
-                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.6 }}>
-                  At this rate, you reach KES 1,000,000 in{" "}
-                  <span style={{ color: "#22C55E", fontWeight: 700 }}>
-                    {milestone.years} years and {milestone.months} months.
-                  </span>
-                </p>
-                <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 6 }}>
-                  Consistent action today creates extraordinary results tomorrow.
-                </p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.6 }}>At this rate, you reach KES 1,000,000 in <span style={{ color: "#22C55E", fontWeight: 700 }}>{milestone.years} years and {milestone.months} months.</span></p>
+                <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 6 }}>Consistent action today creates extraordinary results tomorrow.</p>
               </div>
             )}
           </div>
