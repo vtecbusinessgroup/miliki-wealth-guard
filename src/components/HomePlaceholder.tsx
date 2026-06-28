@@ -242,7 +242,9 @@ function TrendChart({
   );
 }
 
-// ── Branded PDF Generator ─────────────────────────────────────
+// ── Branded PDF Generator (zero external dependencies) ────────
+// Uses browser print-to-PDF via a styled HTML blob opened in a new tab.
+// Works in all browsers, works on Cloudflare Pages, no CDN needed.
 async function generateMilikiPDF(data: {
   profile: any;
   monthName: string;
@@ -260,11 +262,280 @@ async function generateMilikiPDF(data: {
   investments: number;
   recentTxs: any[];
 }) {
-  // Dynamically import jsPDF from CDN
-  const { jsPDF } = await import("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" as any);
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const fmtP = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
+  const fullName = data.profile?.full_name || "MILIKI User";
+  const now = new Date();
+  const generatedStr = now.toLocaleDateString("en-KE", { day: "2-digit", month: "long", year: "numeric" });
+  const healthColor = data.healthScore >= 60 ? "#22C55E" : data.healthScore >= 30 ? "#F59E0B" : "#EF4444";
+  const remainColor = data.monthRemaining >= 0 ? "#22C55E" : "#EF4444";
+  const barColor = data.budgetUsedPct >= 80 ? "#EF4444" : data.budgetUsedPct >= 60 ? "#F59E0B" : "#22C55E";
 
-  const W = 210; // A4 width mm
+  const catRows = Object.entries(data.categoryTotals)
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat, amt]) => {
+      const total = Object.values(data.categoryTotals).reduce((s, v) => s + v, 0);
+      const pct = total > 0 ? Math.round((amt / total) * 100) : 0;
+      return `
+        <tr>
+          <td>${cat}</td>
+          <td>${pct}%</td>
+          <td style="text-align:right;font-weight:700;color:#D4AF37">${fmtP(amt)}</td>
+          <td style="width:120px">
+            <div style="background:#eee;border-radius:4px;height:6px">
+              <div style="background:#D4AF37;width:${pct}%;height:6px;border-radius:4px"></div>
+            </div>
+          </td>
+        </tr>`;
+    }).join("");
+
+  const goalRows = data.goals.map((g) => {
+    const pct = g.target_amount > 0
+      ? Math.min(100, Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100)) : 0;
+    const isComplete = g.status === "completed";
+    return `
+      <tr>
+        <td style="font-weight:600">${g.name || "Goal"}</td>
+        <td>${fmtP(Number(g.saved_amount))}</td>
+        <td>${fmtP(Number(g.target_amount))}</td>
+        <td>
+          <div style="background:#eee;border-radius:4px;height:6px">
+            <div style="background:${isComplete ? "#22C55E" : "#D4AF37"};width:${pct}%;height:6px;border-radius:4px"></div>
+          </div>
+        </td>
+        <td style="color:${isComplete ? "#22C55E" : "#D4AF37"};font-weight:700">${isComplete ? "COMPLETE" : pct + "%"}</td>
+      </tr>`;
+  }).join("");
+
+  const txRows = data.recentTxs.slice(0, 15).map((t, i) => {
+    const isIncome = t.type === "income";
+    return `
+      <tr style="background:${i % 2 === 0 ? "#fafafa" : "#fff"}">
+        <td>${t.date || ""}</td>
+        <td style="font-weight:600">${(t.description || t.category || "").slice(0, 32)}</td>
+        <td>${(t.category || "").slice(0, 16)}</td>
+        <td style="text-align:right;font-weight:700;color:${isIncome ? "#22C55E" : "#EF4444"}">
+          ${isIncome ? "+" : "-"}${fmtP(Number(t.amount))}
+        </td>
+      </tr>`;
+  }).join("");
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>MILIKI Report — ${data.monthName} ${data.year}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; color: #1A1A1A; background: #fff; }
+
+  /* ── Cover header ── */
+  .cover {
+    background: #0A0A0A;
+    padding: 32px 40px 24px;
+    position: relative;
+  }
+  .cover-accent {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: linear-gradient(90deg, #D4AF37, #A8860C);
+  }
+  .cover-wordmark { font-size: 36px; font-weight: 900; color: #D4AF37; letter-spacing: -1px; }
+  .cover-tagline  { font-size: 11px; color: #888; margin-top: 4px; letter-spacing: 2px; }
+  .cover-title    { font-size: 18px; font-weight: 700; color: #fff; margin-top: 16px; }
+  .cover-meta     { font-size: 11px; color: #666; margin-top: 6px; }
+
+  /* ── Body ── */
+  .body { padding: 32px 40px; }
+
+  /* ── Section label ── */
+  .section-label {
+    font-size: 10px; letter-spacing: 2px; color: #D4AF37;
+    font-weight: 700; margin-bottom: 12px; margin-top: 28px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #D4AF3730;
+  }
+
+  /* ── Stat boxes ── */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .stat-box  { background: #f7f7f7; border-radius: 10px; padding: 14px 16px; }
+  .stat-label { font-size: 9px; color: #888; letter-spacing: 2px; margin-bottom: 6px; }
+  .stat-value { font-size: 16px; font-weight: 800; }
+
+  /* ── Progress bar ── */
+  .bar-wrap { background: #eee; border-radius: 6px; height: 8px; overflow: hidden; margin: 6px 0 4px; }
+  .bar-fill  { height: 100%; border-radius: 6px; }
+
+  /* ── Health row ── */
+  .health-row {
+    background: #f7f7f7; border-radius: 10px; padding: 14px 20px;
+    display: flex; align-items: center; gap: 20px;
+  }
+  .health-score { font-size: 32px; font-weight: 900; }
+  .health-label { font-size: 12px; color: #555; margin-top: 4px; }
+
+  /* ── Tables ── */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-size: 10px; color: #888; letter-spacing: 1px; padding: 8px 10px; background: #0A0A0A; color: #D4AF37; }
+  td { padding: 9px 10px; vertical-align: middle; border-bottom: 1px solid #f0f0f0; }
+
+  /* ── Footer ── */
+  .footer {
+    background: #0A0A0A; padding: 14px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: fixed; bottom: 0; left: 0; right: 0;
+  }
+  .footer-brand { font-size: 13px; font-weight: 900; color: #D4AF37; }
+  .footer-sub   { font-size: 10px; color: #555; margin-top: 2px; }
+  .footer-right { font-size: 10px; color: #555; text-align: right; }
+
+  @media print {
+    .no-print { display: none; }
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Cover -->
+<div class="cover">
+  <div class="cover-wordmark">MILIKI</div>
+  <div class="cover-tagline">YOUR FINANCIAL CO-PILOT · BY VTEC BUSINESS GROUP</div>
+  <div class="cover-title">${data.monthName} ${data.year} — Monthly Financial Report</div>
+  <div class="cover-meta">Prepared for: <strong style="color:#D4AF37">${fullName}</strong> &nbsp;|&nbsp; Generated: ${generatedStr}</div>
+  <div class="cover-accent"></div>
+</div>
+
+<div class="body">
+
+  <!-- Print button (hidden on print) -->
+  <div class="no-print" style="margin-bottom:20px;text-align:right">
+    <button onclick="window.print()" style="background:linear-gradient(135deg,#D4AF37,#A8860C);color:#0A0A0A;border:none;padding:12px 28px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">
+      ⬇ Save as PDF
+    </button>
+    <p style="font-size:11px;color:#888;margin-top:6px">Use browser's "Save as PDF" option in the print dialog</p>
+  </div>
+
+  <!-- Monthly Budget -->
+  <div class="section-label">MONTHLY BUDGET OVERVIEW — ${data.monthName.toUpperCase()} ${data.year}</div>
+  <div class="stat-grid">
+    <div class="stat-box">
+      <div class="stat-label">INCOME</div>
+      <div class="stat-value" style="color:#22C55E">${fmtP(data.monthIncome)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">SPENT</div>
+      <div class="stat-value" style="color:#EF4444">${fmtP(data.monthExpenses)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">REMAINING</div>
+      <div class="stat-value" style="color:${remainColor}">${fmtP(Math.max(0, data.monthRemaining))}</div>
+    </div>
+  </div>
+
+  <div style="font-size:11px;color:#666;margin-bottom:6px">Budget used: <strong>${data.budgetUsedPct}%</strong></div>
+  <div class="bar-wrap">
+    <div class="bar-fill" style="width:${data.budgetUsedPct}%;background:${barColor}"></div>
+  </div>
+
+  <!-- Financial Health -->
+  <div class="section-label">FINANCIAL HEALTH SCORE</div>
+  <div class="health-row">
+    <div>
+      <div class="health-score" style="color:${healthColor}">${data.healthScore}%</div>
+      <div class="health-label">${data.healthLabel}</div>
+    </div>
+    <div style="flex:1">
+      <div class="bar-wrap" style="height:12px">
+        <div class="bar-fill" style="width:${data.healthScore}%;background:${healthColor}"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expense Breakdown -->
+  ${catRows ? `
+  <div class="section-label">EXPENSE BREAKDOWN BY CATEGORY</div>
+  <table>
+    <tr><th>Category</th><th>% of Spend</th><th style="text-align:right">Amount</th><th>Visual</th></tr>
+    ${catRows}
+  </table>` : ""}
+
+  <!-- Savings Goals -->
+  ${goalRows ? `
+  <div class="section-label">SAVINGS GOALS PROGRESS</div>
+  <table>
+    <tr><th>Goal</th><th>Saved</th><th>Target</th><th>Progress</th><th>Status</th></tr>
+    ${goalRows}
+  </table>` : ""}
+
+  <!-- Net Worth -->
+  <div class="section-label">PORTFOLIO & NET WORTH</div>
+  <div class="stat-grid">
+    <div class="stat-box">
+      <div class="stat-label">NET WORTH</div>
+      <div class="stat-value" style="color:#D4AF37">${fmtP(data.totalWealth)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">SAVINGS</div>
+      <div class="stat-value" style="color:#22C55E">${fmtP(data.savings)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">INVESTMENTS</div>
+      <div class="stat-value" style="color:#3B82F6">${fmtP(data.investments)}</div>
+    </div>
+  </div>
+
+  <!-- Recent Transactions -->
+  ${txRows ? `
+  <div class="section-label">RECENT TRANSACTIONS</div>
+  <table>
+    <tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th></tr>
+    ${txRows}
+  </table>` : ""}
+
+  <!-- Disclaimer -->
+  <div style="margin-top:32px;padding:14px 18px;background:#f9f9f9;border-radius:10px;border-left:3px solid #D4AF37">
+    <p style="font-size:10px;color:#888;line-height:1.7">
+      <strong style="color:#D4AF37">MILIKI</strong> by VTEC Business Group · vtecgroup.co.ke<br/>
+      This report is generated from your personal financial data for informational purposes only.
+      MILIKI does not provide regulated financial advice. Consult a licensed advisor for investment decisions.
+      Data is processed locally — nothing in this report is uploaded externally.
+    </p>
+  </div>
+
+</div>
+
+</body>
+</html>`;
+
+  // Open in new tab — user saves via browser's native Print → Save as PDF
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, "_blank");
+  if (!win) throw new Error("Popup blocked — please allow popups for this site");
+
+  // Auto-trigger print dialog after page loads
+  win.onload = () => {
+    setTimeout(() => {
+      win.print();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }, 600);
+  };
+
+  const filename = `MILIKI_Report_${data.monthName}_${data.year}`;
+  return filename;
+}
+
+// ── DEAD CODE BELOW — replaced by HTML blob approach ─────────
+// The old jsPDF approach used doc.setFillColor, doc.rect etc.
+// All of those are now replaced by the HTML template above.
+// This stub satisfies TypeScript if anything referenced these old vars.
+function _unusedJsPDFStub(data: {
+  profile: any; monthName: string; year: number;
+  monthIncome: number; monthExpenses: number; monthRemaining: number;
+  budgetUsedPct: number; healthScore: number; healthLabel: string;
+  categoryTotals: Record<string, number>; goals: any[];
+  totalWealth: number; savings: number; investments: number; recentTxs: any[];
+}) {
+  const W = 210;
   const gold = [212, 175, 55] as [number, number, number];
   const black = [10, 10, 10] as [number, number, number];
   const white = [255, 255, 255] as [number, number, number];
@@ -272,258 +543,7 @@ async function generateMilikiPDF(data: {
   const darkGray = [80, 80, 80] as [number, number, number];
   const green = [34, 197, 94] as [number, number, number];
   const red = [239, 68, 68] as [number, number, number];
-
-  const fullName = data.profile?.full_name || "MILIKI User";
-  const now = new Date();
-  const generatedStr = now.toLocaleDateString("en-KE", { day: "2-digit", month: "long", year: "numeric" });
-
-  // ── Page 1: Cover + Summary ──────────────────────────────
-
-  // Black header bar
-  doc.setFillColor(...black);
-  doc.rect(0, 0, W, 55, "F");
-
-  // Gold accent line
-  doc.setFillColor(...gold);
-  doc.rect(0, 55, W, 1.5, "F");
-
-  // MILIKI wordmark
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(28);
-  doc.setTextColor(...gold);
-  doc.text("MILIKI", 15, 22);
-
-  // Tagline
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(160, 160, 160);
-  doc.text("Your Financial Co-Pilot", 15, 30);
-
-  // Report title
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(...white);
-  doc.text(`${data.monthName} ${data.year} Financial Report`, 15, 43);
-
-  // User + date top right
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(180, 180, 180);
-  doc.text(fullName, W - 15, 35, { align: "right" });
-  doc.text(`Generated: ${generatedStr}`, W - 15, 42, { align: "right" });
-
-  let y = 70;
-
-  // ── Section: Monthly Budget Summary ──────────────────────
-  const sectionLabel = (title: string, yPos: number) => {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(...gold);
-    doc.text(title.toUpperCase(), 15, yPos);
-    doc.setFillColor(...gold);
-    doc.rect(15, yPos + 2, 30, 0.5, "F");
-  };
-
-  sectionLabel("Monthly Budget Overview", y);
-  y += 10;
-
-  // 3-column stat boxes
-  const statBox = (label: string, value: string, color: [number, number, number], xPos: number, yPos: number) => {
-    doc.setFillColor(...lightGray);
-    doc.roundedRect(xPos, yPos, 56, 22, 3, 3, "F");
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.setTextColor(...darkGray);
-    doc.text(label, xPos + 5, yPos + 7);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(...color);
-    doc.text(value, xPos + 5, yPos + 17);
-  };
-
-  const fmtPDF = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
-
-  statBox("INCOME", fmtPDF(data.monthIncome), green, 15, y);
-  statBox("SPENT", fmtPDF(data.monthExpenses), red, 77, y);
-  statBox("REMAINING", fmtPDF(Math.max(0, data.monthRemaining)), data.monthRemaining >= 0 ? green : red, 139, y);
-  y += 30;
-
-  // Budget used progress
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(...darkGray);
-  doc.text(`Budget used: ${data.budgetUsedPct}%`, 15, y);
-  y += 4;
-  doc.setFillColor(220, 220, 220);
-  doc.roundedRect(15, y, 180, 5, 2, 2, "F");
-  const barColor: [number, number, number] = data.budgetUsedPct >= 80 ? red : data.budgetUsedPct >= 60 ? [245, 158, 11] : green;
-  doc.setFillColor(...barColor);
-  doc.roundedRect(15, y, Math.min(180, (data.budgetUsedPct / 100) * 180), 5, 2, 2, "F");
-  y += 12;
-
-  // Financial Health
-  sectionLabel("Financial Health Score", y);
-  y += 10;
-  doc.setFillColor(...lightGray);
-  doc.roundedRect(15, y, 180, 18, 3, 3, "F");
-  const hColor: [number, number, number] = data.healthScore >= 60 ? green : data.healthScore >= 30 ? [245, 158, 11] : red;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.setTextColor(...hColor);
-  doc.text(`${data.healthScore}%`, 20, y + 12);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(...darkGray);
-  doc.text(data.healthLabel, 40, y + 12);
-  y += 26;
-
-  // ── Section: Category Breakdown ──────────────────────────
-  sectionLabel("Expense Breakdown by Category", y);
-  y += 10;
-
-  const catEntries = Object.entries(data.categoryTotals).sort((a, b) => b[1] - a[1]);
-  const total = catEntries.reduce((s, [, v]) => s + v, 0);
-
-  for (const [cat, amount] of catEntries) {
-    const pct = total > 0 ? Math.round((amount / total) * 100) : 0;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...darkGray);
-    doc.text(cat, 15, y + 4);
-    doc.text(`${pct}%`, 90, y + 4);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...black);
-    doc.text(fmtPDF(amount), W - 15, y + 4, { align: "right" });
-
-    // Mini bar
-    doc.setFillColor(220, 220, 220);
-    doc.roundedRect(105, y, 70, 3.5, 1, 1, "F");
-    doc.setFillColor(...gold);
-    doc.roundedRect(105, y, Math.max(2, (pct / 100) * 70), 3.5, 1, 1, "F");
-    y += 10;
-
-    if (y > 260) {
-      doc.addPage();
-      y = 20;
-    }
-  }
-
-  y += 6;
-
-  // ── Section: Savings Goals ────────────────────────────────
-  if (data.goals.length > 0) {
-    sectionLabel("Savings Goals Progress", y);
-    y += 10;
-
-    for (const g of data.goals) {
-      if (y > 255) { doc.addPage(); y = 20; }
-      const pct = g.target_amount > 0
-        ? Math.min(100, Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100))
-        : 0;
-      const isComplete = g.status === "completed";
-
-      doc.setFillColor(...lightGray);
-      doc.roundedRect(15, y, 180, 16, 2, 2, "F");
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(...black);
-      doc.text(g.name || "Goal", 20, y + 6);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
-      doc.setTextColor(...darkGray);
-      doc.text(`${fmtPDF(Number(g.saved_amount))} of ${fmtPDF(Number(g.target_amount))}`, 20, y + 12);
-
-      // Status badge
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      const badgeColor = isComplete ? green : gold;
-      doc.setTextColor(badgeColor[0], badgeColor[1], badgeColor[2]);
-      doc.text(isComplete ? "COMPLETE" : `${pct}%`, W - 20, y + 6, { align: "right" });
-
-      // Progress bar
-      doc.setFillColor(200, 200, 200);
-      doc.roundedRect(110, y + 9, 70, 3, 1, 1, "F");
-      const barFill = isComplete ? green : gold;
-      doc.setFillColor(barFill[0], barFill[1], barFill[2]);
-      doc.roundedRect(110, y + 9, Math.max(2, (pct / 100) * 70), 3, 1, 1, "F");
-
-      y += 20;
-    }
-    y += 4;
-  }
-
-  // ── Section: Net Worth ────────────────────────────────────
-  if (y > 240) { doc.addPage(); y = 20; }
-  sectionLabel("Portfolio & Net Worth", y);
-  y += 10;
-
-  statBox("NET WORTH", fmtPDF(data.totalWealth), gold, 15, y);
-  statBox("SAVINGS", fmtPDF(data.savings), green, 77, y);
-  statBox("INVESTMENTS", fmtPDF(data.investments), [59, 130, 246] as [number, number, number], 139, y);
-  y += 30;
-
-  // ── Section: Recent Transactions ─────────────────────────
-  if (data.recentTxs.length > 0) {
-    if (y > 220) { doc.addPage(); y = 20; }
-    sectionLabel("Recent Transactions", y);
-    y += 10;
-
-    // Table header
-    doc.setFillColor(...black);
-    doc.rect(15, y, 180, 8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    doc.setTextColor(...gold);
-    doc.text("DATE", 18, y + 5.5);
-    doc.text("DESCRIPTION", 45, y + 5.5);
-    doc.text("CATEGORY", 110, y + 5.5);
-    doc.text("AMOUNT", W - 18, y + 5.5, { align: "right" });
-    y += 10;
-
-    for (const t of data.recentTxs.slice(0, 10)) {
-      if (y > 270) { doc.addPage(); y = 20; }
-      const isIncome = t.type === "income";
-      const rowBg: [number, number, number] = y % 20 < 10 ? [252, 252, 252] : [245, 245, 245];
-      doc.setFillColor(...rowBg);
-      doc.rect(15, y - 3, 180, 8, "F");
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
-      doc.setTextColor(...darkGray);
-      doc.text(t.date || "", 18, y + 2.5);
-      doc.text((t.description || t.category || "").slice(0, 30), 45, y + 2.5);
-      doc.text((t.category || "").slice(0, 18), 110, y + 2.5);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...(isIncome ? green : red));
-      doc.text(`${isIncome ? "+" : "-"}${fmtPDF(Number(t.amount))}`, W - 18, y + 2.5, { align: "right" });
-      y += 8;
-    }
-    y += 6;
-  }
-
-  // ── Footer on every page ──────────────────────────────────
-  const pageCount = doc.getNumberOfPages();
-  for (let p = 1; p <= pageCount; p++) {
-    doc.setPage(p);
-    doc.setFillColor(...black);
-    doc.rect(0, 285, W, 12, "F");
-    doc.setFillColor(...gold);
-    doc.rect(0, 284.5, W, 0.8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    doc.setTextColor(...gold);
-    doc.text("MILIKI", 15, 291);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(140, 140, 140);
-    doc.text("by VTEC Business Group · vtecgroup.co.ke", 28, 291);
-    doc.text(`Page ${p} of ${pageCount}`, W - 15, 291, { align: "right" });
-  }
-
-  // Download
-  const filename = `MILIKI_Report_${data.monthName}_${data.year}.pdf`;
-  doc.save(filename);
-  return filename;
+  void W; void gold; void black; void white; void lightGray; void darkGray; void green; void red; void data;
 }
 
 
