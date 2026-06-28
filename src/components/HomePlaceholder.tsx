@@ -438,13 +438,15 @@ async function generateMilikiPDF(data: {
       // Status badge
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
-      doc.setTextColor(isComplete ? ...(green) : ...(gold));
+      const badgeColor = isComplete ? green : gold;
+      doc.setTextColor(badgeColor[0], badgeColor[1], badgeColor[2]);
       doc.text(isComplete ? "COMPLETE" : `${pct}%`, W - 20, y + 6, { align: "right" });
 
       // Progress bar
       doc.setFillColor(200, 200, 200);
       doc.roundedRect(110, y + 9, 70, 3, 1, 1, "F");
-      doc.setFillColor(...(isComplete ? green : gold));
+      const barFill = isComplete ? green : gold;
+      doc.setFillColor(barFill[0], barFill[1], barFill[2]);
       doc.roundedRect(110, y + 9, Math.max(2, (pct / 100) * 70), 3, 1, 1, "F");
 
       y += 20;
