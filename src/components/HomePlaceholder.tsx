@@ -32,7 +32,6 @@ import {
   useGoals,
   useProfile,
   useTransactions,
-  useRecurringTransactions,
 } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useTheme } from "@/hooks/useTheme";
@@ -445,9 +444,46 @@ export function HomePlaceholder(_props: { title?: string }) {
   const { data: assets = [] } = useAssets();
   const { data: goals = [] } = useGoals();
   const { data: transactions = [] } = useTransactions(200);
-  // Recurring transactions for upcoming bills — fallback gracefully if hook doesn't exist yet
-  const recurringResult = useRecurringTransactions?.();
-  const recurring: any[] = recurringResult?.data ?? [];
+
+  // Derive "upcoming bills" from recurring-looking expenses in transactions.
+  // We find expense categories/descriptions that appeared in previous months
+  // and estimate when they're next due based on the day-of-month they usually land.
+  const recurringBills = useMemo(() => {
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const todayDay = now.getDate();
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+    // Group past expenses by description+category
+    const pastExpenses = transactions.filter(
+      (t) => t.type === "expense" && t.date && !t.date.startsWith(currentMonth)
+    );
+
+    const grouped: Record<string, { count: number; days: number[]; amount: number; label: string }> = {};
+    for (const t of pastExpenses) {
+      const key = (t.description || t.category || "Bill").toLowerCase().trim();
+      if (!grouped[key]) grouped[key] = { count: 0, days: [], amount: Number(t.amount), label: t.description || t.category || "Bill" };
+      grouped[key].count++;
+      const day = new Date(t.date).getDate();
+      grouped[key].days.push(day);
+      grouped[key].amount = Number(t.amount); // use latest amount
+    }
+
+    // Keep only those appearing in 2+ months (recurring signal)
+    return Object.values(grouped)
+      .filter((g) => g.count >= 2)
+      .map((g) => {
+        const avgDay = Math.round(g.days.reduce((s, d) => s + d, 0) / g.days.length);
+        const dueDay = Math.min(avgDay, daysInMonth);
+        const daysLeft = dueDay - todayDay;
+        // Build a next_date for display
+        const nextDate = new Date(now.getFullYear(), now.getMonth(), dueDay);
+        return { id: g.label, description: g.label, amount: g.amount, daysLeft, nextDate, type: "expense" };
+      })
+      .filter((b) => b.daysLeft >= 0 && b.daysLeft <= 14)
+      .sort((a, b) => a.daysLeft - b.daysLeft)
+      .slice(0, 4);
+  }, [transactions]);
 
   const [openRecord, setOpenRecord] = useState(false);
   const [openMpesa, setOpenMpesa]   = useState(false);
@@ -768,7 +804,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── Feature 3: Upcoming Bills / Recurring Reminders ── */}
       <div className="px-5" style={{ marginTop: 18 }}>
-        <UpcomingBillsStrip recurring={recurring} isDay={isDay} textMuted={textMuted} textPrimary={textPrimary} surface={surface} />
+        <UpcomingBillsStrip recurring={recurringBills} isDay={isDay} textMuted={textMuted} textPrimary={textPrimary} surface={surface} />
       </div>
 
       {/* ── Feature 4: Cash Flow Forecast ────────────────── */}
