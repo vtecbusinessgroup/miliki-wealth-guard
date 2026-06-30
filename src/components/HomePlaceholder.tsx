@@ -709,13 +709,11 @@ export function HomePlaceholder(_props: { title?: string }) {
       </div>
 
       {/* ── Feature 1: Smart dynamic greeting ──────────────── */}
-      {isDay && (
-        <div className="px-5" style={{ marginTop: 8 }}>
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#8B6914", fontWeight: 500 }}>
-            {greeting.text} {greeting.emoji} — here is your financial overview.
-          </p>
-        </div>
-      )}
+      <div className="px-5" style={{ marginTop: 8 }}>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: isDay ? "#8B6914" : "#D4AF37", fontWeight: 500 }}>
+          {greeting.text} {greeting.emoji} — here is your financial overview.
+        </p>
+      </div>
 
       {/* ── THIS MONTH hero card ─────────────────────────── */}
       <div className="px-5" style={{ marginTop: isDay ? 12 : 20 }}>
