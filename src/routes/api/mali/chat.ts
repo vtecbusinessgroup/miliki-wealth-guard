@@ -70,7 +70,7 @@ function buildContext(
 ) {
   const thisMonth = monthKey(new Date().toISOString())
   const monthTx = transactions.filter((t) => monthKey(t.date) === thisMonth)
-  
+
   const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const expenses = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
 
@@ -111,13 +111,13 @@ function buildContext(
   for (let i = 1; i <= 6; i++) {
     const nextMonth = new Date(now.getFullYear(), now.getMonth() + i, 1)
     const monthStr = nextMonth.toLocaleDateString('en-US', { month: 'short' })
-    
+
     // 1. Expected Baseline (Current trend lines)
     expectedPath += averageMonthlySavings
-    
+
     // 2. Conservative Scenario (Market dips or increased spending friction)
     conservativePath += Math.round(averageMonthlySavings * 0.75)
-    
+
     // 3. Optimistic Scenario (Aggressive savings + 10% compounding investment yields)
     optimisticPath = Math.round((optimisticPath + (averageMonthlySavings * 1.2)) * (1 + 0.10 / 12))
 
@@ -185,7 +185,16 @@ export const Route = createFileRoute('/api/mali/chat')({
         const authHeader = request.headers.get('Authorization')
         if (!authHeader) return jsonResponse({ error: 'Missing token' }, 401)
 
-        const { SUPABASE_URL, SUPABASE_ANON_KEY, GEMINI_API_KEY } = process.env
+        // Reads the same VITE_-prefixed variables already set in Cloudflare Pages.
+        // Cloudflare exposes every dashboard variable to the Worker runtime regardless
+        // of prefix — VITE_ only controls what Vite inlines into the client bundle.
+        const { VITE_SUPABASE_PROJECT_ID, VITE_SUPABASE_ANON_KEY, VITE_GEMINI_API_KEY } = process.env
+        const SUPABASE_URL = VITE_SUPABASE_PROJECT_ID
+          ? `https://${VITE_SUPABASE_PROJECT_ID}.supabase.co`
+          : undefined
+        const SUPABASE_ANON_KEY = VITE_SUPABASE_ANON_KEY
+        const GEMINI_API_KEY = VITE_GEMINI_API_KEY
+
         if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
           return jsonResponse({ error: 'Server misconfigured' }, 500)
         }
