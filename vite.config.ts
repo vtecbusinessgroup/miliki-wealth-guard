@@ -1,10 +1,3 @@
-// Standalone Vite config — replaces @lovable.dev/vite-tanstack-config.
-// This manually wires the plugins for your stack:
-//   - @tanstack/router-plugin (file-based routing + TanStack Start)
-//   - @vitejs/plugin-react (React fast refresh)
-//   - @tailwindcss/vite (Tailwind v4 plugin)
-//   - vite-tsconfig-paths (so "@/..." imports resolve)
-
 import { defineConfig } from "vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
