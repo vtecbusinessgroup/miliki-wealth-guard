@@ -196,7 +196,14 @@ export const Route = createFileRoute('/api/mali/chat')({
         const GEMINI_API_KEY = VITE_GEMINI_API_KEY
 
         if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
-          return jsonResponse({ error: 'Server misconfigured' }, 500)
+          return jsonResponse({
+            error: 'Server misconfigured',
+            missing: {
+              SUPABASE_URL: !SUPABASE_URL,
+              SUPABASE_ANON_KEY: !SUPABASE_ANON_KEY,
+              GEMINI_API_KEY: !GEMINI_API_KEY,
+            },
+          }, 500)
         }
 
         const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
