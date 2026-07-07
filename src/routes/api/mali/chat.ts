@@ -101,7 +101,6 @@ function buildContext(
   const portfolioTotal = portfolio.reduce((s, p) => s + Number(p.total_shares) * Number(p.average_buy_price), 0)
   const netWorth = assetTotal + portfolioTotal
 
-  // CALCULATE THREE INTERCONNECTED PATHS (Expected, Conservative, Optimistic)
   const forecastData = []
   let expectedPath = netWorth
   let conservativePath = netWorth
@@ -112,13 +111,8 @@ function buildContext(
     const nextMonth = new Date(now.getFullYear(), now.getMonth() + i, 1)
     const monthStr = nextMonth.toLocaleDateString('en-US', { month: 'short' })
 
-    // 1. Expected Baseline (Current trend lines)
     expectedPath += averageMonthlySavings
-
-    // 2. Conservative Scenario (Market dips or increased spending friction)
     conservativePath += Math.round(averageMonthlySavings * 0.75)
-
-    // 3. Optimistic Scenario (Aggressive savings + 10% compounding investment yields)
     optimisticPath = Math.round((optimisticPath + (averageMonthlySavings * 1.2)) * (1 + 0.10 / 12))
 
     forecastData.push({
@@ -185,15 +179,15 @@ export const Route = createFileRoute('/api/mali/chat')({
         const authHeader = request.headers.get('Authorization')
         if (!authHeader) return jsonResponse({ error: 'Missing token' }, 401)
 
-        // Reads the same VITE_-prefixed variables already set in Cloudflare Pages.
-        // Cloudflare exposes every dashboard variable to the Worker runtime regardless
-        // of prefix — VITE_ only controls what Vite inlines into the client bundle.
-        const { VITE_SUPABASE_PROJECT_ID, VITE_SUPABASE_ANON_KEY, VITE_GEMINI_API_KEY } = process.env
-        const SUPABASE_URL = VITE_SUPABASE_PROJECT_ID
-          ? `https://${VITE_SUPABASE_PROJECT_ID}.supabase.co`
-          : undefined
-        const SUPABASE_ANON_KEY = VITE_SUPABASE_ANON_KEY
-        const GEMINI_API_KEY = VITE_GEMINI_API_KEY
+        // Robust environment variable waterfall extraction.
+        // Checks standard server secrets, prefixed secrets, and Vite's meta injections.
+        const projectId = process.env.SUPABASE_PROJECT_ID || process.env.VITE_SUPABASE_PROJECT_ID || import.meta.env.VITE_SUPABASE_PROJECT_ID;
+        
+        const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL || (projectId ? `https://${projectId}.supabase.co` : undefined);
+        
+        const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+        
+        const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_GEMINI_API_KEY;
 
         if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
           return jsonResponse({
