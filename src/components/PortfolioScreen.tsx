@@ -4,6 +4,7 @@ import {
   PieChart, Sparkles, TrendingUp, BarChart2, ShieldCheck,
   UserPlus, BookOpen, PlusCircle, MinusCircle, ChevronDown,
   ChevronUp, Target, Banknote, Pencil, Trash2, Check, X,
+  Eye, EyeOff, TrendingDown,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { useAssets, useAddAsset, type Asset } from "@/hooks/useMilikiData";
@@ -50,16 +51,40 @@ export function PortfolioScreen() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
   const [modal, setModal] = useState(false);
+  const [visible, setVisible] = useState(false);
   const { data: assets = [] } = useAssets();
 
   const total = assets.reduce((s, a) => s + Number(a.current_value), 0);
-  const mmf   = assets.filter((a) => a.asset_type === "T-Bills").reduce((s, a) => s + Number(a.current_value), 0);
+
+  // MMFs — T-Bills asset type
+  const mmf = assets.filter((a) => a.asset_type === "T-Bills").reduce((s, a) => s + Number(a.current_value), 0);
+  // I-REITs — Sacco asset type
   const ireit = assets.filter((a) => a.asset_type === "Sacco").reduce((s, a) => s + Number(a.current_value), 0);
+  // Other — everything else
   const other = assets.filter((a) => ["Other","Savings","Stocks"].includes(a.asset_type)).reduce((s, a) => s + Number(a.current_value), 0);
 
-  // surface for light-theme asset cards area
+  // Gain calculation — compare current vs purchase
+  const totalPurchase = assets.reduce((s, a) => s + Number(a.purchase_value ?? a.current_value), 0);
+  const totalGain = total - totalPurchase;
+  const gainPct = totalPurchase > 0 ? ((totalGain / totalPurchase) * 100) : 0;
+  const isPositive = gainPct >= 0;
+
+  // Asset count breakdown
+  const mmfCount = assets.filter((a) => a.asset_type === "T-Bills").length;
+  const ireitCount = assets.filter((a) => a.asset_type === "Sacco").length;
+
   const cardSurface = isDay ? "#FFFFFF" : "#111111";
   const cardBorder  = isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)";
+
+  // Blur helper
+  const blurStyle = (value: string): React.CSSProperties => visible
+    ? { fontFamily: "Inter" }
+    : {
+        filter: "blur(8px)",
+        userSelect: "none",
+        pointerEvents: "none",
+        transition: "filter 0.3s ease",
+      };
 
   return (
     <div
@@ -78,18 +103,74 @@ export function PortfolioScreen() {
         </button>
       </div>
 
-      {/* Hero card — always dark gold regardless of theme */}
+      {/* ── TOTAL PORTFOLIO VALUE CARD ─────────────────────── */}
       <div className="mx-5 mt-6" style={{ position: "relative" }}>
-        <div style={{ background: "linear-gradient(145deg, #1C1A00 0%, #1A1200 40%, #0D0C00 100%)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 20, padding: 24, position: "relative", overflow: "hidden", boxShadow: "0 8px 40px rgba(212,175,55,0.12), inset 0 1px 0 rgba(212,175,55,0.15)" }}>
+        <div style={{
+          background: "linear-gradient(145deg, #1C1A00 0%, #1A1200 40%, #0D0C00 100%)",
+          border: "1px solid rgba(212,175,55,0.35)",
+          borderRadius: 20, padding: 24,
+          position: "relative", overflow: "hidden",
+          boxShadow: "0 8px 40px rgba(212,175,55,0.12), inset 0 1px 0 rgba(212,175,55,0.15)",
+        }}>
           <RisingBubbles />
           <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.7), transparent)" }} />
+
           <div style={{ position: "relative", zIndex: 1 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 3 }}>TOTAL PORTFOLIO VALUE</p>
-            <p className="font-display" style={{ fontSize: 38, color: "#D4AF37", fontWeight: 700, marginTop: 8, lineHeight: 1.1 }}>{fmt(total)}</p>
-            <div className="flex items-center gap-3 mt-2">
+
+            {/* Card header row */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 3 }}>
+                TOTAL PORTFOLIO VALUE
+              </p>
+              {/* Show/Hide toggle */}
+              <button
+                onClick={() => setVisible((v) => !v)}
+                style={{
+                  background: "rgba(212,175,55,0.08)",
+                  border: "1px solid rgba(212,175,55,0.2)",
+                  borderRadius: 20, padding: "4px 10px",
+                  display: "flex", alignItems: "center", gap: 5,
+                  cursor: "pointer",
+                }}
+              >
+                {visible
+                  ? <Eye size={11} color="#D4AF37" />
+                  : <EyeOff size={11} color="#D4AF37" />}
+                <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 600, letterSpacing: 0.5 }}>
+                  {visible ? "HIDE" : "SHOW"}
+                </span>
+              </button>
+            </div>
+
+            {/* Total value */}
+            <div style={{ marginTop: 4, marginBottom: 8 }}>
+              <p
+                className="font-display"
+                style={{
+                  fontSize: 38, color: "#D4AF37", fontWeight: 700, lineHeight: 1.1,
+                  ...(visible ? {} : { filter: "blur(10px)", userSelect: "none", pointerEvents: "none", transition: "filter 0.3s ease" }),
+                }}
+              >
+                {fmt(total)}
+              </p>
+            </div>
+
+            {/* Gain / timestamp row */}
+            <div className="flex items-center gap-3 mb-4">
               <div className="flex items-center gap-1">
-                <ArrowUpRight size={12} color="#22C55E" strokeWidth={2} />
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E", fontWeight: 500 }}>+0.0% overall</span>
+                {isPositive
+                  ? <ArrowUpRight size={12} color="#22C55E" strokeWidth={2} />
+                  : <TrendingDown size={12} color="#EF4444" strokeWidth={2} />}
+                <span
+                  style={{
+                    fontFamily: "Inter", fontSize: 11,
+                    color: isPositive ? "#22C55E" : "#EF4444",
+                    fontWeight: 500,
+                    ...(visible ? {} : { filter: "blur(6px)", userSelect: "none", transition: "filter 0.3s ease" }),
+                  }}
+                >
+                  {isPositive ? "+" : ""}{gainPct.toFixed(1)}% overall
+                </span>
               </div>
               <span style={{ color: "#333" }}>|</span>
               <div className="flex items-center gap-1">
@@ -97,19 +178,129 @@ export function PortfolioScreen() {
                 <span style={{ fontFamily: "Inter", fontSize: 11, color: "#555555" }}>Updated just now</span>
               </div>
             </div>
-            <div style={{ height: 1, background: "rgba(212,175,55,0.12)", margin: "16px 0" }} />
+
+            {/* Gain/Loss chip */}
+            {totalPurchase > 0 && (
+              <div style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                background: isPositive ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)",
+                border: `1px solid ${isPositive ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}`,
+                borderRadius: 999, padding: "4px 12px", marginBottom: 14,
+                ...(visible ? {} : { filter: "blur(6px)", userSelect: "none", transition: "filter 0.3s ease" }),
+              }}>
+                {isPositive
+                  ? <ArrowUpRight size={11} color="#22C55E" />
+                  : <TrendingDown size={11} color="#EF4444" />}
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: isPositive ? "#22C55E" : "#EF4444", fontWeight: 600 }}>
+                  {isPositive ? "+" : ""}{fmt(Math.abs(totalGain))} total {isPositive ? "gain" : "loss"}
+                </span>
+              </div>
+            )}
+
+            <div style={{ height: 1, background: "rgba(212,175,55,0.12)", marginBottom: 14 }} />
+
+            {/* MMFs / I-REITs / Other mini cards */}
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: "MMFs",   value: fmt(mmf),   color: "#22C55E" },
-                { label: "I-REITs",value: fmt(ireit), color: "#A884FF" },
-                { label: "OTHER",  value: fmt(other), color: "#D4AF37" },
+                {
+                  label: "MMFs",
+                  value: fmt(mmf),
+                  color: "#22C55E",
+                  count: mmfCount,
+                  hint: mmfCount > 0 ? `${mmfCount} holding${mmfCount > 1 ? "s" : ""}` : "Etica · Old Mutual",
+                },
+                {
+                  label: "I-REITs",
+                  value: fmt(ireit),
+                  color: "#A884FF",
+                  count: ireitCount,
+                  hint: ireitCount > 0 ? `${ireitCount} holding${ireitCount > 1 ? "s" : ""}` : "Vuka by Acorn",
+                },
+                {
+                  label: "OTHER",
+                  value: fmt(other),
+                  color: "#D4AF37",
+                  count: assets.filter((a) => ["Other","Savings","Stocks"].includes(a.asset_type)).length,
+                  hint: "Manual assets",
+                },
               ].map((p) => (
-                <div key={p.label} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)", textAlign: "center" }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.35)", letterSpacing: 2 }}>{p.label}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 13, color: p.color, fontWeight: 700, marginTop: 4 }}>{p.value}</p>
+                <div key={p.label} style={{
+                  background: "rgba(255,255,255,0.03)",
+                  borderRadius: 12, padding: "10px 8px",
+                  border: "1px solid rgba(255,255,255,0.05)",
+                  textAlign: "center",
+                }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.35)", letterSpacing: 2 }}>
+                    {p.label}
+                  </p>
+                  <p style={{
+                    fontFamily: "Inter", fontSize: 13, color: p.color, fontWeight: 700, marginTop: 4,
+                    ...(visible ? {} : { filter: "blur(8px)", userSelect: "none", transition: "filter 0.3s ease" }),
+                  }}>
+                    {p.value}
+                  </p>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.2)", marginTop: 3 }}>
+                    {p.hint}
+                  </p>
                 </div>
               ))}
             </div>
+
+            {/* Asset allocation mini bar */}
+            {total > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.3)", letterSpacing: 1.5 }}>
+                    ALLOCATION
+                  </span>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.3)", letterSpacing: 1.5 }}>
+                    {assets.length} ASSET{assets.length !== 1 ? "S" : ""}
+                  </span>
+                </div>
+                <div style={{
+                  height: 6, background: "rgba(255,255,255,0.06)",
+                  borderRadius: 99, overflow: "hidden",
+                  display: "flex",
+                }}>
+                  {mmf > 0 && (
+                    <div style={{
+                      width: `${(mmf / total) * 100}%`, height: "100%",
+                      background: "#22C55E", opacity: 0.8,
+                      transition: "width 0.8s ease",
+                    }} />
+                  )}
+                  {ireit > 0 && (
+                    <div style={{
+                      width: `${(ireit / total) * 100}%`, height: "100%",
+                      background: "#A884FF", opacity: 0.8,
+                      transition: "width 0.8s ease",
+                    }} />
+                  )}
+                  {other > 0 && (
+                    <div style={{
+                      width: `${(other / total) * 100}%`, height: "100%",
+                      background: "#D4AF37", opacity: 0.8,
+                      transition: "width 0.8s ease",
+                    }} />
+                  )}
+                </div>
+                {/* Legend */}
+                <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
+                  {[
+                    { color: "#22C55E", label: "MMFs", pct: total > 0 ? Math.round((mmf / total) * 100) : 0 },
+                    { color: "#A884FF", label: "I-REITs", pct: total > 0 ? Math.round((ireit / total) * 100) : 0 },
+                    { color: "#D4AF37", label: "Other", pct: total > 0 ? Math.round((other / total) * 100) : 0 },
+                  ].filter((l) => l.pct > 0).map((l) => (
+                    <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <div style={{ width: 6, height: 6, borderRadius: "50%", background: l.color }} />
+                      <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.35)" }}>
+                        {l.label} {l.pct}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -233,7 +424,6 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
       {expanded && (
         <div>
           <div style={{ height: 1, background: divider }} />
-          {/* 3-button row */}
           <div style={{ display: "flex" }}>
             <button onClick={() => { setAction(action === "add" ? null : "add"); setAmount(""); setEditMode(null); }} style={{ flex: 1, padding: "12px 0", background: action === "add" ? config.bg : "transparent", border: "none", borderRight: `1px solid ${divider}`, color: config.color, fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
               <PlusCircle size={14} /> Add Funds
@@ -269,7 +459,6 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
 
           {editMode && (
             <div style={{ borderTop: "1px solid rgba(212,175,55,0.12)", background: "rgba(212,175,55,0.04)" }}>
-              {/* Rename */}
               <div style={{ padding: "14px 16px", borderBottom: `1px solid ${divider}` }}>
                 <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>RENAME ASSET</p>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -279,7 +468,6 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                   </button>
                 </div>
               </div>
-              {/* Delete */}
               <div style={{ padding: "14px 16px" }}>
                 <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(239,68,68,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>DELETE ASSET</p>
                 {editMode !== "delete" ? (
@@ -334,7 +522,6 @@ function PartnerActionButton({ icon: Icon, label, showBadge, variant = "gold", o
 }
 
 function PartnerCard({ bg, border, divider, avatarBg, avatarText, avatarColor, logoSrc, name, subtitle, stats, description, extra, partnerKey, onOpenDetail, onOpenWaitlist, theme }: any) {
-  const isDay = theme.mode === "day";
   return (
     <div style={{ background: bg, border, borderRadius: 16, padding: 20, marginBottom: 12 }}>
       <div className="flex items-start justify-between">
