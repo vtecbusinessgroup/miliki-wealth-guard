@@ -102,7 +102,7 @@ export function PortfolioScreen() {
           <Plus size={20} color="#0A0A0A" strokeWidth={2.5} />
         </button>
       </div>
-  
+
 {/* ── TOTAL PORTFOLIO VALUE CARD ─────────────────────── */}
       <div className="mx-5 mt-6" style={{ position: "relative" }}>
         <div style={{
@@ -281,8 +281,8 @@ export function PortfolioScreen() {
           </div>
         </div>
       </div>
-);
-}      
+       );
+}
 
 // ── Partners Section ─────────────────────────────────────────
 function CategoryPill({ Icon, label, color, bg, border }: { Icon: any; label: string; color: string; bg: string; border: string }) {
