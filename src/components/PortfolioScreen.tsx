@@ -280,7 +280,9 @@ export function PortfolioScreen() {
             )}
           </div>
         </div>
-      </div>      
+      </div>
+);
+}      
 
 // ── Partners Section ─────────────────────────────────────────
 function CategoryPill({ Icon, label, color, bg, border }: { Icon: any; label: string; color: string; bg: string; border: string }) {
