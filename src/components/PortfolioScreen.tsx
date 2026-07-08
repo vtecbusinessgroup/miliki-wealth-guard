@@ -103,174 +103,197 @@ export function PortfolioScreen() {
         </button>
       </div>
 
-{/* ── TOTAL PORTFOLIO VALUE CARD ─────────────────────── */}
+      {/* ── TOTAL PORTFOLIO VALUE CARD ─────────────────────── */}
       <div className="mx-5 mt-6" style={{ position: "relative" }}>
         <div style={{
           background: "linear-gradient(145deg, #1C1A00 0%, #1A1200 40%, #0D0C00 100%)",
           border: "1px solid rgba(212,175,55,0.35)",
-          borderRadius: 20, padding: "18px 20px",
+          borderRadius: 20, padding: 24,
           position: "relative", overflow: "hidden",
-          boxShadow: "0 8px 40px rgba(212,175,55,0.10), inset 0 1px 0 rgba(212,175,55,0.15)",
+          boxShadow: "0 8px 40px rgba(212,175,55,0.12), inset 0 1px 0 rgba(212,175,55,0.15)",
         }}>
           <RisingBubbles />
           <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.7), transparent)" }} />
 
           <div style={{ position: "relative", zIndex: 1 }}>
 
-            {/* Row 1 — label + toggle */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(212,175,55,0.6)", letterSpacing: 3 }}>
+            {/* Card header row */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 3 }}>
                 TOTAL PORTFOLIO VALUE
               </p>
+              {/* Show/Hide toggle */}
               <button
                 onClick={() => setVisible((v) => !v)}
                 style={{
                   background: "rgba(212,175,55,0.08)",
                   border: "1px solid rgba(212,175,55,0.2)",
-                  borderRadius: 20, padding: "3px 9px",
-                  display: "flex", alignItems: "center", gap: 4,
+                  borderRadius: 20, padding: "4px 10px",
+                  display: "flex", alignItems: "center", gap: 5,
                   cursor: "pointer",
                 }}
               >
                 {visible
-                  ? <Eye size={10} color="#D4AF37" />
-                  : <EyeOff size={10} color="#D4AF37" />}
+                  ? <Eye size={11} color="#D4AF37" />
+                  : <EyeOff size={11} color="#D4AF37" />}
                 <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 600, letterSpacing: 0.5 }}>
                   {visible ? "HIDE" : "SHOW"}
                 </span>
               </button>
             </div>
 
-            {/* Row 2 — value + gain on same line */}
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
+            {/* Total value */}
+            <div style={{ marginTop: 4, marginBottom: 8 }}>
               <p
                 className="font-display"
                 style={{
-                  fontSize: 30, color: "#D4AF37", fontWeight: 700, lineHeight: 1,
+                  fontSize: 38, color: "#D4AF37", fontWeight: 700, lineHeight: 1.1,
                   ...(visible ? {} : { filter: "blur(10px)", userSelect: "none", pointerEvents: "none", transition: "filter 0.3s ease" }),
                 }}
               >
                 {fmt(total)}
               </p>
-
-              {/* Gain chip — inline right */}
-              {totalPurchase > 0 && (
-                <div style={{
-                  display: "inline-flex", alignItems: "center", gap: 4,
-                  background: isPositive ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)",
-                  border: `1px solid ${isPositive ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}`,
-                  borderRadius: 999, padding: "3px 9px",
-                  ...(visible ? {} : { filter: "blur(6px)", userSelect: "none", transition: "filter 0.3s ease" }),
-                }}>
-                  {isPositive
-                    ? <ArrowUpRight size={10} color="#22C55E" />
-                    : <TrendingDown size={10} color="#EF4444" />}
-                  <span style={{ fontFamily: "Inter", fontSize: 10, color: isPositive ? "#22C55E" : "#EF4444", fontWeight: 600 }}>
-                    {isPositive ? "+" : ""}{gainPct.toFixed(1)}%
-                  </span>
-                </div>
-              )}
-
-              {/* Fallback when no purchase value */}
-              {totalPurchase === 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <Clock size={10} color="#555555" />
-                  <span style={{ fontFamily: "Inter", fontSize: 10, color: "#555555" }}>Updated just now</span>
-                </div>
-              )}
             </div>
 
-            {/* Row 3 — timestamp + total gain (compact) */}
+            {/* Gain / timestamp row */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center gap-1">
+                {isPositive
+                  ? <ArrowUpRight size={12} color="#22C55E" strokeWidth={2} />
+                  : <TrendingDown size={12} color="#EF4444" strokeWidth={2} />}
+                <span
+                  style={{
+                    fontFamily: "Inter", fontSize: 11,
+                    color: isPositive ? "#22C55E" : "#EF4444",
+                    fontWeight: 500,
+                    ...(visible ? {} : { filter: "blur(6px)", userSelect: "none", transition: "filter 0.3s ease" }),
+                  }}
+                >
+                  {isPositive ? "+" : ""}{gainPct.toFixed(1)}% overall
+                </span>
+              </div>
+              <span style={{ color: "#333" }}>|</span>
+              <div className="flex items-center gap-1">
+                <Clock size={12} color="#555555" />
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: "#555555" }}>Updated just now</span>
+              </div>
+            </div>
+
+            {/* Gain/Loss chip */}
             {totalPurchase > 0 && (
               <div style={{
-                display: "flex", alignItems: "center", gap: 8, marginBottom: 12,
+                display: "inline-flex", alignItems: "center", gap: 6,
+                background: isPositive ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)",
+                border: `1px solid ${isPositive ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}`,
+                borderRadius: 999, padding: "4px 12px", marginBottom: 14,
                 ...(visible ? {} : { filter: "blur(6px)", userSelect: "none", transition: "filter 0.3s ease" }),
               }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <Clock size={10} color="#555555" />
-                  <span style={{ fontFamily: "Inter", fontSize: 10, color: "#555555" }}>Updated just now</span>
-                </div>
-                <span style={{ color: "#333", fontSize: 10 }}>·</span>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: isPositive ? "#22C55E" : "#EF4444", fontWeight: 500 }}>
+                {isPositive
+                  ? <ArrowUpRight size={11} color="#22C55E" />
+                  : <TrendingDown size={11} color="#EF4444" />}
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: isPositive ? "#22C55E" : "#EF4444", fontWeight: 600 }}>
                   {isPositive ? "+" : ""}{fmt(Math.abs(totalGain))} total {isPositive ? "gain" : "loss"}
                 </span>
               </div>
             )}
 
-            {!totalPurchase && <div style={{ marginBottom: 12 }} />}
+            <div style={{ height: 1, background: "rgba(212,175,55,0.12)", marginBottom: 14 }} />
 
-            <div style={{ height: 1, background: "rgba(212,175,55,0.1)", marginBottom: 12 }} />
-
-            {/* Row 4 — MMFs / I-REITs / Other — compact */}
-            <div className="grid grid-cols-3 gap-2" style={{ marginBottom: total > 0 ? 10 : 0 }}>
+            {/* MMFs / I-REITs / Other mini cards */}
+            <div className="grid grid-cols-3 gap-2">
               {[
                 {
-                  label: "MMFs", value: fmt(mmf), color: "#22C55E",
+                  label: "MMFs",
+                  value: fmt(mmf),
+                  color: "#22C55E",
+                  count: mmfCount,
                   hint: mmfCount > 0 ? `${mmfCount} holding${mmfCount > 1 ? "s" : ""}` : "Etica · Old Mutual",
-                  ...(visible ? {} : { filter: "blur(8px)", userSelect: "none", transition: "filter 0.3s ease" }),
                 },
                 {
-                  label: "I-REITs", value: fmt(ireit), color: "#A884FF",
+                  label: "I-REITs",
+                  value: fmt(ireit),
+                  color: "#A884FF",
+                  count: ireitCount,
                   hint: ireitCount > 0 ? `${ireitCount} holding${ireitCount > 1 ? "s" : ""}` : "Vuka by Acorn",
-                  ...(visible ? {} : { filter: "blur(8px)", userSelect: "none", transition: "filter 0.3s ease" }),
                 },
                 {
-                  label: "OTHER", value: fmt(other), color: "#D4AF37",
+                  label: "OTHER",
+                  value: fmt(other),
+                  color: "#D4AF37",
+                  count: assets.filter((a) => ["Other","Savings","Stocks"].includes(a.asset_type)).length,
                   hint: "Manual assets",
-                  ...(visible ? {} : { filter: "blur(8px)", userSelect: "none", transition: "filter 0.3s ease" }),
                 },
               ].map((p) => (
                 <div key={p.label} style={{
                   background: "rgba(255,255,255,0.03)",
-                  borderRadius: 10, padding: "8px 6px",
+                  borderRadius: 12, padding: "10px 8px",
                   border: "1px solid rgba(255,255,255,0.05)",
                   textAlign: "center",
                 }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.3)", letterSpacing: 1.5 }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.35)", letterSpacing: 2 }}>
                     {p.label}
                   </p>
                   <p style={{
-                    fontFamily: "Inter", fontSize: 12, color: p.color, fontWeight: 700, margin: "3px 0 2px",
+                    fontFamily: "Inter", fontSize: 13, color: p.color, fontWeight: 700, marginTop: 4,
                     ...(visible ? {} : { filter: "blur(8px)", userSelect: "none", transition: "filter 0.3s ease" }),
                   }}>
                     {p.value}
                   </p>
-                  <p style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.18)" }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.2)", marginTop: 3 }}>
                     {p.hint}
                   </p>
                 </div>
               ))}
             </div>
 
-            {/* Row 5 — Allocation bar (only when assets exist) */}
+            {/* Asset allocation mini bar */}
             {total > 0 && (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <span style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.25)", letterSpacing: 1.5 }}>
+              <div style={{ marginTop: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.3)", letterSpacing: 1.5 }}>
                     ALLOCATION
                   </span>
-                  <span style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.25)", letterSpacing: 1.5 }}>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.3)", letterSpacing: 1.5 }}>
                     {assets.length} ASSET{assets.length !== 1 ? "S" : ""}
                   </span>
                 </div>
                 <div style={{
-                  height: 5, background: "rgba(255,255,255,0.06)",
-                  borderRadius: 99, overflow: "hidden", display: "flex",
+                  height: 6, background: "rgba(255,255,255,0.06)",
+                  borderRadius: 99, overflow: "hidden",
+                  display: "flex",
                 }}>
-                  {mmf > 0 && <div style={{ width: `${(mmf / total) * 100}%`, height: "100%", background: "#22C55E", opacity: 0.8 }} />}
-                  {ireit > 0 && <div style={{ width: `${(ireit / total) * 100}%`, height: "100%", background: "#A884FF", opacity: 0.8 }} />}
-                  {other > 0 && <div style={{ width: `${(other / total) * 100}%`, height: "100%", background: "#D4AF37", opacity: 0.8 }} />}
+                  {mmf > 0 && (
+                    <div style={{
+                      width: `${(mmf / total) * 100}%`, height: "100%",
+                      background: "#22C55E", opacity: 0.8,
+                      transition: "width 0.8s ease",
+                    }} />
+                  )}
+                  {ireit > 0 && (
+                    <div style={{
+                      width: `${(ireit / total) * 100}%`, height: "100%",
+                      background: "#A884FF", opacity: 0.8,
+                      transition: "width 0.8s ease",
+                    }} />
+                  )}
+                  {other > 0 && (
+                    <div style={{
+                      width: `${(other / total) * 100}%`, height: "100%",
+                      background: "#D4AF37", opacity: 0.8,
+                      transition: "width 0.8s ease",
+                    }} />
+                  )}
                 </div>
-                {/* Legend — inline horizontal */}
-                <div style={{ display: "flex", gap: 10, marginTop: 5 }}>
+                {/* Legend */}
+                <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
                   {[
-                    { color: "#22C55E", label: "MMFs", pct: Math.round((mmf / total) * 100) },
-                    { color: "#A884FF", label: "I-REITs", pct: Math.round((ireit / total) * 100) },
-                    { color: "#D4AF37", label: "Other", pct: Math.round((other / total) * 100) },
+                    { color: "#22C55E", label: "MMFs", pct: total > 0 ? Math.round((mmf / total) * 100) : 0 },
+                    { color: "#A884FF", label: "I-REITs", pct: total > 0 ? Math.round((ireit / total) * 100) : 0 },
+                    { color: "#D4AF37", label: "Other", pct: total > 0 ? Math.round((other / total) * 100) : 0 },
                   ].filter((l) => l.pct > 0).map((l) => (
-                    <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: l.color }} />
-                      <span style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.3)" }}>
+                    <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <div style={{ width: 6, height: 6, borderRadius: "50%", background: l.color }} />
+                      <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.35)" }}>
                         {l.label} {l.pct}%
                       </span>
                     </div>
@@ -281,10 +304,197 @@ export function PortfolioScreen() {
           </div>
         </div>
       </div>
-<PartnersSection theme={theme} />
-     </div>
-       );
-      }
+
+      {/* Assets */}
+      {assets.length === 0 ? (
+        <div className="px-5 mt-6">
+          <div style={{ background: cardSurface, border: `1px dashed ${cardBorder}`, borderRadius: 16, padding: 32, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+            <PieChart size={40} color="#D4AF37" opacity={0.3} strokeWidth={1.5} />
+            <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, marginTop: 12 }}>No assets tracked yet.</p>
+            <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 6, maxWidth: 260, lineHeight: 1.6 }}>Add your savings accounts, MMF holdings, SACCO contributions, or T-Bills to see your allocation breakdown.</p>
+            <button onClick={() => setModal(true)} style={{ marginTop: 16, background: "linear-gradient(135deg, #D4AF37, #A8860C)", color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 13, borderRadius: 12, padding: "10px 24px", border: "none", cursor: "pointer" }}>
+              Add Your First Asset
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="px-5 mt-6">
+          <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 12 }}>YOUR ASSETS</p>
+          <div className="flex flex-col gap-3">
+            {assets.map((a) => <AssetCard key={a.id} asset={a} theme={theme} />)}
+          </div>
+        </div>
+      )}
+
+      <PartnersSection theme={theme} />
+      <AssetModal open={modal} onClose={() => setModal(false)} />
+      <BottomNav />
+    </div>
+  );
+}
+
+// ── Asset Card ───────────────────────────────────────────────
+function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof useTheme> }) {
+  const isDay = theme.mode === "day";
+  const config = ASSET_CONFIG[asset.asset_type] ?? ASSET_CONFIG.Other;
+  const Icon = config.icon;
+  const [expanded, setExpanded] = useState(false);
+  const [action, setAction]     = useState<"add" | "withdraw" | null>(null);
+  const [amount, setAmount]     = useState("");
+  const [saving, setSaving]     = useState(false);
+  const [editMode, setEditMode] = useState<"rename" | "delete" | null>(null);
+  const [newName, setNewName]   = useState(asset.name);
+  const [editSaving, setEditSaving] = useState(false);
+
+  useEffect(() => { setNewName(asset.name); }, [asset.name]);
+
+  const handleAction = async () => {
+    const val = parseFloat(amount);
+    if (!val || val <= 0) return notify.warning("Enter a valid amount");
+    const current  = Number(asset.current_value);
+    const newValue = action === "add" ? current + val : Math.max(0, current - val);
+    if (action === "withdraw" && val > current) return notify.warning("Withdrawal exceeds current value");
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("assets").update({ current_value: newValue }).eq("id", asset.id);
+      if (error) throw error;
+      notify.success(action === "add" ? "Funds added successfully" : "Withdrawal recorded");
+      setAction(null); setAmount(""); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not update asset"); }
+    finally { setSaving(false); }
+  };
+
+  const handleRename = async () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return notify.warning("Name cannot be empty");
+    if (trimmed === asset.name) { setEditMode(null); return; }
+    setEditSaving(true);
+    try {
+      const { error } = await supabase.from("assets").update({ name: trimmed }).eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset renamed"); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not rename asset"); }
+    finally { setEditSaving(false); }
+  };
+
+  const handleDelete = async () => {
+    setEditSaving(true);
+    try {
+      const { error } = await supabase.from("assets").delete().eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset deleted"); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not delete asset"); }
+    finally { setEditSaving(false); }
+  };
+
+  const partnerLink = asset.asset_type === "T-Bills" ? "MMF partners below (Etica Capital or Old Mutual)" : asset.asset_type === "Sacco" ? "I-REIT partner below (Vuka by Acorn)" : null;
+  const divider = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.05)";
+  const inputBg = isDay ? "#FFFFFF" : "#1A1A1A";
+
+  return (
+    <div style={{ background: config.gradient, border: `1px solid ${config.border}`, borderRadius: 18, overflow: "hidden", transition: "all 0.3s ease" }}>
+      <div style={{ padding: 18 }}>
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <div style={{ width: 40, height: 40, borderRadius: "50%", background: config.bg, border: `1px solid ${config.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Icon size={18} color={config.color} strokeWidth={1.75} />
+            </div>
+            <div>
+              <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>{asset.name}</p>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 1, marginTop: 2 }}>{asset.asset_type.toUpperCase()} · Manual</p>
+            </div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <p className="font-display" style={{ fontSize: 18, color: config.color, fontWeight: 700 }}>{fmt(Number(asset.current_value))}</p>
+            <button onClick={() => { setExpanded(!expanded); setAction(null); setEditMode(null); setNewName(asset.name); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 0", display: "flex", alignItems: "center", gap: 3, marginLeft: "auto" }}>
+              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>{expanded ? "Less" : "Manage"}</span>
+              {expanded ? <ChevronUp size={12} color="#A0A0A0" /> : <ChevronDown size={12} color="#A0A0A0" />}
+            </button>
+          </div>
+        </div>
+        {asset.notes && <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 10 }}>{asset.notes}</p>}
+        {asset.purchase_value && Number(asset.purchase_value) > 0 && (
+          <div style={{ marginTop: 10, background: "rgba(255,255,255,0.03)", borderRadius: 8, padding: "8px 12px", display: "flex", justifyContent: "space-between" }}>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>Purchase value</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#FFFFFF", fontWeight: 600 }}>{fmt(Number(asset.purchase_value))}</span>
+          </div>
+        )}
+      </div>
+
+      {expanded && (
+        <div>
+          <div style={{ height: 1, background: divider }} />
+          <div style={{ display: "flex" }}>
+            <button onClick={() => { setAction(action === "add" ? null : "add"); setAmount(""); setEditMode(null); }} style={{ flex: 1, padding: "12px 0", background: action === "add" ? config.bg : "transparent", border: "none", borderRight: `1px solid ${divider}`, color: config.color, fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <PlusCircle size={14} /> Add Funds
+            </button>
+            <button onClick={() => { setAction(action === "withdraw" ? null : "withdraw"); setAmount(""); setEditMode(null); }} style={{ flex: 1, padding: "12px 0", background: action === "withdraw" ? "rgba(239,68,68,0.08)" : "transparent", border: "none", borderRight: `1px solid ${divider}`, color: action === "withdraw" ? "#EF4444" : "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <MinusCircle size={14} /> Withdraw
+            </button>
+            <button onClick={() => { setAction(null); setAmount(""); setEditMode(editMode ? null : "rename"); setNewName(asset.name); }} style={{ flex: 1, padding: "12px 0", background: editMode ? "rgba(212,175,55,0.08)" : "transparent", border: "none", color: editMode ? "#D4AF37" : "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <Pencil size={14} /> Edit
+            </button>
+          </div>
+
+          {partnerLink && !editMode && (
+            <div style={{ padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderTop: `1px solid ${divider}` }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", lineHeight: 1.5 }}>To invest in this asset type, explore our <span style={{ color: config.color }}>{partnerLink}</span>.</p>
+            </div>
+          )}
+
+          {action && (
+            <div style={{ padding: "14px 16px", background: action === "add" ? config.bg : "rgba(239,68,68,0.04)", borderTop: `1px solid ${divider}` }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>{action === "add" ? "How much are you adding to this asset?" : "How much are you withdrawing from this asset?"}</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ position: "relative", flex: 1 }}>
+                  <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontFamily: "Inter", fontSize: 11, color: action === "add" ? config.color : "#EF4444", fontWeight: 600 }}>KES</span>
+                  <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" autoFocus style={{ width: "100%", background: inputBg, border: `1px solid ${action === "add" ? config.border : "rgba(239,68,68,0.3)"}`, borderRadius: 10, padding: "10px 12px 10px 42px", fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", outline: "none", boxSizing: "border-box" }} />
+                </div>
+                <button onClick={handleAction} disabled={saving} style={{ background: action === "add" ? `linear-gradient(135deg, ${config.color}, ${config.color}99)` : "linear-gradient(135deg, #EF4444, #DC2626)", border: "none", borderRadius: 10, padding: "10px 18px", fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#0A0A0A", cursor: saving ? "not-allowed" : "pointer" }}>
+                  {saving ? "..." : action === "add" ? "Add" : "Withdraw"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {editMode && (
+            <div style={{ borderTop: "1px solid rgba(212,175,55,0.12)", background: "rgba(212,175,55,0.04)" }}>
+              <div style={{ padding: "14px 16px", borderBottom: `1px solid ${divider}` }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>RENAME ASSET</p>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus maxLength={50} style={{ flex: 1, background: inputBg, border: "1px solid rgba(212,175,55,0.3)", borderRadius: 10, padding: "10px 12px", fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", outline: "none" }} />
+                  <button onClick={handleRename} disabled={editSaving} style={{ background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", borderRadius: 10, width: 42, height: 42, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: editSaving ? "not-allowed" : "pointer" }}>
+                    {editSaving ? <span style={{ fontFamily: "Inter", fontSize: 11, color: "#0A0A0A", fontWeight: 700 }}>...</span> : <Check size={16} color="#0A0A0A" strokeWidth={2.5} />}
+                  </button>
+                </div>
+              </div>
+              <div style={{ padding: "14px 16px" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(239,68,68,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>DELETE ASSET</p>
+                {editMode !== "delete" ? (
+                  <button onClick={() => setEditMode("delete")} style={{ width: "100%", height: 42, borderRadius: 10, background: "transparent", border: "1px solid rgba(239,68,68,0.3)", color: "#EF4444", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                    <Trash2 size={14} /> Delete This Asset
+                  </button>
+                ) : (
+                  <div>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginBottom: 10, lineHeight: 1.5 }}>This will permanently delete <span style={{ color: "#FFFFFF", fontWeight: 600 }}>{asset.name}</span>. This cannot be undone.</p>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={() => setEditMode("rename")} style={{ flex: 1, height: 42, borderRadius: 10, background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                        <X size={14} /> Cancel
+                      </button>
+                      <button onClick={handleDelete} disabled={editSaving} style={{ flex: 1, height: 42, borderRadius: 10, background: "linear-gradient(135deg, #EF4444, #DC2626)", border: "none", color: "#FFFFFF", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: editSaving ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                        <Trash2 size={14} /> {editSaving ? "Deleting..." : "Yes, Delete"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ── Partners Section ─────────────────────────────────────────
 function CategoryPill({ Icon, label, color, bg, border }: { Icon: any; label: string; color: string; bg: string; border: string }) {
