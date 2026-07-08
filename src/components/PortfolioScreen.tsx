@@ -281,6 +281,7 @@ export function PortfolioScreen() {
           </div>
         </div>
       </div>
+<PartnersSection theme={theme} />
      </div>
        );
       }
