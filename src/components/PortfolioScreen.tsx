@@ -246,6 +246,169 @@ export function PortfolioScreen() {
   );
 }
 
+// ── Asset Card ───────────────────────────────────────────────
+function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof useTheme> }) {
+  const isDay = theme.mode === "day";
+  const config = ASSET_CONFIG[asset.asset_type] ?? ASSET_CONFIG.Other;
+  const Icon = config.icon;
+  const [expanded, setExpanded] = useState(false);
+  const [action, setAction]     = useState<"add" | "withdraw" | null>(null);
+  const [amount, setAmount]     = useState("");
+  const [saving, setSaving]     = useState(false);
+  const [editMode, setEditMode] = useState<"rename" | "delete" | null>(null);
+  const [newName, setNewName]   = useState(asset.name);
+  const [editSaving, setEditSaving] = useState(false);
+
+  useEffect(() => { setNewName(asset.name); }, [asset.name]);
+
+  const handleAction = async () => {
+    const val = parseFloat(amount);
+    if (!val || val <= 0) return notify.warning("Enter a valid amount");
+    const current  = Number(asset.current_value);
+    const newValue = action === "add" ? current + val : Math.max(0, current - val);
+    if (action === "withdraw" && val > current) return notify.warning("Withdrawal exceeds current value");
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("assets").update({ current_value: newValue }).eq("id", asset.id);
+      if (error) throw error;
+      notify.success(action === "add" ? "Funds added successfully" : "Withdrawal recorded");
+      setAction(null); setAmount(""); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not update asset"); }
+    finally { setSaving(false); }
+  };
+
+  const handleRename = async () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return notify.warning("Name cannot be empty");
+    if (trimmed === asset.name) { setEditMode(null); return; }
+    setEditSaving(true);
+    try {
+      const { error } = await supabase.from("assets").update({ name: trimmed }).eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset renamed"); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not rename asset"); }
+    finally { setEditSaving(false); }
+  };
+
+  const handleDelete = async () => {
+    setEditSaving(true);
+    try {
+      const { error } = await supabase.from("assets").delete().eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset deleted"); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not delete asset"); }
+    finally { setEditSaving(false); }
+  };
+
+  const partnerLink = asset.asset_type === "T-Bills" ? "MMF partners below (Etica Capital or Old Mutual)" : asset.asset_type === "Sacco" ? "I-REIT partner below (Vuka by Acorn)" : null;
+  const divider = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.05)";
+  const inputBg = isDay ? "#FFFFFF" : "#1A1A1A";
+
+  return (
+    <div style={{ background: config.gradient, border: `1px solid ${config.border}`, borderRadius: 18, overflow: "hidden", transition: "all 0.3s ease" }}>
+      <div style={{ padding: 18 }}>
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <div style={{ width: 40, height: 40, borderRadius: "50%", background: config.bg, border: `1px solid ${config.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Icon size={18} color={config.color} strokeWidth={1.75} />
+            </div>
+            <div>
+              <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>{asset.name}</p>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 1, marginTop: 2 }}>{asset.asset_type.toUpperCase()} · Manual</p>
+            </div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <p className="font-display" style={{ fontSize: 18, color: config.color, fontWeight: 700 }}>{fmt(Number(asset.current_value))}</p>
+            <button onClick={() => { setExpanded(!expanded); setAction(null); setEditMode(null); setNewName(asset.name); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 0", display: "flex", alignItems: "center", gap: 3, marginLeft: "auto" }}>
+              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>{expanded ? "Less" : "Manage"}</span>
+              {expanded ? <ChevronUp size={12} color="#A0A0A0" /> : <ChevronDown size={12} color="#A0A0A0" />}
+            </button>
+          </div>
+        </div>
+        {asset.notes && <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 10 }}>{asset.notes}</p>}
+        {asset.purchase_value && Number(asset.purchase_value) > 0 && (
+          <div style={{ marginTop: 10, background: "rgba(255,255,255,0.03)", borderRadius: 8, padding: "8px 12px", display: "flex", justifyContent: "space-between" }}>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>Purchase value</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#FFFFFF", fontWeight: 600 }}>{fmt(Number(asset.purchase_value))}</span>
+          </div>
+        )}
+      </div>
+
+      {expanded && (
+        <div>
+          <div style={{ height: 1, background: divider }} />
+          <div style={{ display: "flex" }}>
+            <button onClick={() => { setAction(action === "add" ? null : "add"); setAmount(""); setEditMode(null); }} style={{ flex: 1, padding: "12px 0", background: action === "add" ? config.bg : "transparent", border: "none", borderRight: `1px solid ${divider}`, color: config.color, fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <PlusCircle size={14} /> Add Funds
+            </button>
+            <button onClick={() => { setAction(action === "withdraw" ? null : "withdraw"); setAmount(""); setEditMode(null); }} style={{ flex: 1, padding: "12px 0", background: action === "withdraw" ? "rgba(239,68,68,0.08)" : "transparent", border: "none", borderRight: `1px solid ${divider}`, color: action === "withdraw" ? "#EF4444" : "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <MinusCircle size={14} /> Withdraw
+            </button>
+            <button onClick={() => { setAction(null); setAmount(""); setEditMode(editMode ? null : "rename"); setNewName(asset.name); }} style={{ flex: 1, padding: "12px 0", background: editMode ? "rgba(212,175,55,0.08)" : "transparent", border: "none", color: editMode ? "#D4AF37" : "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <Pencil size={14} /> Edit
+            </button>
+          </div>
+
+          {partnerLink && !editMode && (
+            <div style={{ padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderTop: `1px solid ${divider}` }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", lineHeight: 1.5 }}>To invest in this asset type, explore our <span style={{ color: config.color }}>{partnerLink}</span>.</p>
+            </div>
+          )}
+
+          {action && (
+            <div style={{ padding: "14px 16px", background: action === "add" ? config.bg : "rgba(239,68,68,0.04)", borderTop: `1px solid ${divider}` }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>{action === "add" ? "How much are you adding to this asset?" : "How much are you withdrawing from this asset?"}</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ position: "relative", flex: 1 }}>
+                  <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontFamily: "Inter", fontSize: 11, color: action === "add" ? config.color : "#EF4444", fontWeight: 600 }}>KES</span>
+                  <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" autoFocus style={{ width: "100%", background: inputBg, border: `1px solid ${action === "add" ? config.border : "rgba(239,68,68,0.3)"}`, borderRadius: 10, padding: "10px 12px 10px 42px", fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", outline: "none", boxSizing: "border-box" }} />
+                </div>
+                <button onClick={handleAction} disabled={saving} style={{ background: action === "add" ? `linear-gradient(135deg, ${config.color}, ${config.color}99)` : "linear-gradient(135deg, #EF4444, #DC2626)", border: "none", borderRadius: 10, padding: "10px 18px", fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#0A0A0A", cursor: saving ? "not-allowed" : "pointer" }}>
+                  {saving ? "..." : action === "add" ? "Add" : "Withdraw"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {editMode && (
+            <div style={{ borderTop: "1px solid rgba(212,175,55,0.12)", background: "rgba(212,175,55,0.04)" }}>
+              <div style={{ padding: "14px 16px", borderBottom: `1px solid ${divider}` }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>RENAME ASSET</p>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus maxLength={50} style={{ flex: 1, background: inputBg, border: "1px solid rgba(212,175,55,0.3)", borderRadius: 10, padding: "10px 12px", fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", outline: "none" }} />
+                  <button onClick={handleRename} disabled={editSaving} style={{ background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", borderRadius: 10, width: 42, height: 42, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: editSaving ? "not-allowed" : "pointer" }}>
+                    {editSaving ? <span style={{ fontFamily: "Inter", fontSize: 11, color: "#0A0A0A", fontWeight: 700 }}>...</span> : <Check size={16} color="#0A0A0A" strokeWidth={2.5} />}
+                  </button>
+                </div>
+              </div>
+              <div style={{ padding: "14px 16px" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(239,68,68,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>DELETE ASSET</p>
+                {editMode !== "delete" ? (
+                  <button onClick={() => setEditMode("delete")} style={{ width: "100%", height: 42, borderRadius: 10, background: "transparent", border: "1px solid rgba(239,68,68,0.3)", color: "#EF4444", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                    <Trash2 size={14} /> Delete This Asset
+                  </button>
+                ) : (
+                  <div>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginBottom: 10, lineHeight: 1.5 }}>This will permanently delete <span style={{ color: "#FFFFFF", fontWeight: 600 }}>{asset.name}</span>. This cannot be undone.</p>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={() => setEditMode("rename")} style={{ flex: 1, height: 42, borderRadius: 10, background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                        <X size={14} /> Cancel
+                      </button>
+                      <button onClick={handleDelete} disabled={editSaving} style={{ flex: 1, height: 42, borderRadius: 10, background: "linear-gradient(135deg, #EF4444, #DC2626)", border: "none", color: "#FFFFFF", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: editSaving ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                        <Trash2 size={14} /> {editSaving ? "Deleting..." : "Yes, Delete"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Partners Section ─────────────────────────────────────────
 function CategoryPill({ Icon, label, color, bg, border }: { Icon: any; label: string; color: string; bg: string; border: string }) {
   return (
