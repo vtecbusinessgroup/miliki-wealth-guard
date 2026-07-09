@@ -1,3 +1,51 @@
+import { useState, useEffect } from "react";
+import {
+  Plus, ArrowUpRight, Clock, Wallet, Building2, Landmark,
+  PieChart, Sparkles, TrendingUp, BarChart2, ShieldCheck,
+  UserPlus, BookOpen, PlusCircle, MinusCircle, ChevronDown,
+  ChevronUp, Target, Banknote, Pencil, Trash2, Check, X,
+  Eye, EyeOff, TrendingDown,
+} from "lucide-react";
+import { BottomNav } from "./BottomNav";
+import { useAssets, useAddAsset, type Asset } from "@/hooks/useMilikiData";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { AssetModal } from "./modals/AssetModal";
+import {
+  PartnerDetailModal, WaitlistModal,
+  PARTNERS, type PartnerInfo,
+} from "./modals/PartnerModals";
+import { notify } from "@/lib/notify";
+import { supabase } from "@/integrations/supabase/client";
+import { useTheme } from "@/hooks/useTheme";
+
+const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-KE");
+
+const ASSET_CONFIG: Record<string, { icon: any; color: string; bg: string; border: string; gradient: string }> = {
+  Savings:  { icon: Wallet,    color: "#22C55E", bg: "rgba(34,197,94,0.08)",  border: "rgba(34,197,94,0.25)",  gradient: "linear-gradient(135deg, #0A1A0A, #111111)" },
+  Stocks:   { icon: TrendingUp,color: "#D4AF37", bg: "rgba(212,175,55,0.08)", border: "rgba(212,175,55,0.25)", gradient: "linear-gradient(135deg, #1A1200, #111111)" },
+  Sacco:    { icon: Building2, color: "#3B82F6", bg: "rgba(59,130,246,0.08)", border: "rgba(59,130,246,0.25)", gradient: "linear-gradient(135deg, #0A0A1A, #111111)" },
+  "T-Bills":{ icon: Landmark,  color: "#F59E0B", bg: "rgba(245,158,11,0.08)", border: "rgba(245,158,11,0.25)", gradient: "linear-gradient(135deg, #1A1100, #111111)" },
+  Other:    { icon: Sparkles,  color: "#A884FF", bg: "rgba(168,132,255,0.08)",border: "rgba(168,132,255,0.25)",gradient: "linear-gradient(135deg, #0F0A1A, #111111)" },
+};
+
+const BUBBLE_COLORS = ["rgba(212,175,55,0.18)","rgba(34,197,94,0.12)","rgba(168,132,255,0.12)","rgba(59,130,246,0.10)","rgba(245,158,11,0.12)"];
+
+function RisingBubbles() {
+  const bubbles = Array.from({ length: 12 }, (_, i) => ({
+    id: i, left: `${8 + (i * 7.5) % 85}%`,
+    size: 6 + (i * 3) % 14, delay: `${(i * 0.4) % 3}s`,
+    duration: `${3 + (i * 0.5) % 3}s`, color: BUBBLE_COLORS[i % BUBBLE_COLORS.length],
+  }));
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 20, pointerEvents: "none" }}>
+      <style>{`@keyframes rise { 0%{transform:translateY(0) scale(1);opacity:0} 20%{opacity:1} 80%{opacity:0.6} 100%{transform:translateY(-120px) scale(0.6);opacity:0} }`}</style>
+      {bubbles.map((b) => (
+        <div key={b.id} style={{ position: "absolute", bottom: -10, left: b.left, width: b.size, height: b.size, borderRadius: "50%", background: b.color, animation: `rise ${b.duration} ${b.delay} ease-in-out infinite` }} />
+      ))}
+    </div>
+  );
+}
+
 export function PortfolioScreen() {
   useRequireAuth();
   const theme = useTheme();
