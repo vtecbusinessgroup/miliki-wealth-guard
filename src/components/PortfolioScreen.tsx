@@ -160,8 +160,8 @@ export function PortfolioScreen() {
                 }}
               >
                 {visible
-                  ? <EyeOff size={10} color="#D4AF37" />
-                  : <Eye size={10} color="#D4AF37" />}
+  ? <Eye size={10} color="#D4AF37" />
+  : <EyeOff size={10} color="#D4AF37" />}
                 <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 600, letterSpacing: 0.5 }}>
                   {visible ? "HIDE" : "SHOW"}
                 </span>
