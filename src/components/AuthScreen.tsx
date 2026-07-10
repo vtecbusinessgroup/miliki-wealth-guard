@@ -245,7 +245,7 @@ function SignUpForm({
     <div className="flex flex-col" style={{ gap: 12 }}>
       <div>
         <label style={labelStyle}>Full Name</label>
-        <input style={inputStyle} placeholder="e.g. Kevin Inyangala" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <input style={inputStyle} placeholder="e.g. John Doe" value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </div>
       <div>
         <label style={labelStyle}>Email</label>
