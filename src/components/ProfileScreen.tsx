@@ -430,7 +430,7 @@ export function ProfileScreen() {
           </div>
         </div>
         <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 10 }}>MILIKI by VTEC Business Group</p>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version 1.0.0 · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version 1.0.0-RC1 · vtecgroup.co.ke</p>
       </div>
 
       <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
