@@ -830,9 +830,9 @@ function PartnersSection({ theme }: { theme: ReturnType<typeof useTheme> }) {
         </p>
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
           {[
-            { icon: TrendingUp, text: "Money Market Funds — Q3 2026", color: "#22C55E" },
-            { icon: Building2,  text: "I-REITs — Q4 2026",            color: "#A884FF" },
-            { icon: Banknote,   text: "Direct Investing — 2027",       color: "#D4AF37" },
+            { icon: TrendingUp, text: "Money Market Funds — Q3 2027", color: "#22C55E" },
+            { icon: Building2,  text: "I-REITs — Q4 2027",            color: "#A884FF" },
+            { icon: Banknote,   text: "Direct Investing — 2028",       color: "#D4AF37" },
           ].map(({ icon: Icon, text, color }) => (
             <div key={text} style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{
