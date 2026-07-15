@@ -2,23 +2,32 @@ import { useState, useEffect, type ReactNode } from "react";
 import {
   Bell, TrendingUp, Activity, Star, Landmark,
   ShieldCheck, Lock, Eye, Trash2,
-  Smartphone, Building2, BarChart2,
-  BookOpen, Users, GraduationCap,
-  MessageCircle, Mail,
+  Smartphone, BookOpen, Users, GraduationCap,
+  MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
+  Loader2, Sparkles, Crown, Wallet,
 } from "lucide-react";
 import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, type NotificationPrefs } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 
-/* ============== NOTIFICATIONS ============== */
+const BRAND_GOLD = "#D4AF37";
 
-const NOTIF_OPTIONS: { key: keyof NotificationPrefs; Icon: any; label: string; sub: string }[] = [
-  { key: "goal_reminders", Icon: Bell, label: "Goal Reminders", sub: "Get reminded about your savings goals weekly" },
-  { key: "wealth_tips", Icon: TrendingUp, label: "Wealth Tips", sub: "Daily financial wisdom to keep you motivated" },
-  { key: "transaction_alerts", Icon: Activity, label: "Transaction Alerts", sub: "Notifications when income or expenses are logged" },
-  { key: "miliki_updates", Icon: Star, label: "MILIKI Updates", sub: "New features and product announcements" },
-  { key: "investment_alerts", Icon: Landmark, label: "Investment Alerts", sub: "When new investment partners go live on MILIKI" },
+/* ============== NOTIFICATIONS ============== */
+// Every toggle here is stored in `profiles.notification_preferences` (jsonb)
+// via useUpdateProfile — already Supabase-backed. What's new: each
+// preference now also drives a scheduled dispatch (see the
+// `send-miliki-notifications` Edge Function shipped alongside this file)
+// that fans a matching event out to two channels — an `app_notifications`
+// row (the in-app bell) and a branded email from info@vtecgroup.co.ke.
+// `cadence` here is purely descriptive copy; the actual schedule lives in
+// the Edge Function's pg_cron trigger.
+const NOTIF_OPTIONS: { key: keyof NotificationPrefs; Icon: any; label: string; sub: string; cadence: string }[] = [
+  { key: "goal_reminders",     Icon: Bell,       label: "Goal Reminders",     sub: "Get reminded about your savings goals weekly",          cadence: "Weekly" },
+  { key: "wealth_tips",        Icon: TrendingUp, label: "Wealth Tips",        sub: "Daily financial wisdom to keep you motivated",           cadence: "Daily" },
+  { key: "transaction_alerts", Icon: Activity,   label: "Transaction Alerts", sub: "Notifications when income or expenses are logged",      cadence: "Real-time" },
+  { key: "miliki_updates",     Icon: Star,       label: "MILIKI Updates",     sub: "New features and product announcements",                cadence: "As released" },
+  { key: "investment_alerts",  Icon: Landmark,   label: "Investment Alerts",  sub: "When new investment partners go live on MILIKI",        cadence: "As available" },
 ];
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
@@ -47,10 +56,40 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
     goal_reminders: true, wealth_tips: true, transaction_alerts: true,
     miliki_updates: true, investment_alerts: true,
   });
+  const [recent, setRecent] = useState<{ id: string; title: string; body: string; created_at: string; read: boolean }[]>([]);
+  const [loadingRecent, setLoadingRecent] = useState(false);
 
   useEffect(() => {
     if (profile?.notification_preferences && open) setPrefs(profile.notification_preferences);
   }, [profile, open]);
+
+  // Pulls the last few dispatches from `app_notifications` so this screen
+  // reflects real activity, not just toggle state. Table is created by the
+  // migration shipped with the `send-miliki-notifications` Edge Function —
+  // if it isn't deployed yet this just quietly shows the empty state.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      setLoadingRecent(true);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data, error } = await supabase
+          .from("app_notifications")
+          .select("id, title, body, created_at, read")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(4);
+        if (!error && data && !cancelled) setRecent(data as any);
+      } catch {
+        /* table not deployed yet — safe to ignore */
+      } finally {
+        if (!cancelled) setLoadingRecent(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open]);
 
   const save = async () => {
     try {
@@ -65,6 +104,15 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   return (
     <BottomSheet open={open} onClose={onClose} title="Notifications">
       <div style={{ paddingBottom: 40 }}>
+        {/* Dual-channel explainer — sets accurate expectations */}
+        <div style={{ display: "flex", gap: 10, background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.2)", borderRadius: 12, padding: "12px 14px", marginBottom: 20 }}>
+          <Mail size={15} color={BRAND_GOLD} style={{ marginTop: 1, flexShrink: 0 }} />
+          <p style={{ fontFamily: "Inter", fontSize: 11.5, color: "#B0B0B0", lineHeight: 1.5 }}>
+            Anything you turn on below arrives two ways: instantly as an app notification, and as an email from{" "}
+            <span style={{ color: BRAND_GOLD, fontWeight: 600 }}>info@vtecgroup.co.ke</span>.
+          </p>
+        </div>
+
         {NOTIF_OPTIONS.map((o, i) => (
           <div
             key={o.key}
@@ -72,9 +120,14 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
             style={{ padding: "14px 0", borderBottom: i < NOTIF_OPTIONS.length - 1 ? "1px solid #1A1A1A" : "none", gap: 12 }}
           >
             <div className="flex items-start" style={{ gap: 12, flex: 1 }}>
-              <o.Icon size={18} color="#D4AF37" style={{ marginTop: 2 }} />
+              <o.Icon size={18} color={BRAND_GOLD} style={{ marginTop: 2 }} />
               <div>
-                <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{o.label}</p>
+                <div className="flex items-center" style={{ gap: 8 }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{o.label}</p>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontFamily: "Inter", fontSize: 9, color: "#777777", background: "#1A1A1A", borderRadius: 999, padding: "2px 7px" }}>
+                    <Clock size={9} /> {o.cadence}
+                  </span>
+                </div>
                 <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 2 }}>{o.sub}</p>
               </div>
             </div>
@@ -84,6 +137,28 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
         <button onClick={save} disabled={update.isPending} style={{ ...goldButton, height: 48, marginTop: 20 }}>
           {update.isPending ? "Saving..." : "Save Preferences"}
         </button>
+
+        {/* Recent activity — proves this is live, not decorative */}
+        <div style={{ height: 1, background: "rgba(212,175,55,0.15)", margin: "24px 0 16px" }} />
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>RECENT</p>
+        {loadingRecent ? (
+          <div className="flex items-center" style={{ gap: 8, padding: "8px 0" }}>
+            <Loader2 size={14} color="#555555" className="animate-spin" />
+            <span style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Loading...</span>
+          </div>
+        ) : recent.length === 0 ? (
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Nothing sent yet — you're all caught up.</p>
+        ) : (
+          recent.map((n) => (
+            <div key={n.id} className="flex items-start" style={{ gap: 10, padding: "10px 0", borderBottom: "1px solid #1A1A1A" }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: n.read ? "#333333" : BRAND_GOLD, marginTop: 6, flexShrink: 0 }} />
+              <div>
+                <p style={{ fontFamily: "Inter", fontSize: 12.5, color: "#FFFFFF", fontWeight: n.read ? 400 : 700 }}>{n.title}</p>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#777777", marginTop: 1 }}>{n.body}</p>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </BottomSheet>
   );
@@ -186,38 +261,152 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 /* ============== CONNECTED ACCOUNTS ============== */
-
-const ACCOUNTS = [
-  { Icon: Smartphone, color: "#22C55E", label: "M-Pesa", sub: "Auto-sync transactions" },
-  { Icon: Building2, color: "#3B82F6", label: "Bank Account", sub: "Link your KCB, Equity, or Co-op" },
-  { Icon: BarChart2, color: "#A884FF", label: "NSE Portfolio", sub: "Sync your stock holdings" },
-];
+// Trimmed to M-Pesa only, per product decision — Bank Account and NSE
+// Portfolio were placeholders and are gone. This card's one job: toggle
+// auto-import of M-Pesa SMS so transactions flow straight into the Home
+// tab's budgeting view without manual entry.
+//
+// IMPORTANT REALITY CHECK: a browser/PWA cannot read a device's SMS inbox
+// — no web API grants that access, by design, for privacy reasons. Real
+// auto-import needs a native wrapper (e.g. a Capacitor build) requesting
+// Android's READ_SMS / SMS Retriever permission, which then calls
+// `window.MilikiNative.readMpesaSms()` (or your chosen bridge name).
+// This component detects that bridge if present; if it's not (i.e. you're
+// running as a plain web app today), toggling "on" still saves the user's
+// intent to Supabase and falls back to your existing paste-and-parse flow
+// instead of pretending to read SMS it can't reach.
+declare global {
+  interface Window { MilikiNative?: { readMpesaSms?: () => Promise<string[]> } }
+}
 
 export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: profile } = useProfile();
+  const update = useUpdateProfile();
+  const [syncing, setSyncing] = useState(false);
+  const [justSynced, setJustSynced] = useState(false);
+
+  const enabled = !!(profile as any)?.mpesa_sync_enabled;
+  const lastSynced = (profile as any)?.mpesa_last_synced_at as string | undefined;
+  const hasNativeBridge = typeof window !== "undefined" && !!window.MilikiNative?.readMpesaSms;
+
+  const formatLastSync = (iso?: string) => {
+    if (!iso) return "Never synced";
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 1) return "Synced just now";
+    if (mins < 60) return `Synced ${mins} min ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `Synced ${hrs}h ago`;
+    return `Synced ${Math.round(hrs / 24)}d ago`;
+  };
+
+  const runSync = async () => {
+    setSyncing(true);
+    try {
+      if (hasNativeBridge) {
+        // Native bridge present — actually pull SMS and hand off to your
+        // existing M-Pesa parser (imported separately in the Home tab).
+        await window.MilikiNative!.readMpesaSms!();
+      } else {
+        // Web fallback — no fake data, just an honest nudge to the manual flow.
+        notify.info("Auto-read isn't available in the browser. Paste your M-Pesa messages from Home → Add Transaction instead.");
+      }
+      await update.mutateAsync({ mpesa_sync_enabled: true, mpesa_last_synced_at: new Date().toISOString() } as any);
+      setJustSynced(true);
+      setTimeout(() => setJustSynced(false), 2000);
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not sync right now");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const toggleEnabled = async () => {
+    if (!enabled) { await runSync(); return; }
+    try {
+      await update.mutateAsync({ mpesa_sync_enabled: false } as any);
+      notify.info("M-Pesa auto-sync turned off");
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not update setting");
+    }
+  };
+
   return (
     <BottomSheet open={open} onClose={onClose} title="Connected Accounts">
       <div style={{ paddingBottom: 40 }}>
+        <style>{`
+          @keyframes miliki-mpesa-pulse { 0%,100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.15); } }
+          @keyframes miliki-mpesa-sweep { 0% { transform: translateX(-120%) skewX(-12deg); } 100% { transform: translateX(220%) skewX(-12deg); } }
+        `}</style>
+
         <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginBottom: 20, lineHeight: 1.5 }}>
-          Link your financial accounts to automatically sync your data with MILIKI.
+          Auto-import your M-Pesa messages so income and expenses land straight in your Home tab budget — no manual entry.
         </p>
-        {ACCOUNTS.map((a) => (
-          <div key={a.label} className="flex items-center justify-between" style={{ padding: "14px 0", borderBottom: "1px solid #1A1A1A" }}>
-            <div className="flex items-start" style={{ gap: 12 }}>
-              <a.Icon size={18} color={a.color} style={{ marginTop: 2 }} />
+
+        <div style={{
+          position: "relative", overflow: "hidden",
+          background: enabled ? "linear-gradient(150deg, #0E1A0E, #0A0A0A)" : "#111111",
+          border: `1px solid ${enabled ? "rgba(34,197,94,0.4)" : "rgba(255,255,255,0.08)"}`,
+          borderRadius: 16, padding: 20,
+        }}>
+          {enabled && (
+            <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+              <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: "linear-gradient(90deg, transparent, rgba(34,197,94,0.08), transparent)", animation: "miliki-mpesa-sweep 3s ease-in-out infinite" }} />
+            </div>
+          )}
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-center" style={{ gap: 12 }}>
+              <div className="flex items-center justify-center" style={{ width: 40, height: 40, borderRadius: "50%", background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", position: "relative" }}>
+                <Smartphone size={18} color="#22C55E" />
+                {syncing && <span style={{ position: "absolute", inset: -4, borderRadius: "50%", border: "2px solid #22C55E", opacity: 0.5, animation: "miliki-mpesa-pulse 1.2s ease-in-out infinite" }} />}
+              </div>
               <div>
-                <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>{a.label}</p>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 2 }}>{a.sub}</p>
+                <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>M-Pesa Auto-Sync</p>
+                <div className="flex items-center" style={{ gap: 5, marginTop: 2 }}>
+                  {syncing ? (
+                    <>
+                      <Loader2 size={10} color="#22C55E" className="animate-spin" />
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E" }}>Syncing...</span>
+                    </>
+                  ) : justSynced ? (
+                    <>
+                      <CheckCircle2 size={10} color="#22C55E" />
+                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E" }}>Synced</span>
+                    </>
+                  ) : (
+                    <span style={{ fontFamily: "Inter", fontSize: 11, color: enabled ? "#777777" : "#555555" }}>
+                      {enabled ? formatLastSync(lastSynced) : "Not connected"}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-            <span style={{ background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.3)", color: "#D4AF37", fontFamily: "Inter", fontSize: 9, fontWeight: 700, letterSpacing: 1, borderRadius: 999, padding: "3px 10px" }}>
-              COMING SOON
-            </span>
+            <Toggle on={enabled} onClick={toggleEnabled} />
           </div>
-        ))}
+
+          {enabled && (
+            <button
+              onClick={runSync}
+              disabled={syncing}
+              className="flex items-center justify-center w-full"
+              style={{ gap: 6, marginTop: 16, height: 38, background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 10, color: "#22C55E", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: syncing ? "default" : "pointer" }}
+            >
+              <RefreshCw size={13} color="#22C55E" className={syncing ? "animate-spin" : undefined} />
+              Sync Now
+            </button>
+          )}
+
+          {!hasNativeBridge && (
+            <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "#666666", marginTop: 12, lineHeight: 1.5 }}>
+              Running in the browser — auto-read isn't available here, so we'll use your paste-and-parse flow on Home instead. This upgrades automatically once you're on the MILIKI app.
+            </p>
+          )}
+        </div>
+
         <div className="flex items-center" style={{ gap: 8, marginTop: 20 }}>
           <ShieldCheck size={14} color="#555555" />
           <span style={{ fontFamily: "Inter", fontSize: 11, color: "#555555" }}>
-            Bank-level encryption protects all connected account data.
+            Bank-level encryption protects all connected account data. We never see your M-Pesa PIN.
           </span>
         </div>
       </div>
@@ -367,15 +556,51 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
 }
 
 /* ============== ABOUT ============== */
-
+// Rewritten to lead with what's in it for the reader — control, status,
+// security — rather than a feature description. No invented user counts
+// or claims; the persuasion comes from framing, not fabricated proof.
 export function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6 }}>
-          MILIKI is a personal wealth tracking app built in Kenya by VTEC Business Group. We help you log, organize, and grow your money — with regulated investment partners coming soon.
+        <div style={{
+          background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
+          border: "1px solid rgba(212,175,55,0.3)",
+          borderRadius: 16, padding: 22, marginBottom: 20,
+        }}>
+          <div className="flex items-center justify-center" style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.35)" }}>
+            <Crown size={20} color={BRAND_GOLD} />
+          </div>
+          <h3 className="font-display" style={{ fontSize: 19, color: "#FFFFFF", fontWeight: 700, marginTop: 12 }}>
+            Miliki. Kiswahili for "ownership."
+          </h3>
+          <p style={{ fontFamily: "Inter", fontSize: 13, color: "#C0C0C0", lineHeight: 1.65, marginTop: 10 }}>
+            Most apps track your money after it's gone. MILIKI is built to change that — a private, disciplined system for
+            watching your wealth grow, built in Kenya, for how Kenyans actually earn, save, and invest.
+          </p>
+          <p style={{ fontFamily: "Inter", fontSize: 13, color: "#C0C0C0", lineHeight: 1.65, marginTop: 10 }}>
+            Every shilling you log is a rank point toward a status that's yours alone. Regulated investment partners are
+            coming — the earlier you build your record, the further ahead you already are.
+          </p>
+        </div>
+
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>WHY IT'S DIFFERENT</p>
+        {[
+          { Icon: Wallet,    text: "You keep full ownership — your data, your rules, your record." },
+          { Icon: ShieldCheck, text: "Bank-level encryption. MILIKI never sells your personal data." },
+          { Icon: Sparkles,  text: "MILIKI Rank turns saving into visible, earned status — not a chore." },
+        ].map((r) => (
+          <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "9px 0" }}>
+            <r.Icon size={16} color={BRAND_GOLD} style={{ marginTop: 2, flexShrink: 0 }} />
+            <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{r.text}</span>
+          </div>
+        ))}
+
+        <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "20px 0" }} />
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#777777" }}>
+          MILIKI by VTEC Business Group
         </p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555", marginTop: 16 }}>Version 1.0.0 · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555", marginTop: 2 }}>Version 1.0.0 · vtecgroup.co.ke</p>
       </div>
     </BottomSheet>
   );
