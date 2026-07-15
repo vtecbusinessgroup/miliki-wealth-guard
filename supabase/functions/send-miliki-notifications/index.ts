@@ -13,20 +13,20 @@
 // Both modes write a row to app_notifications (in-app bell) and send a
 // branded email from info@vtecgroup.co.ke via Resend.
 //
-// AUTH — this function is deployed with verify_jwt = false because
-// callers are Postgres triggers / pg_cron, not logged-in users, so
-// there's no user JWT to check. Instead every request must carry:
-//   x-miliki-secret: <MILIKI_TRIGGER_SECRET>
-// which must match the Edge Function secret of the same name — the
-// database-side value lives in Supabase Vault ('miliki_trigger_secret'),
-// already set by the migration. Set the matching function secret
-// yourself (see deployment notes at the bottom of this file).
+// AUTH — this function is deployed with verify_jwt = true. Callers (the
+// Postgres trigger on transactions, and the two pg_cron jobs) authenticate
+// with the project's own anon key as a Bearer token — Supabase's gateway
+// validates that JWT before this code ever runs, so no custom secret
+// needs to be provisioned or kept in sync by hand. The anon key is
+// stored in Supabase Vault ('miliki_anon_key') and the database
+// migration already wires it into every call.
 //
-// SECRETS TO SET (Supabase -> Edge Functions -> Secrets):
-//   RESEND_API_KEY        - from resend.com, domain vtecgroup.co.ke verified
-//   MILIKI_TRIGGER_SECRET - must exactly match the value stored in
-//                            Vault under 'miliki_trigger_secret'
-//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY - usually auto-injected
+// ONE SECRET LEFT TO SET (Supabase -> Edge Functions -> Secrets):
+//   RESEND_API_KEY - from resend.com, with the vtecgroup.co.ke domain
+//                     verified so mail can legitimately come from
+//                     info@vtecgroup.co.ke. Without it, notifications
+//                     still land in-app; only the email leg is skipped.
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY - auto-injected by Supabase
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -119,12 +119,10 @@ async function sendEmail(to: string, subject: string, html: string, apiKey: stri
 
 Deno.serve(async (req) => {
   try {
-    const expected = Deno.env.get("MILIKI_TRIGGER_SECRET");
-    const provided = req.headers.get("x-miliki-secret");
-    if (!expected || !provided || provided !== expected) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
-    }
-
+    // Auth is handled by the platform gateway (verify_jwt = true below /
+    // in deployment config) — any caller here already presented a valid
+    // Supabase JWT (the project anon key, sent by the DB trigger / cron
+    // job, or a logged-in user's session token).
     const payload = await req.json();
     const category: Category = payload.category;
     if (!category || !TEMPLATES[category]) {
