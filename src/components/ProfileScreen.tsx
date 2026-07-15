@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
   Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut,
-  Crown, Sun, Moon, Flame, ChevronUp,
+  Crown, Sun, Moon, Flame, ChevronUp, Sparkles,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,9 +17,17 @@ import {
 } from "./modals/SettingsModals";
 import { BiometricEnroll } from "./auth/BiometricEnroll";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
-import { PLAN_MAX_RANK } from "./SubscriptionScreen";
+import {
+  BRAND_GOLD, PLAN_RANK_MAP,
+  CelebrationModal, consumePendingCelebration,
+} from "./SubscriptionScreen";
 
 // ── Plan → rank config ────────────────────────────────────────
+// Rank now maps 1:1 to the PAID plan (see PLAN_RANK_MAP in
+// SubscriptionScreen) — a Starter-plan user is always shown as
+// "Starter" here, never nudged up a tier by goal/savings activity
+// alone. That upside is still real, but it's framed as "qualified to
+// upgrade" rather than a silent, unrealistic rank bump.
 const ALL_RANKS = ["Starter", "Wealth Builder", "Investor", "Financial Free"];
 
 const PLAN_LABEL: Record<string, string> = {
@@ -29,8 +37,12 @@ const PLAN_LABEL: Record<string, string> = {
   financial_free: "Financial Free Plan",
 };
 
+// Tier accents — used ONLY by the dedicated MILIKI Status card below,
+// which is the one place plan identity is meant to visually diverge.
+// Every other card (profile header, rank card, edit button) stays on
+// brand gold so the app reads as premium and consistent at every tier.
 const PLAN_COLOR: Record<string, string> = {
-  starter:        "#888888",
+  starter:        "#C0A868",
   wealth_builder: "#C09040",
   investor:       "#A0A8B0",
   financial_free: "#D4AF37",
@@ -131,6 +143,68 @@ function useStreak(transactions: any[]) {
   return streak;
 }
 
+// ── MILIKI Status card ────────────────────────────────────────
+// The one section where plan tier is meant to visually diverge — a
+// membership-card metaphor so an upgrade is something you can point to
+// on your own profile, not just a longer feature list somewhere else.
+const STATUS_COPY: Record<string, { tag: string; note: string; shimmer: boolean }> = {
+  starter:        { tag: "MEMBER",                    note: "Building your wealth foundation.",                    shimmer: false },
+  wealth_builder: { tag: "WEALTH BUILDER MEMBER",      note: "Recognized for consistent, disciplined saving.",     shimmer: false },
+  investor:       { tag: "INVESTOR · PRIORITY ACCESS", note: "Full portfolio access. Priority, always.",           shimmer: true  },
+  financial_free: { tag: "FINANCIAL FREE · ELITE",     note: "MILIKI's highest rank. Elite status, held.",         shimmer: true  },
+};
+
+function MilikiStatusCard({ plan, planColor, joinDate }: { plan: string; planColor: string; joinDate: string }) {
+  const navigate = useNavigate();
+  const copy = STATUS_COPY[plan] ?? STATUS_COPY.starter;
+  const isElite = plan === "financial_free";
+
+  return (
+    <div className="px-5" style={{ marginTop: 16 }}>
+      <style>{`
+        @keyframes miliki-card-shimmer {
+          0%   { transform: translateX(-130%) skewX(-12deg); }
+          100% { transform: translateX(230%) skewX(-12deg); }
+        }
+      `}</style>
+      <div style={{
+        position: "relative", overflow: "hidden",
+        background: isElite
+          ? "linear-gradient(150deg, #201C02, #0A0A0A 60%, #050500)"
+          : "linear-gradient(150deg, #14120A, #0A0A0A)",
+        border: `1px solid ${planColor}66`,
+        borderRadius: 18, padding: "18px 20px",
+        boxShadow: isElite ? `0 0 28px ${planColor}22` : "none",
+      }}>
+        {copy.shimmer && (
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+            <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${planColor}22, transparent)`, animation: "miliki-card-shimmer 3.2s ease-in-out infinite" }} />
+          </div>
+        )}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <Sparkles size={14} color={planColor} />
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>MILIKI STATUS</span>
+          </div>
+          <span style={{ fontFamily: "Inter", fontSize: 9, color: planColor, letterSpacing: 1 }}>{joinDate}</span>
+        </div>
+        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: planColor, marginTop: 10, letterSpacing: 0.5 }}>
+          {copy.tag}
+        </p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
+          {copy.note}
+        </p>
+        {plan !== "financial_free" && (
+          <button onClick={() => navigate({ to: "/subscription" })} style={{ marginTop: 12, background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: planColor, fontWeight: 700 }}>Elevate your status</span>
+            <ChevronRight size={12} color={planColor} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ProfileScreen() {
   useRequireAuth();
   const navigate = useNavigate();
@@ -145,33 +219,34 @@ export function ProfileScreen() {
   const initial    = fullName[0]?.toUpperCase() ?? "M";
   const plan       = profile?.plan ?? "starter";
   const joinDate   = formatJoinDate(profile?.created_at);
-  const planColor  = PLAN_COLOR[plan] ?? "#D4AF37";
+  const planColor  = PLAN_COLOR[plan] ?? BRAND_GOLD;
   const planLabel  = PLAN_LABEL[plan] ?? "Starter Plan";
 
-  // Rank derived from plan (auto-updates when plan changes)
-  const maxRankForPlan = PLAN_MAX_RANK[plan] ?? "Wealth Builder";
-  const activeGoals    = goals.filter((g) => g.status === "active").length;
-  const totalSaved     = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
-  const income         = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
-  const expense        = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
-
-  // Determine current rank based on plan AND achievements
-  const determineRank = (): string => {
-    if (plan === "financial_free") return "Financial Free";
-    if (plan === "investor")       return totalSaved >= 50000 ? "Financial Free" : "Investor";
-    if (plan === "wealth_builder") return totalSaved >= 10000 ? "Investor" : "Wealth Builder";
-    // starter
-    return activeGoals >= 1 ? "Wealth Builder" : "Starter";
-  };
-  const rank = determineRank();
+  // Rank is a direct reflection of the paid plan — realistic and honest.
+  const rank            = PLAN_RANK_MAP[plan] ?? "Starter";
+  const currentRankIdx  = ALL_RANKS.indexOf(rank);
+  const activeGoals     = goals.filter((g) => g.status === "active").length;
+  const totalSaved      = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
+  const income          = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+  const expense         = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
 
   // Live streak from transaction history
   const streak = useStreak(txns);
 
-  // Rank progress
+  // Progress toward the NEXT rank — this is an upgrade nudge, not a rank
+  // change. Hitting 100% means "you've earned it, go claim it."
   const req = RANK_REQUIREMENTS[rank] ?? RANK_REQUIREMENTS["Starter"];
   const progressValue = req.metric === "goals" ? activeGoals : req.metric === "savings" ? totalSaved : 1;
   const progressPct   = req.target > 0 ? Math.min(100, Math.round((progressValue / req.target) * 100)) : 100;
+  const nextRank       = ALL_RANKS[currentRankIdx + 1];
+  const qualifiesToClaim = progressPct >= 100 && !!nextRank;
+
+  // Pick up a celebration queued by SubscriptionScreen after a plan change
+  const [celebratingPlan, setCelebratingPlan] = useState<string | null>(null);
+  useEffect(() => {
+    const pending = consumePendingCelebration();
+    if (pending) setCelebratingPlan(pending);
+  }, []);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -190,34 +265,34 @@ export function ProfileScreen() {
       <div className="px-5" style={{ marginTop: 16 }}>
         <div className="flex flex-col items-center text-center" style={{
           background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
-          border: `1px solid ${planColor}55`,
+          border: `1px solid ${BRAND_GOLD}55`,
           borderRadius: 20, padding: 24,
-          boxShadow: `0 4px 24px ${planColor}15`,
+          boxShadow: `0 4px 24px ${BRAND_GOLD}15`,
         }}>
           {/* Avatar */}
           <div style={{ position: "relative", width: 72, height: 72 }}>
             <div className="flex items-center justify-center font-display text-white" style={{
               width: 72, height: 72, borderRadius: "50%",
-              background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : `linear-gradient(135deg, ${planColor}, ${planColor}99)`,
+              background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : `linear-gradient(135deg, ${BRAND_GOLD}, #A8860C)`,
               fontSize: 28, fontWeight: 700,
             }}>
               {!profile?.avatar_url && initial}
             </div>
-            <div className="flex items-center justify-center" style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: "#D4AF37", border: "2px solid #0A0A0A" }}>
+            <div className="flex items-center justify-center" style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: BRAND_GOLD, border: "2px solid #0A0A0A" }}>
               <Camera size={10} color="#000000" />
             </div>
           </div>
 
           <h2 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700, marginTop: 12 }}>{fullName}</h2>
 
-          {/* Plan badge — dynamically colored */}
+          {/* Plan badge — always brand gold; tier identity lives in the MILIKI Status card below */}
           <span style={{
             display: "inline-block",
-            background: `${planColor}18`,
-            border: `1px solid ${planColor}55`,
+            background: `${BRAND_GOLD}18`,
+            border: `1px solid ${BRAND_GOLD}55`,
             borderRadius: 999, padding: "3px 12px",
             fontFamily: "Inter", fontSize: 10,
-            color: planColor, letterSpacing: 1, marginTop: 6,
+            color: BRAND_GOLD, letterSpacing: 1, marginTop: 6,
           }}>
             ✦ {planLabel.toUpperCase()}
           </span>
@@ -246,40 +321,45 @@ export function ProfileScreen() {
             ))}
           </div>
 
-          <button onClick={() => setEditOpen(true)} style={{ marginTop: 20, border: `1px solid ${planColor}`, color: planColor, fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8, padding: "8px 24px", background: "transparent", cursor: "pointer" }}>
+          <button onClick={() => setEditOpen(true)} style={{ marginTop: 20, border: `1px solid ${BRAND_GOLD}`, color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8, padding: "8px 24px", background: "transparent", cursor: "pointer" }}>
             Edit Profile
           </button>
         </div>
       </div>
 
-      {/* ── Rank card — connected to plan ───────────────── */}
+      {/* ── MILIKI Status card — the one place plan identity is meant to
+          visually diverge. Distinct motif per tier so an upgrade is
+          immediately, visibly "spottable" on your own profile. ────── */}
+      <MilikiStatusCard plan={plan} planColor={planColor} joinDate={joinDate} />
+
+      {/* ── Rank card — realistic, tied to the paid plan ─── */}
       <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{ background: "#111111", border: `1px solid ${planColor}33`, borderRadius: 16, padding: 20 }}>
+        <div style={{ background: "#111111", border: `1px solid ${BRAND_GOLD}33`, borderRadius: 16, padding: 20 }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
             <div className="flex items-center" style={{ gap: 8 }}>
-              <Shield size={18} color={planColor} />
+              <Shield size={18} color={BRAND_GOLD} />
               <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>YOUR MILIKI RANK</span>
             </div>
             {/* Tap to upgrade hint */}
             {plan !== "financial_free" && (
               <button onClick={() => navigate({ to: "/subscription" })} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 3 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: planColor }}>Upgrade</span>
-                <ChevronRight size={11} color={planColor} />
+                <span style={{ fontFamily: "Inter", fontSize: 10, color: BRAND_GOLD }}>Upgrade</span>
+                <ChevronRight size={11} color={BRAND_GOLD} />
               </button>
             )}
           </div>
 
-          <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: planColor, marginTop: 8 }}>{rank}</p>
+          <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: BRAND_GOLD, marginTop: 8 }}>{rank}</p>
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.5, marginTop: 4 }}>
             {RANK_DESC[rank]}
           </p>
 
-          {/* Progress bar */}
+          {/* Progress bar — an upgrade nudge, not a rank change */}
           {rank !== "Financial Free" && (
             <>
               <div className="flex items-center justify-between" style={{ marginTop: 16 }}>
                 <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{req.label}</span>
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: planColor }}>
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: BRAND_GOLD }}>
                   {req.metric === "goals"
                     ? `${progressValue} / ${req.target} goals`
                     : req.metric === "savings"
@@ -288,7 +368,7 @@ export function ProfileScreen() {
                 </span>
               </div>
               <div style={{ height: 6, background: "#2A2A2A", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
-                <div style={{ width: `${progressPct}%`, height: "100%", background: `linear-gradient(90deg, ${planColor}, ${planColor}99)`, transition: "width 0.8s ease" }} />
+                <div style={{ width: `${progressPct}%`, height: "100%", background: `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`, transition: "width 0.8s ease" }} />
               </div>
             </>
           )}
@@ -297,12 +377,12 @@ export function ProfileScreen() {
           <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
             {ALL_RANKS.map((r) => {
               const isCurrent = r === rank;
-              const isLocked  = ALL_RANKS.indexOf(r) > ALL_RANKS.indexOf(maxRankForPlan);
+              const isLocked  = ALL_RANKS.indexOf(r) > currentRankIdx;
               return (
                 <div key={r} className="flex items-center justify-between">
                   <div className="flex items-center" style={{ gap: 10 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: isCurrent ? planColor : "transparent", border: isCurrent ? "none" : "1px solid #333333", display: "inline-block" }} />
-                    <span style={{ fontFamily: "Inter", fontSize: 12, color: isCurrent ? planColor : isLocked ? "#333333" : "#555555", fontWeight: isCurrent ? 700 : 400 }}>{r}</span>
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: isCurrent ? BRAND_GOLD : !isLocked ? `${BRAND_GOLD}88` : "transparent", border: isCurrent || !isLocked ? "none" : "1px solid #333333", display: "inline-block" }} />
+                    <span style={{ fontFamily: "Inter", fontSize: 12, color: isCurrent ? BRAND_GOLD : isLocked ? "#333333" : "#999999", fontWeight: isCurrent ? 700 : 400 }}>{r}</span>
                   </div>
                   {isLocked && (
                     <span style={{ fontFamily: "Inter", fontSize: 9, color: "#444", background: "#1A1A1A", borderRadius: 999, padding: "2px 8px" }}>
@@ -314,20 +394,38 @@ export function ProfileScreen() {
             })}
           </div>
 
-          {/* Plan upgrade CTA if not on top plan */}
-          {plan !== "financial_free" && (
+          {/* Claim-your-rank CTA once the achievement target is hit */}
+          {qualifiesToClaim && (
             <button
               onClick={() => navigate({ to: "/subscription" })}
               style={{
-                width: "100%", marginTop: 16, height: 40, borderRadius: 10,
-                background: `${planColor}15`,
-                border: `1px solid ${planColor}40`,
-                color: planColor, fontFamily: "Inter", fontSize: 12,
+                width: "100%", marginTop: 16, height: 44, borderRadius: 10,
+                background: `linear-gradient(135deg, ${BRAND_GOLD}22, ${BRAND_GOLD}10)`,
+                border: `1px solid ${BRAND_GOLD}`,
+                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
                 fontWeight: 700, cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
               }}
             >
-              <Crown size={13} color={planColor} />
+              <Sparkles size={13} color={BRAND_GOLD} />
+              You've earned {nextRank} — Upgrade to claim it
+            </button>
+          )}
+
+          {/* Standard plan upgrade CTA if not on top plan */}
+          {plan !== "financial_free" && !qualifiesToClaim && (
+            <button
+              onClick={() => navigate({ to: "/subscription" })}
+              style={{
+                width: "100%", marginTop: 16, height: 40, borderRadius: 10,
+                background: `${BRAND_GOLD}15`,
+                border: `1px solid ${BRAND_GOLD}40`,
+                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
+                fontWeight: 700, cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <Crown size={13} color={BRAND_GOLD} />
               Upgrade Plan to Unlock More Ranks
             </button>
           )}
@@ -440,6 +538,7 @@ export function ProfileScreen() {
       <EducationModal open={openModal === "education"} onClose={() => setOpenModal(null)} />
       <HelpModal open={openModal === "help"} onClose={() => setOpenModal(null)} />
       <AboutModal open={openModal === "about"} onClose={() => setOpenModal(null)} />
+      <CelebrationModal planKey={celebratingPlan} onDone={() => setCelebratingPlan(null)} />
       <BottomNav />
     </div>
   );
