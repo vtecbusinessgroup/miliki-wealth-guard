@@ -1,33 +1,32 @@
 // Supabase Edge Function: send-miliki-notifications
 //
-// WHAT THIS DOES
-// One invocation = one notification category (goal_reminders, wealth_tips,
-// transaction_alerts, miliki_updates, investment_alerts). It:
-//   1. Finds users with that category enabled in profiles.notification_preferences
-//   2. Writes a row to app_notifications (powers the in-app bell + the
-//      "Recent" list in NotificationsModal)
-//   3. Emails them from info@vtecgroup.co.ke with a branded HTML template
+// TWO CALL MODES
+//   1. Batch (from pg_cron, see the `realtime_notification_dispatch`
+//      migration):      { "category": "wealth_tips" }
+//      → dispatches to every user with that category enabled.
+//   2. Real-time (from a Postgres trigger on public.transactions):
+//      { "mode": "realtime", "category": "transaction_alerts",
+//        "user_id": "...", "context": { "type", "amount", "category" } }
+//      → dispatches to exactly one user, instantly, with the actual
+//        transaction details baked into the message.
 //
-// SCHEDULING
-// Call this once per category on its own cadence via pg_cron + pg_net
-// (see migration_notifications_mpesa.sql). e.g.
-//   wealth_tips        → daily
-//   goal_reminders      → weekly
-//   transaction_alerts  → NOT this function — fire it inline from the
-//                          transaction-insert path instead, since it's
-//                          "real-time" by definition, not a scheduled batch.
+// Both modes write a row to app_notifications (in-app bell) and send a
+// branded email from info@vtecgroup.co.ke via Resend.
 //
-// EMAIL PROVIDER — ASSUMPTION FLAGGED
-// This uses Resend (resend.com) because it's the simplest fit for a Deno
-// edge function and verifies a custom domain (vtecgroup.co.ke) easily so
-// mail can legitimately come "from info@vtecgroup.co.ke". Swap the
-// `sendEmail()` body for SendGrid/Postmark/SES if you're already using
-// one of those — everything else in this file stays the same.
+// AUTH — this function is deployed with verify_jwt = false because
+// callers are Postgres triggers / pg_cron, not logged-in users, so
+// there's no user JWT to check. Instead every request must carry:
+//   x-miliki-secret: <MILIKI_TRIGGER_SECRET>
+// which must match the Edge Function secret of the same name — the
+// database-side value lives in Supabase Vault ('miliki_trigger_secret'),
+// already set by the migration. Set the matching function secret
+// yourself (see deployment notes at the bottom of this file).
 //
-// SECRETS TO SET (Supabase → Edge Functions → Secrets):
-//   RESEND_API_KEY
-//   SUPABASE_SERVICE_ROLE_KEY
-//   SUPABASE_URL
+// SECRETS TO SET (Supabase -> Edge Functions -> Secrets):
+//   RESEND_API_KEY        - from resend.com, domain vtecgroup.co.ke verified
+//   MILIKI_TRIGGER_SECRET - must exactly match the value stored in
+//                            Vault under 'miliki_trigger_secret'
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY - usually auto-injected
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -36,7 +35,15 @@ const FROM_ADDRESS = "MILIKI by VTEC <info@vtecgroup.co.ke>";
 
 type Category = "goal_reminders" | "wealth_tips" | "transaction_alerts" | "miliki_updates" | "investment_alerts";
 
-const TEMPLATES: Record<Category, { subject: string; title: string; body: (name: string) => string; cta: string; ctaUrl: string }> = {
+type TxnContext = { type?: string; amount?: number; category?: string };
+
+const TEMPLATES: Record<Category, {
+  subject: string;
+  title: string;
+  body: (name: string, ctx?: TxnContext) => string;
+  cta: string;
+  ctaUrl: string;
+}> = {
   goal_reminders: {
     subject: "Your MILIKI goals are waiting on you",
     title: "A quick nudge toward your goal",
@@ -52,9 +59,14 @@ const TEMPLATES: Record<Category, { subject: string; title: string; body: (name:
     ctaUrl: "https://miliki.vtecgroup.co.ke/home",
   },
   transaction_alerts: {
-    subject: "A transaction was just logged on MILIKI",
+    subject: "Transaction logged on MILIKI",
     title: "Transaction logged",
-    body: (name) => `Hi ${name}, a new income or expense was just recorded on your account.`,
+    body: (name, ctx) => {
+      const kind = ctx?.type === "income" ? "Income" : "Expense";
+      const amt = typeof ctx?.amount === "number" ? `KES ${ctx.amount.toLocaleString()}` : "An amount";
+      const cat = ctx?.category ? ` (${ctx.category})` : "";
+      return `Hi ${name}, ${amt} was just logged as ${kind.toLowerCase()}${cat}. Your Home tab budget has been updated.`;
+    },
     cta: "View transaction",
     ctaUrl: "https://miliki.vtecgroup.co.ke/home",
   },
@@ -107,7 +119,14 @@ async function sendEmail(to: string, subject: string, html: string, apiKey: stri
 
 Deno.serve(async (req) => {
   try {
-    const { category } = (await req.json()) as { category: Category };
+    const expected = Deno.env.get("MILIKI_TRIGGER_SECRET");
+    const provided = req.headers.get("x-miliki-secret");
+    if (!expected || !provided || provided !== expected) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    }
+
+    const payload = await req.json();
+    const category: Category = payload.category;
     if (!category || !TEMPLATES[category]) {
       return new Response(JSON.stringify({ error: "Unknown or missing category" }), { status: 400 });
     }
@@ -116,44 +135,57 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const resendKey = Deno.env.get("RESEND_API_KEY")!;
-
-    // Only users with this category on. `notification_preferences` is jsonb,
-    // e.g. {"goal_reminders": true, "wealth_tips": false, ...}
-    const { data: profiles, error } = await supabase
-      .from("profiles")
-      .select("id, full_name, email, notification_preferences")
-      .eq(`notification_preferences->>${category}`, "true");
-
-    if (error) throw error;
-
+    const resendKey = Deno.env.get("RESEND_API_KEY");
     const tpl = TEMPLATES[category];
+
+    let profiles: { id: string; full_name: string | null; email: string | null }[] = [];
+    if (payload.mode === "realtime" && payload.user_id) {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, email")
+        .eq("id", payload.user_id)
+        .single();
+      if (error) throw error;
+      profiles = data ? [data] : [];
+    } else {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, notification_preferences")
+        .eq(`notification_preferences->>${category}`, "true");
+      if (error) throw error;
+      profiles = data ?? [];
+    }
+
     let sent = 0;
-
-    for (const p of profiles ?? []) {
+    for (const p of profiles) {
       const name = p.full_name?.split(" ")[0] || "there";
-      const bodyText = tpl.body(name);
+      const bodyText = tpl.body(name, payload.context);
 
-      // 1) In-app notification
       await supabase.from("app_notifications").insert({
         user_id: p.id,
         category,
         title: tpl.title,
         body: bodyText,
+        email_sent: false,
       });
 
-      // 2) Branded email
-      if (p.email) {
+      if (p.email && resendKey) {
         try {
           await sendEmail(p.email, tpl.subject, emailHtml(tpl.title, bodyText, tpl.cta, tpl.ctaUrl), resendKey);
           sent++;
+          await supabase.from("app_notifications")
+            .update({ email_sent: true })
+            .eq("user_id", p.id).eq("category", category)
+            .order("created_at", { ascending: false }).limit(1);
         } catch (e) {
           console.error(`Email failed for ${p.id}:`, e);
         }
+      } else if (!resendKey) {
+        console.error("RESEND_API_KEY not set - in-app notification written, email skipped.");
       }
     }
 
-    return new Response(JSON.stringify({ category, recipients: profiles?.length ?? 0, emailsSent: sent }), {
+    return new Response(JSON.stringify({ category, mode: payload.mode ?? "batch", recipients: profiles.length, emailsSent: sent }), {
       headers: { "Content-Type": "application/json" },
     });
   } catch (e) {
