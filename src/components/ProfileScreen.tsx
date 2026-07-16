@@ -21,6 +21,7 @@ import {
   BRAND_GOLD, PLAN_RANK_MAP,
   CelebrationModal, consumePendingCelebration,
 } from "./SubscriptionScreen";
+import { APP_VERSION } from "@/lib/version";
 
 // ── Plan → rank config ────────────────────────────────────────
 // Rank now maps 1:1 to the PAID plan (see PLAN_RANK_MAP in
@@ -53,7 +54,7 @@ const RANK_REQUIREMENTS: Record<string, { label: string; metric: string; target:
   "Starter":       { label: "Progress to Wealth Builder", metric: "goals",   target: 1 },
   "Wealth Builder":{ label: "Progress to Investor",       metric: "savings", target: 10000 },
   "Investor":      { label: "Progress to Financial Free", metric: "savings", target: 50000 },
-  "Financial Free":{ label: "Financial Free — Max Rank",  metric: "none",    target: 1 },
+  "Financial Free":{ label: "Financial Free (Max Rank)",  metric: "none",    target: 1 },
 };
 
 // ── Rank descriptions ─────────────────────────────────────────
@@ -408,7 +409,7 @@ export function ProfileScreen() {
               }}
             >
               <Sparkles size={13} color={BRAND_GOLD} />
-              You've earned {nextRank} — Upgrade to claim it
+              You've earned {nextRank}. Upgrade to claim it
             </button>
           )}
 
@@ -528,7 +529,7 @@ export function ProfileScreen() {
           </div>
         </div>
         <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 10 }}>MILIKI by VTEC Business Group</p>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version 1.0.0-RC1 · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
       </div>
 
       <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
