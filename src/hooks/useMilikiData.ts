@@ -51,10 +51,15 @@ export type Profile = {
   phone: string | null;
   id_number: string | null;
   avatar_url: string | null;
+  email: string | null;
   plan: string;
   rank: string;
   streak: number;
   notification_preferences: NotificationPrefs;
+  mpesa_sync_enabled: boolean;
+  mpesa_last_synced_at: string | null;
+  deletion_requested_at: string | null;
+  scheduled_deletion_at: string | null;
   created_at: string;
 };
 
@@ -64,7 +69,7 @@ export function useProfile() {
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Profile | null> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", user!.id)
@@ -81,7 +86,7 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: async (patch: Partial<Profile>) => {
       if (!user) throw new Error("Not signed in");
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("profiles")
         .update(patch)
         .eq("id", user.id);
@@ -185,7 +190,7 @@ export function useAddRecurring() {
       day_of_month?: number;
     }) => {
       if (!user) throw new Error("Not signed in");
-      const { error } = await (supabase as any).from("recurring_transactions").insert({
+      const { error } = await supabase.from("recurring_transactions").insert({
         user_id: user.id,
         day_of_month: input.day_of_month ?? 1,
         ...input,
@@ -203,7 +208,7 @@ export function useAddWaitlist() {
       partner_name: string;
       interest_type: string;
     }) => {
-      const { error } = await (supabase as any).from("waitlist").insert({
+      const { error } = await supabase.from("waitlist").insert({
         user_id: user?.id ?? null,
         ...input,
       });
@@ -217,7 +222,7 @@ export function useRecordTermsAcceptance() {
   return useMutation({
     mutationFn: async () => {
       if (!user) return;
-      await (supabase as any).from("terms_acceptance").insert({
+      await supabase.from("terms_acceptance").insert({
         user_id: user.id,
         version: "2026-06",
       });
