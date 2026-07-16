@@ -1,16 +1,18 @@
 import { useState, useEffect, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Bell, TrendingUp, Activity, Star, Landmark,
   ShieldCheck, Lock, Eye, Trash2,
   Smartphone, BookOpen, Users, GraduationCap,
   MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
-  Loader2, Sparkles, Crown, Wallet,
+  Loader2, Sparkles, Crown, Wallet, AlertTriangle, X,
 } from "lucide-react";
 import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, type NotificationPrefs } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { APP_VERSION } from "@/lib/version";
+import { CodeInput } from "../auth/CodeInput";
 
 const BRAND_GOLD = "#D4AF37";
 
@@ -171,11 +173,19 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
 /* ============== SECURITY ============== */
 
 export function SecurityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const navigate = useNavigate();
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
-  const [showDelete, setShowDelete] = useState(false);
+
+  // Delete-account flow: warning -> code sent -> confirmed (locked out)
+  type DeleteStep = "idle" | "warning" | "code" | "done";
+  const [deleteStep, setDeleteStep] = useState<DeleteStep>("idle");
+  const [sendingCode, setSendingCode] = useState(false);
+  const [verifyingCode, setVerifyingCode] = useState(false);
+  const [maskedTarget, setMaskedTarget] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
 
   const updatePassword = async () => {
     if (next.length < 8) return notify.warning("New password must be at least 8 characters");
@@ -190,6 +200,43 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
       notify.warning(e.message ?? "Could not update password");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const requestDeletion = async () => {
+    setSendingCode(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("account-security", {
+        body: { action: "request_deletion" },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setMaskedTarget(data.target_email);
+      setDeleteStep("code");
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not start deletion");
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  const confirmDeletion = async (code: string) => {
+    setVerifyingCode(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("account-security", {
+        body: { action: "confirm_deletion", code },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setScheduledDate(new Date(data.scheduled_deletion_at).toDateString());
+      setDeleteStep("done");
+      // The account is now banned server-side. End the local session too
+      // so nothing in the app keeps acting as if the user is signed in.
+      await supabase.auth.signOut();
+    } catch (e: any) {
+      notify.warning(e.message ?? "Incorrect or expired code");
+    } finally {
+      setVerifyingCode(false);
     }
   };
 
@@ -230,7 +277,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
         ))}
 
         <button
-          onClick={() => setShowDelete(true)}
+          onClick={() => setDeleteStep("warning")}
           className="flex items-center w-full"
           style={{ gap: 12, padding: "14px 0", marginTop: 8, background: "transparent", border: "none", borderTop: "1px solid #1A1A1A" }}
         >
@@ -238,24 +285,73 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
           <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Delete My Account</span>
         </button>
 
-        {showDelete && (
-          <div onClick={() => setShowDelete(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-            <div onClick={(e) => e.stopPropagation()} style={{ background: "#111111", borderRadius: 16, padding: 24, maxWidth: 360, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
-              <h3 className="font-display" style={{ fontSize: 18, color: "#FFFFFF", fontWeight: 700, marginBottom: 8 }}>Delete account?</h3>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.5 }}>
-                Are you sure? This will permanently delete all your data and cannot be undone.
+        {/* Step 1: warning */}
+        {deleteStep === "warning" && (
+          <div onClick={() => setDeleteStep("idle")} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "#111111", borderRadius: 16, padding: 24, maxWidth: 360, width: "100%", border: "1px solid rgba(239,68,68,0.4)" }}>
+              <div className="flex items-center justify-center" style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", margin: "0 auto 12px" }}>
+                <AlertTriangle size={20} color="#EF4444" />
+              </div>
+              <h3 className="font-display" style={{ fontSize: 18, color: "#FFFFFF", fontWeight: 700, marginBottom: 8, textAlign: "center" }}>
+                This can't be undone
+              </h3>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6, textAlign: "center" }}>
+                You'll be signed out immediately and won't be able to log back in. Your data is kept for 14 days, then permanently deleted.
+                To use MILIKI again after that, you'll need to create a new account.
               </p>
               <div className="flex" style={{ gap: 10, marginTop: 20 }}>
-                <button onClick={() => setShowDelete(false)} style={{ flex: 1, height: 44, background: "transparent", border: "1px solid #D4AF37", color: "#D4AF37", fontFamily: "Inter", fontWeight: 700, fontSize: 13, borderRadius: 10 }}>
+                <button onClick={() => setDeleteStep("idle")} style={{ flex: 1, height: 44, background: "transparent", border: "1px solid #D4AF37", color: "#D4AF37", fontFamily: "Inter", fontWeight: 700, fontSize: 13, borderRadius: 10 }}>
                   Cancel
                 </button>
                 <button
-                  onClick={() => { notify.info("Contact support@vtecgroup.co.ke to delete your account"); setShowDelete(false); }}
+                  onClick={requestDeletion}
+                  disabled={sendingCode}
                   style={{ flex: 1, height: 44, background: "#EF4444", border: "none", color: "#FFFFFF", fontFamily: "Inter", fontWeight: 700, fontSize: 13, borderRadius: 10 }}
                 >
-                  Delete Account
+                  {sendingCode ? "Sending code..." : "Send Verification Code"}
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Step 2: code verification */}
+        {deleteStep === "code" && (
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <div style={{ background: "#111111", borderRadius: 16, padding: 24, maxWidth: 360, width: "100%", border: "1px solid rgba(239,68,68,0.4)" }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                <h3 className="font-display" style={{ fontSize: 16, color: "#FFFFFF", fontWeight: 700 }}>Confirm deletion</h3>
+                <button onClick={() => setDeleteStep("idle")} style={{ background: "transparent", border: "none", cursor: "pointer", padding: 0 }}>
+                  <X size={16} color="#555555" />
+                </button>
+              </div>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", textAlign: "center", marginBottom: 16 }}>
+                Enter the code sent to <span style={{ color: "#D4AF37", fontWeight: 700 }}>{maskedTarget}</span>
+              </p>
+              <CodeInput onComplete={confirmDeletion} disabled={verifyingCode} />
+              {verifyingCode && (
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", textAlign: "center", marginTop: 12 }}>Verifying...</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Step 3: confirmed */}
+        {deleteStep === "done" && (
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <div style={{ background: "#111111", borderRadius: 16, padding: 24, maxWidth: 360, width: "100%", border: "1px solid rgba(239,68,68,0.4)", textAlign: "center" }}>
+              <Trash2 size={28} color="#EF4444" style={{ margin: "0 auto 12px" }} />
+              <h3 className="font-display" style={{ fontSize: 18, color: "#FFFFFF", fontWeight: 700, marginBottom: 8 }}>Account scheduled for deletion</h3>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6 }}>
+                Your account will be permanently deleted on <strong style={{ color: "#FFFFFF" }}>{scheduledDate}</strong>.
+                You've been signed out.
+              </p>
+              <button
+                onClick={() => navigate({ to: "/auth" })}
+                style={{ ...goldButton, height: 44, marginTop: 20 }}
+              >
+                Return to Sign In
+              </button>
             </div>
           </div>
         )}
