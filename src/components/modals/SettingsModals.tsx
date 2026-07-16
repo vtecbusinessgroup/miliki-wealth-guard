@@ -10,6 +10,7 @@ import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, type NotificationPrefs } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
+import { APP_VERSION } from "@/lib/version";
 
 const BRAND_GOLD = "#D4AF37";
 
@@ -64,9 +65,10 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   }, [profile, open]);
 
   // Pulls the last few dispatches from `app_notifications` so this screen
-  // reflects real activity, not just toggle state. Table is created by the
-  // migration shipped with the `send-miliki-notifications` Edge Function —
-  // if it isn't deployed yet this just quietly shows the empty state.
+  // reflects real activity, not just toggle state. Only shows the last 48
+  // hours here for a clean, uncluttered "Recent" view — older entries
+  // simply age out of this list rather than being deleted, since the full
+  // history stays in the database for audit purposes.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -75,15 +77,17 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
+        const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
         const { data, error } = await supabase
           .from("app_notifications")
           .select("id, title, body, created_at, read")
           .eq("user_id", user.id)
+          .gte("created_at", cutoff)
           .order("created_at", { ascending: false })
           .limit(4);
         if (!error && data && !cancelled) setRecent(data as any);
       } catch {
-        /* table not deployed yet — safe to ignore */
+        /* table not deployed yet, safe to ignore */
       } finally {
         if (!cancelled) setLoadingRecent(false);
       }
@@ -104,11 +108,11 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   return (
     <BottomSheet open={open} onClose={onClose} title="Notifications">
       <div style={{ paddingBottom: 40 }}>
-        {/* Dual-channel explainer — sets accurate expectations */}
+        {/* Dual-channel explainer, tightened for a more corporate tone */}
         <div style={{ display: "flex", gap: 10, background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.2)", borderRadius: 12, padding: "12px 14px", marginBottom: 20 }}>
           <Mail size={15} color={BRAND_GOLD} style={{ marginTop: 1, flexShrink: 0 }} />
           <p style={{ fontFamily: "Inter", fontSize: 11.5, color: "#B0B0B0", lineHeight: 1.5 }}>
-            Anything you turn on below arrives two ways: instantly as an app notification, and as an email from{" "}
+            Every alert below reaches you instantly in the app, and by email from{" "}
             <span style={{ color: BRAND_GOLD, fontWeight: 600 }}>info@vtecgroup.co.ke</span>.
           </p>
         </div>
@@ -138,7 +142,7 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
           {update.isPending ? "Saving..." : "Save Preferences"}
         </button>
 
-        {/* Recent activity — proves this is live, not decorative */}
+        {/* Recent activity, last 48 hours only */}
         <div style={{ height: 1, background: "rgba(212,175,55,0.15)", margin: "24px 0 16px" }} />
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>RECENT</p>
         {loadingRecent ? (
@@ -147,7 +151,7 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
             <span style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Loading...</span>
           </div>
         ) : recent.length === 0 ? (
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Nothing sent yet — you're all caught up.</p>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Nothing sent yet. You're all caught up.</p>
         ) : (
           recent.map((n) => (
             <div key={n.id} className="flex items-start" style={{ gap: 10, padding: "10px 0", borderBottom: "1px solid #1A1A1A" }}>
@@ -339,7 +343,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
         `}</style>
 
         <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginBottom: 20, lineHeight: 1.5 }}>
-          Auto-import your M-Pesa messages so income and expenses land straight in your Home tab budget — no manual entry.
+          Auto-import your M-Pesa messages so income and expenses land straight into your Home tab budget. No manual entry needed.
         </p>
 
         <div style={{
@@ -398,7 +402,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
           {!hasNativeBridge && (
             <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "#666666", marginTop: 12, lineHeight: 1.5 }}>
-              Running in the browser — auto-read isn't available here, so we'll use your paste-and-parse flow on Home instead. This upgrades automatically once you're on the MILIKI app.
+              Running in the browser: auto-read isn't available here, so we'll use your paste-and-parse flow on Home instead. This upgrades automatically once you're on the MILIKI app.
             </p>
           )}
         </div>
@@ -426,7 +430,7 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
           </span>
           <h3 className="font-display" style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 700, marginTop: 8 }}>InvestorMind Academy</h3>
           <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6, marginTop: 8 }}>
-            Kenya's premier financial literacy platform — built by VTEC Business Group to educate and empower the next generation of wealth builders.
+            Kenya's premier financial literacy platform, built by VTEC Business Group to educate and empower the next generation of wealth builders.
           </p>
           <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
             {[
@@ -575,20 +579,20 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
             Miliki. Kiswahili for "ownership."
           </h3>
           <p style={{ fontFamily: "Inter", fontSize: 13, color: "#C0C0C0", lineHeight: 1.65, marginTop: 10 }}>
-            Most apps track your money after it's gone. MILIKI is built to change that — a private, disciplined system for
+            Most apps track your money after it's gone. MILIKI is built to change that: a private, disciplined system for
             watching your wealth grow, built in Kenya, for how Kenyans actually earn, save, and invest.
           </p>
           <p style={{ fontFamily: "Inter", fontSize: 13, color: "#C0C0C0", lineHeight: 1.65, marginTop: 10 }}>
             Every shilling you log is a rank point toward a status that's yours alone. Regulated investment partners are
-            coming — the earlier you build your record, the further ahead you already are.
+            coming. The earlier you build your record, the further ahead you'll already be.
           </p>
         </div>
 
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>WHY IT'S DIFFERENT</p>
         {[
-          { Icon: Wallet,    text: "You keep full ownership — your data, your rules, your record." },
+          { Icon: Wallet,    text: "You keep full ownership: your data, your rules, your record." },
           { Icon: ShieldCheck, text: "Bank-level encryption. MILIKI never sells your personal data." },
-          { Icon: Sparkles,  text: "MILIKI Rank turns saving into visible, earned status — not a chore." },
+          { Icon: Sparkles,  text: "MILIKI Rank turns saving into visible, earned status, not a chore." },
         ].map((r) => (
           <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "9px 0" }}>
             <r.Icon size={16} color={BRAND_GOLD} style={{ marginTop: 2, flexShrink: 0 }} />
@@ -600,7 +604,7 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
         <p style={{ fontFamily: "Inter", fontSize: 12, color: "#777777" }}>
           MILIKI by VTEC Business Group
         </p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555", marginTop: 2 }}>Version 1.0.0 · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
       </div>
     </BottomSheet>
   );
