@@ -7,43 +7,74 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
+      app_notifications: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          email_sent: boolean
+          id: string
+          read: boolean
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          category: string
+          created_at?: string
+          email_sent?: boolean
+          id?: string
+          read?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          email_sent?: boolean
+          id?: string
+          read?: boolean
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assets: {
         Row: {
-          asset_type: string
-          created_at: string
+          asset_type: string | null
+          created_at: string | null
           current_value: number
           id: string
           name: string
           notes: string | null
           purchase_value: number | null
-          user_id: string
+          user_id: string | null
         }
         Insert: {
-          asset_type: string
-          created_at?: string
+          asset_type?: string | null
+          created_at?: string | null
           current_value: number
           id?: string
           name: string
           notes?: string | null
           purchase_value?: number | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
-          asset_type?: string
-          created_at?: string
+          asset_type?: string | null
+          created_at?: string | null
           current_value?: number
           id?: string
           name?: string
           notes?: string | null
           purchase_value?: number | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -55,29 +86,59 @@ export type Database = {
           },
         ]
       }
+      budgets: {
+        Row: {
+          category: string
+          created_at: string | null
+          id: string
+          monthly_limit: number
+          rollover: boolean | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string | null
+          id?: string
+          monthly_limit?: number
+          rollover?: boolean | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string | null
+          id?: string
+          monthly_limit?: number
+          rollover?: boolean | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       feedback: {
         Row: {
-          categories: string[]
-          created_at: string
+          categories: string[] | null
+          created_at: string | null
           id: string
           message: string | null
-          rating: number
+          rating: number | null
           user_id: string | null
         }
         Insert: {
-          categories?: string[]
-          created_at?: string
+          categories?: string[] | null
+          created_at?: string | null
           id?: string
           message?: string | null
-          rating: number
+          rating?: number | null
           user_id?: string | null
         }
         Update: {
-          categories?: string[]
-          created_at?: string
+          categories?: string[] | null
+          created_at?: string | null
           id?: string
           message?: string | null
-          rating?: number
+          rating?: number | null
           user_id?: string | null
         }
         Relationships: [
@@ -92,37 +153,37 @@ export type Database = {
       }
       goals: {
         Row: {
-          category: string
-          created_at: string
+          category: string | null
+          created_at: string | null
           id: string
           name: string
-          saved_amount: number
-          status: string
+          saved_amount: number | null
+          status: string | null
           target_amount: number
           target_date: string | null
-          user_id: string
+          user_id: string | null
         }
         Insert: {
-          category: string
-          created_at?: string
+          category?: string | null
+          created_at?: string | null
           id?: string
           name: string
-          saved_amount?: number
-          status?: string
+          saved_amount?: number | null
+          status?: string | null
           target_amount: number
           target_date?: string | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
-          category?: string
-          created_at?: string
+          category?: string | null
+          created_at?: string | null
           id?: string
           name?: string
-          saved_amount?: number
-          status?: string
+          saved_amount?: number | null
+          status?: string | null
           target_amount?: number
           target_date?: string | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -134,81 +195,187 @@ export type Database = {
           },
         ]
       }
+      mali_conversations: {
+        Row: {
+          content: string
+          created_at: string | null
+          id: string
+          insights: Json | null
+          role: string
+          user_id: string | null
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          id?: string
+          insights?: Json | null
+          role: string
+          user_id?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          id?: string
+          insights?: Json | null
+          role?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mali_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mali_usage: {
+        Row: {
+          id: string
+          message_count: number | null
+          usage_date: string | null
+          user_id: string | null
+        }
+        Insert: {
+          id?: string
+          message_count?: number | null
+          usage_date?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          id?: string
+          message_count?: number | null
+          usage_date?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mali_usage_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      portfolio: {
+        Row: {
+          asset_ticker: string
+          average_buy_price: number
+          id: string
+          last_updated: string
+          total_shares: number
+          user_id: string
+        }
+        Insert: {
+          asset_ticker: string
+          average_buy_price: number
+          id?: string
+          last_updated?: string
+          total_shares?: number
+          user_id: string
+        }
+        Update: {
+          asset_ticker?: string
+          average_buy_price?: number
+          id?: string
+          last_updated?: string
+          total_shares?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
-          created_at: string
+          created_at: string | null
+          deletion_requested_at: string | null
+          email: string | null
           full_name: string | null
           id: string
           id_number: string | null
+          mpesa_last_synced_at: string | null
+          mpesa_sync_enabled: boolean
           nickname: string | null
-          notification_preferences: Json
+          notification_preferences: Json | null
           phone: string | null
-          plan: string
-          rank: string
-          streak: number
+          plan: string | null
+          rank: string | null
+          scheduled_deletion_at: string | null
+          streak: number | null
         }
         Insert: {
           avatar_url?: string | null
-          created_at?: string
+          created_at?: string | null
+          deletion_requested_at?: string | null
+          email?: string | null
           full_name?: string | null
           id: string
           id_number?: string | null
+          mpesa_last_synced_at?: string | null
+          mpesa_sync_enabled?: boolean
           nickname?: string | null
-          notification_preferences?: Json
+          notification_preferences?: Json | null
           phone?: string | null
-          plan?: string
-          rank?: string
-          streak?: number
+          plan?: string | null
+          rank?: string | null
+          scheduled_deletion_at?: string | null
+          streak?: number | null
         }
         Update: {
           avatar_url?: string | null
-          created_at?: string
+          created_at?: string | null
+          deletion_requested_at?: string | null
+          email?: string | null
           full_name?: string | null
           id?: string
           id_number?: string | null
+          mpesa_last_synced_at?: string | null
+          mpesa_sync_enabled?: boolean
           nickname?: string | null
-          notification_preferences?: Json
+          notification_preferences?: Json | null
           phone?: string | null
-          plan?: string
-          rank?: string
-          streak?: number
+          plan?: string | null
+          rank?: string | null
+          scheduled_deletion_at?: string | null
+          streak?: number | null
         }
         Relationships: []
       }
       projections: {
         Row: {
-          annual_return: number
-          created_at: string
+          annual_return: number | null
+          created_at: string | null
           id: string
           label: string | null
-          monthly_savings: number
-          period_years: number
-          projected_value: number
-          starting_amount: number
-          user_id: string
+          monthly_savings: number | null
+          period_years: number | null
+          projected_value: number | null
+          starting_amount: number | null
+          user_id: string | null
         }
         Insert: {
-          annual_return: number
-          created_at?: string
+          annual_return?: number | null
+          created_at?: string | null
           id?: string
           label?: string | null
-          monthly_savings: number
-          period_years: number
-          projected_value: number
-          starting_amount?: number
-          user_id: string
+          monthly_savings?: number | null
+          period_years?: number | null
+          projected_value?: number | null
+          starting_amount?: number | null
+          user_id?: string | null
         }
         Update: {
-          annual_return?: number
-          created_at?: string
+          annual_return?: number | null
+          created_at?: string | null
           id?: string
           label?: string | null
-          monthly_savings?: number
-          period_years?: number
-          projected_value?: number
-          starting_amount?: number
-          user_id?: string
+          monthly_savings?: number | null
+          period_years?: number | null
+          projected_value?: number | null
+          starting_amount?: number | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -224,89 +391,108 @@ export type Database = {
         Row: {
           amount: number
           category: string | null
-          created_at: string
-          day_of_month: number
+          created_at: string | null
+          day_of_month: number | null
           description: string | null
           id: string
-          is_active: boolean
+          is_active: boolean | null
           type: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           amount: number
           category?: string | null
-          created_at?: string
-          day_of_month?: number
+          created_at?: string | null
+          day_of_month?: number | null
           description?: string | null
           id?: string
-          is_active?: boolean
+          is_active?: boolean | null
           type: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           amount?: number
           category?: string | null
-          created_at?: string
-          day_of_month?: number
+          created_at?: string | null
+          day_of_month?: number | null
           description?: string | null
           id?: string
-          is_active?: boolean
+          is_active?: boolean | null
           type?: string
-          user_id?: string
+          user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "recurring_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       terms_acceptance: {
         Row: {
-          accepted_at: string
+          accepted_at: string | null
           id: string
-          user_id: string
-          version: string
+          ip_address: string | null
+          terms_version: string | null
+          user_id: string | null
         }
         Insert: {
-          accepted_at?: string
+          accepted_at?: string | null
           id?: string
-          user_id: string
-          version?: string
+          ip_address?: string | null
+          terms_version?: string | null
+          user_id?: string | null
         }
         Update: {
-          accepted_at?: string
+          accepted_at?: string | null
           id?: string
-          user_id?: string
-          version?: string
+          ip_address?: string | null
+          terms_version?: string | null
+          user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "terms_acceptance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       transactions: {
         Row: {
           amount: number
-          category: string
-          created_at: string
-          date: string
+          category: string | null
+          created_at: string | null
+          date: string | null
           description: string | null
           id: string
           type: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           amount: number
-          category: string
-          created_at?: string
-          date?: string
+          category?: string | null
+          created_at?: string | null
+          date?: string | null
           description?: string | null
           id?: string
           type: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           amount?: number
-          category?: string
-          created_at?: string
-          date?: string
+          category?: string | null
+          created_at?: string | null
+          date?: string | null
           description?: string | null
           id?: string
           type?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -318,39 +504,89 @@ export type Database = {
           },
         ]
       }
+      verification_codes: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          max_attempts: number
+          new_email: string | null
+          purpose: string
+          target_email: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          max_attempts?: number
+          new_email?: string | null
+          purpose: string
+          target_email: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          max_attempts?: number
+          new_email?: string | null
+          purpose?: string
+          target_email?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       waitlist: {
         Row: {
-          created_at: string
-          email: string
+          created_at: string | null
+          email: string | null
           id: string
           interest_type: string
           partner_name: string
           user_id: string | null
         }
         Insert: {
-          created_at?: string
-          email: string
+          created_at?: string | null
+          email?: string | null
           id?: string
           interest_type: string
           partner_name: string
           user_id?: string | null
         }
         Update: {
-          created_at?: string
-          email?: string
+          created_at?: string | null
+          email?: string | null
           id?: string
           interest_type?: string
           partner_name?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "waitlist_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      purge_expired_verification_codes: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
