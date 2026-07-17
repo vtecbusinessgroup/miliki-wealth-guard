@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { APP_VERSION } from "@/lib/version";
 import { CodeInput } from "../auth/CodeInput";
+import { callAccountSecurity } from "@/lib/accountSecurity";
 
 const BRAND_GOLD = "#D4AF37";
 
@@ -206,11 +207,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   const requestDeletion = async () => {
     setSendingCode(true);
     try {
-      const { data, error } = await supabase.functions.invoke("account-security", {
-        body: { action: "request_deletion" },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      const data = await callAccountSecurity({ action: "request_deletion" });
       setMaskedTarget(data.target_email);
       setDeleteStep("code");
     } catch (e: any) {
@@ -223,11 +220,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   const confirmDeletion = async (code: string) => {
     setVerifyingCode(true);
     try {
-      const { data, error } = await supabase.functions.invoke("account-security", {
-        body: { action: "confirm_deletion", code },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      const data = await callAccountSecurity({ action: "confirm_deletion", code });
       setScheduledDate(new Date(data.scheduled_deletion_at).toDateString());
       setDeleteStep("done");
       // The account is now banned server-side. End the local session too
