@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { CodeInput } from "../auth/CodeInput";
+import { callAccountSecurity } from "@/lib/accountSecurity";
 
 type EmailStep = "view" | "enter" | "code";
 
@@ -101,11 +102,7 @@ export function EditProfileModal({ open, onClose }: { open: boolean; onClose: ()
 
     setSendingCode(true);
     try {
-      const { data, error } = await supabase.functions.invoke("account-security", {
-        body: { action: "request_email_change", new_email: clean },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      const data = await callAccountSecurity({ action: "request_email_change", new_email: clean });
       setMaskedTarget(data.target_email);
       setEmailStep("code");
       setResendIn(60);
@@ -120,11 +117,7 @@ export function EditProfileModal({ open, onClose }: { open: boolean; onClose: ()
   const confirmEmailChange = async (code: string) => {
     setVerifyingCode(true);
     try {
-      const { data, error } = await supabase.functions.invoke("account-security", {
-        body: { action: "confirm_email_change", code },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      await callAccountSecurity({ action: "confirm_email_change", code });
       // Refresh the local session so useAuth().user.email reflects the
       // change immediately, without waiting for a full re-login.
       await supabase.auth.refreshSession();
