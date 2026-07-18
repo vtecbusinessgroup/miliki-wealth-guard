@@ -1,34 +1,11 @@
 // Supabase Edge Function: account-security
-//
-// Handles two sensitive, user-initiated account actions, both gated by a
-// 6-digit emailed code (not a magic link) to match MILIKI's existing
-// verification pattern:
-//
-//   1. Account deletion
-//      request_deletion  -> emails a code to the account's own email
-//      confirm_deletion  -> verifies the code, then:
-//                             - bans sign-in for 14 days (auth.users.banned_until)
-//                             - sets profiles.deletion_requested_at / scheduled_deletion_at
-//                           Hard delete happens later via the separate
-//                           `process-scheduled-deletions` function on a
-//                           daily cron, once the 14-day window elapses.
-//
-//   2. Email change
-//      request_email_change -> emails a code to the CURRENT (old) email,
-//                               not the new one — proves control of the
-//                               account before allowing the change.
-//      confirm_email_change -> verifies the code, updates auth.users.email
-//                               and profiles.email, notifies both addresses.
-//
-// AUTH — deployed with verify_jwt = true. The caller must be the
-// logged-in user themselves (their own session token) — every action
-// here operates on `user.id` resolved from that token, never from a
-// client-supplied id, since this endpoint changes account state.
-//
-// SECRETS REQUIRED: RESEND_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-// (SUPABASE_ANON_KEY is also auto-injected by Supabase.)
-
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
 const LOGO_URL = "https://miliki.vtecgroup.co.ke/miliki-icon-512.png";
 const FROM_ADDRESS = "MILIKI by VTEC <info@vtecgroup.co.ke>";
@@ -72,8 +49,12 @@ function codeEmailBody(intro: string, code: string, warn?: string) {
 }
 
 async function sendEmail(to: string, subject: string, html: string, apiKey?: string) {
+  // Explicit, unconditional log so a deploy can be confirmed to have
+  // actually seen (or not seen) the secret, rather than inferring it
+  // from Resend's side alone.
+  console.log("sendEmail called. RESEND_API_KEY present:", !!apiKey, "| to:", to, "| subject:", subject);
   if (!apiKey) {
-    console.error("RESEND_API_KEY not set — email skipped:", subject, "to", to);
+    console.error("RESEND_API_KEY not set - email skipped:", subject, "to", to);
     return;
   }
   const res = await fetch("https://api.resend.com/emails", {
@@ -82,23 +63,26 @@ async function sendEmail(to: string, subject: string, html: string, apiKey?: str
     body: JSON.stringify({ from: FROM_ADDRESS, to, subject, html }),
   });
   if (!res.ok) console.error("Resend error:", await res.text());
+  else console.log("Resend accepted email:", subject, "to", to);
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const resendKey = Deno.env.get("RESEND_API_KEY");
 
-    // Client scoped to the caller's own session — used only to resolve
-    // who they are. All privileged writes go through the admin client.
     const asCaller = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: { user }, error: authErr } = await asCaller.auth.getUser();
     if (authErr || !user) {
-      return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401 });
+      return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
@@ -112,7 +96,6 @@ Deno.serve(async (req) => {
     const currentEmail = profile?.email ?? user.email!;
     const firstName = profile?.full_name?.split(" ")[0] || "there";
 
-    // ---------------------------------------------------------------
     if (action === "request_deletion") {
       const rawCode = randomCode();
       await admin.from("verification_codes").insert({
@@ -133,6 +116,7 @@ Deno.serve(async (req) => {
             `If you did not request this, ignore this email and consider changing your password.`,
           ),
         ),
+        resendKey,
       );
       return json({ sent: true, target_email: maskEmail(currentEmail) });
     }
@@ -147,8 +131,6 @@ Deno.serve(async (req) => {
         .update({ deletion_requested_at: new Date().toISOString(), scheduled_deletion_at: scheduledAt.toISOString() })
         .eq("id", user.id);
 
-      // Lock the account out immediately using Supabase Auth's own
-      // mechanism — no custom login-gate logic needed.
       await admin.auth.admin.updateUserById(user.id, { ban_duration: `${DELETION_GRACE_DAYS * 24}h` });
 
       await sendEmail(
@@ -162,17 +144,21 @@ Deno.serve(async (req) => {
             You will not be able to sign in during this period. To use MILIKI again after that date, you will need to create a new account.
           </p>`,
         ),
+        resendKey,
       );
 
       return json({ success: true, scheduled_deletion_at: scheduledAt.toISOString() });
     }
 
-    // ---------------------------------------------------------------
     if (action === "request_email_change") {
-      if (!new_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(new_email)) {
+      const cleanEmail = String(new_email ?? "").trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return json({ error: "Enter a valid email address" }, 400);
       }
-      const { data: taken } = await admin.from("profiles").select("id").eq("email", new_email).maybeSingle();
+      if (cleanEmail === currentEmail.toLowerCase()) {
+        return json({ error: "That's already your email" }, 400);
+      }
+      const { data: taken } = await admin.from("profiles").select("id").ilike("email", cleanEmail).maybeSingle();
       if (taken) return json({ error: "That email is already in use" }, 400);
 
       const rawCode = randomCode();
@@ -181,22 +167,21 @@ Deno.serve(async (req) => {
         purpose: "email_change",
         code_hash: await sha256Hex(rawCode),
         target_email: currentEmail,
-        new_email,
+        new_email: cleanEmail,
         expires_at: new Date(Date.now() + CODE_TTL_MINUTES * 60_000).toISOString(),
       });
-      // Code goes to the CURRENT email — proves the requester controls
-      // the account before any change is allowed.
       await sendEmail(
         currentEmail,
         "Confirm your MILIKI email change",
         emailShell(
           "Confirm email change",
           codeEmailBody(
-            `Hi ${firstName}, someone requested to change your MILIKI email to <strong style="color:#FFFFFF;">${new_email}</strong>. Enter this code in the app to confirm.`,
+            `Hi ${firstName}, someone requested to change your MILIKI email to <strong style="color:#FFFFFF;">${cleanEmail}</strong>. Enter this code in the app to confirm.`,
             rawCode,
-            `If you did not request this, ignore this email — your email will not be changed.`,
+            `If you did not request this, ignore this email - your email will not be changed.`,
           ),
         ),
+        resendKey,
       );
       return json({ sent: true, target_email: maskEmail(currentEmail) });
     }
@@ -218,11 +203,13 @@ Deno.serve(async (req) => {
         currentEmail,
         "Your MILIKI email address was changed",
         emailShell("Email changed", `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;">Your MILIKI account email was changed to ${targetNewEmail}. If this wasn't you, contact support immediately.</p>`),
+        resendKey,
       );
       await sendEmail(
         targetNewEmail,
         "This is now your MILIKI email",
         emailShell("Welcome", `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;">Hi ${firstName}, this address is now confirmed as your MILIKI account email.</p>`),
+        resendKey,
       );
 
       return json({ success: true });
@@ -236,7 +223,7 @@ Deno.serve(async (req) => {
 });
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
 function maskEmail(email: string) {
