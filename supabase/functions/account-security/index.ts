@@ -23,17 +23,49 @@ async function sha256Hex(input: string): Promise<string> {
 
 function emailShell(title: string, bodyHtml: string) {
   return `
-  <div style="background:#0A0A0A;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
-    <div style="max-width:420px;margin:0 auto;background:linear-gradient(150deg,#1A1A0A,#111111);border:1px solid rgba(212,175,55,0.3);border-radius:16px;overflow:hidden;">
-      <div style="padding:24px 24px 0;text-align:center;">
-        <img src="${LOGO_URL}" width="48" height="48" alt="MILIKI" style="border-radius:50%;border:1px solid rgba(212,175,55,0.4);" />
+  <div style="background:#0A0A0A;padding:40px 16px;font-family:Arial,Helvetica,sans-serif;">
+    <style>
+      /* Renders in Apple Mail, Outlook.com, Yahoo, etc. Gmail strips
+         <style> tags entirely, so this is a silent no-op there — the
+         design below still looks fully intentional without it. */
+      @keyframes miliki-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+      .miliki-shimmer-bar {
+        background: linear-gradient(100deg, #8B6010 0%, #F4D06F 45%, #D4AF37 55%, #8B6010 100%);
+        background-size: 200% 100%;
+        animation: miliki-shimmer 3s linear infinite;
+      }
+    </style>
+    <div style="max-width:440px;margin:0 auto;background:linear-gradient(160deg,#1A1704,#0D0D0D 55%,#050500);border:1px solid rgba(212,175,55,0.35);border-radius:20px;overflow:hidden;position:relative;">
+      <div style="position:absolute;top:16px;right:-38px;transform:rotate(45deg);background:#D4AF37;color:#000000;font-family:Arial;font-weight:bold;font-size:9px;letter-spacing:1.5px;padding:3px 44px;">VTEC</div>
+
+      <div class="miliki-shimmer-bar" style="height:3px;width:100%;background-color:#D4AF37;"></div>
+
+      <div style="padding:36px 32px 0;text-align:center;">
+        <div style="width:64px;height:64px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 30% 30%,#F4D06F,#D4AF37 60%,#8B6010);box-shadow:0 0 0 1px rgba(212,175,55,0.5), 0 0 24px rgba(212,175,55,0.35);">
+          <table role="presentation" width="64" height="64" style="border-collapse:collapse;">
+            <tr><td align="center" valign="middle">
+              <img src="${LOGO_URL}" width="34" height="34" style="display:block;border-radius:50%;" alt="MILIKI" />
+            </td></tr>
+          </table>
+        </div>
+        <p style="margin:14px 0 0;font-family:Arial;font-weight:bold;font-size:13px;letter-spacing:5px;color:#D4AF37;">MILIKI</p>
+        <p style="margin:2px 0 0;font-family:Arial;font-size:9px;letter-spacing:1.5px;color:#6B6B6B;">BY VTEC BUSINESS GROUP</p>
       </div>
-      <div style="padding:20px 28px 8px;text-align:center;">
-        <h1 style="color:#FFFFFF;font-size:20px;margin:0 0 12px;">${title}</h1>
+
+      <div style="padding:26px 32px 8px;text-align:center;">
+        <h1 style="color:#FFFFFF;font-size:21px;margin:0 0 12px;">${title}</h1>
         ${bodyHtml}
       </div>
-      <div style="padding:20px 28px 24px;text-align:center;border-top:1px solid rgba(212,175,55,0.15);margin-top:8px;">
-        <p style="color:#555555;font-size:11px;margin:16px 0 0;">MILIKI by VTEC Business Group &middot; vtecgroup.co.ke</p>
+
+      <div style="padding:22px 32px 30px;text-align:center;border-top:1px solid rgba(212,175,55,0.15);margin-top:12px;">
+        <p style="color:#666666;font-size:10.5px;margin:14px 0 0;line-height:1.7;">
+          Support: <a href="mailto:support@vtecgroup.co.ke" style="color:#D4AF37;text-decoration:none;">support@vtecgroup.co.ke</a>
+          &nbsp;&middot;&nbsp; WhatsApp: <a href="https://wa.me/254116644204" style="color:#D4AF37;text-decoration:none;">+254 116 644 204</a>
+        </p>
+        <p style="color:#444444;font-size:9.5px;margin:8px 0 0;">&copy; 2026 VTEC Business Group &middot; vtecgroup.co.ke</p>
+        <p style="color:#444444;font-size:9px;margin:4px 0 0;">
+          <a href="https://miliki.vtecgroup.co.ke/profile" style="color:#555555;">Manage notification preferences</a>
+        </p>
       </div>
     </div>
   </div>`;
@@ -41,10 +73,13 @@ function emailShell(title: string, bodyHtml: string) {
 
 function codeEmailBody(intro: string, code: string, warn?: string) {
   return `
-    <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 20px;">${intro}</p>
-    <p style="font-family:monospace;font-size:32px;letter-spacing:8px;color:#D4AF37;font-weight:bold;margin:0 0 20px;">${code}</p>
-    <p style="color:#777777;font-size:12px;margin:0 0 4px;">This code expires in ${CODE_TTL_MINUTES} minutes.</p>
-    ${warn ? `<p style="color:#F87171;font-size:12px;margin:16px 0 0;">${warn}</p>` : ""}
+    <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 18px;">${intro}</p>
+    <div style="background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:20px;margin:0 0 16px;">
+      <p style="color:#8A8A8A;font-size:9.5px;letter-spacing:2px;margin:0 0 10px;">YOUR VERIFICATION CODE</p>
+      <p style="font-family:'Courier New',Courier,monospace;font-size:34px;letter-spacing:9px;color:#D4AF37;font-weight:bold;margin:0;text-shadow:0 0 18px rgba(212,175,55,0.4);">${code}</p>
+      <p style="color:#777777;font-size:11px;margin:12px 0 0;">Expires in ${CODE_TTL_MINUTES} minutes &middot; do not share this code</p>
+    </div>
+    ${warn ? `<p style="color:#F87171;font-size:11.5px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.25);border-radius:10px;padding:10px 14px;margin:0;">${warn}</p>` : ""}
   `;
 }
 
@@ -138,11 +173,11 @@ Deno.serve(async (req) => {
         "Your MILIKI account is scheduled for deletion",
         emailShell(
           "Deletion confirmed",
-          `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 12px;">
-            Hi ${firstName}, your account and its data will be permanently deleted on
-            <strong style="color:#FFFFFF;">${scheduledAt.toDateString()}</strong>.
-            You will not be able to sign in during this period. To use MILIKI again after that date, you will need to create a new account.
-          </p>`,
+          `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 16px;">Hi ${firstName}, your account and its data will be permanently deleted on:</p>
+          <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.3);border-radius:14px;padding:18px;margin:0 0 16px;">
+            <p style="color:#F87171;font-size:19px;font-weight:bold;margin:0;">${scheduledAt.toDateString()}</p>
+          </div>
+          <p style="color:#777777;font-size:12px;line-height:1.6;margin:0;">You will not be able to sign in during this period. To use MILIKI again after that date, you will need to create a new account.</p>`,
         ),
         resendKey,
       );
@@ -202,13 +237,23 @@ Deno.serve(async (req) => {
       await sendEmail(
         currentEmail,
         "Your MILIKI email address was changed",
-        emailShell("Email changed", `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;">Your MILIKI account email was changed to ${targetNewEmail}. If this wasn't you, contact support immediately.</p>`),
+        emailShell(
+          "Email changed",
+          `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 16px;">Your MILIKI account email was changed to:</p>
+          <div style="background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:16px;margin:0 0 16px;">
+            <p style="color:#D4AF37;font-size:15px;font-weight:bold;margin:0;word-break:break-all;">${targetNewEmail}</p>
+          </div>
+          <p style="color:#F87171;font-size:11.5px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.25);border-radius:10px;padding:10px 14px;margin:0;">If this wasn't you, contact support immediately.</p>`,
+        ),
         resendKey,
       );
       await sendEmail(
         targetNewEmail,
         "This is now your MILIKI email",
-        emailShell("Welcome", `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;">Hi ${firstName}, this address is now confirmed as your MILIKI account email.</p>`),
+        emailShell(
+          "Welcome",
+          `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0;">Hi ${firstName}, this address is now confirmed as your MILIKI account email.</p>`,
+        ),
         resendKey,
       );
 
