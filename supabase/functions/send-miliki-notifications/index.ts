@@ -3,25 +3,25 @@
 // TWO CALL MODES
 //   1. Batch (from pg_cron, see the `realtime_notification_dispatch`
 //      migration):      { "category": "wealth_tips" }
-//      → dispatches to every user with that category enabled.
+//      -> dispatches to every user with that category enabled.
 //   2. Real-time (from a Postgres trigger on public.transactions):
 //      { "mode": "realtime", "category": "transaction_alerts",
 //        "user_id": "...", "context": { "type", "amount", "category" } }
-//      → dispatches to exactly one user, instantly, with the actual
+//      -> dispatches to exactly one user, instantly, with the actual
 //        transaction details baked into the message.
 //
 // Both modes write a row to app_notifications (in-app bell) and send a
 // branded email from info@vtecgroup.co.ke via Resend.
 //
-// AUTH — this function is deployed with verify_jwt = true. Callers (the
+// AUTH - this function is deployed with verify_jwt = true. Callers (the
 // Postgres trigger on transactions, and the two pg_cron jobs) authenticate
-// with the project's own anon key as a Bearer token — Supabase's gateway
+// with the project's own anon key as a Bearer token - Supabase's gateway
 // validates that JWT before this code ever runs, so no custom secret
 // needs to be provisioned or kept in sync by hand. The anon key is
 // stored in Supabase Vault ('miliki_anon_key') and the database
 // migration already wires it into every call.
 //
-// ONE SECRET LEFT TO SET (Supabase -> Edge Functions -> Secrets):
+// SECRET NEEDED (Supabase -> Edge Functions -> Secrets):
 //   RESEND_API_KEY - from resend.com, with the vtecgroup.co.ke domain
 //                     verified so mail can legitimately come from
 //                     info@vtecgroup.co.ke. Without it, notifications
@@ -47,14 +47,14 @@ const TEMPLATES: Record<Category, {
   goal_reminders: {
     subject: "Your MILIKI goals are waiting on you",
     title: "A quick nudge toward your goal",
-    body: (name) => `Hi ${name}, it's been a week — a small top-up today keeps your streak (and your rank progress) alive.`,
+    body: (name) => `Hi ${name}, it's been a week - a small top-up today keeps your streak (and your rank progress) alive.`,
     cta: "Open my goals",
     ctaUrl: "https://miliki.vtecgroup.co.ke/goals",
   },
   wealth_tips: {
     subject: "Today's wealth-building insight from MILIKI",
     title: "Your daily wealth tip",
-    body: () => "Small, consistent deposits beat occasional large ones — MILIKI Rank is built to reward exactly that habit.",
+    body: () => "Small, consistent deposits beat occasional large ones - MILIKI Rank is built to reward exactly that habit.",
     cta: "See today's tip",
     ctaUrl: "https://miliki.vtecgroup.co.ke/home",
   },
@@ -73,7 +73,7 @@ const TEMPLATES: Record<Category, {
   miliki_updates: {
     subject: "What's new on MILIKI",
     title: "A MILIKI update just landed",
-    body: () => "New features, new tools, same mission — grow your wealth, on your own terms.",
+    body: () => "New features, new tools, same mission - grow your wealth, on your own terms.",
     cta: "See what's new",
     ctaUrl: "https://miliki.vtecgroup.co.ke/profile",
   },
@@ -86,22 +86,53 @@ const TEMPLATES: Record<Category, {
   },
 };
 
+// Same shell as account-security's emails, so every MILIKI email -
+// verification codes, wealth tips, transaction alerts - shares one
+// unmistakable identity. The shimmer bar animates in Apple Mail /
+// Outlook.com / Yahoo (which render <style> blocks) and is a silent,
+// still-polished no-op in Gmail, which strips <style> tags entirely.
 function emailHtml(title: string, bodyText: string, cta: string, ctaUrl: string) {
   return `
-  <div style="background:#0A0A0A;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
-    <div style="max-width:420px;margin:0 auto;background:linear-gradient(150deg,#1A1A0A,#111111);border:1px solid rgba(212,175,55,0.3);border-radius:16px;overflow:hidden;">
-      <div style="padding:24px 24px 0;text-align:center;">
-        <img src="${LOGO_URL}" width="48" height="48" alt="MILIKI" style="border-radius:50%;border:1px solid rgba(212,175,55,0.4);" />
+  <div style="background:#0A0A0A;padding:40px 16px;font-family:Arial,Helvetica,sans-serif;">
+    <style>
+      @keyframes miliki-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+      .miliki-shimmer-bar {
+        background: linear-gradient(100deg, #8B6010 0%, #F4D06F 45%, #D4AF37 55%, #8B6010 100%);
+        background-size: 200% 100%;
+        animation: miliki-shimmer 3s linear infinite;
+      }
+    </style>
+    <div style="max-width:440px;margin:0 auto;background:linear-gradient(160deg,#1A1704,#0D0D0D 55%,#050500);border:1px solid rgba(212,175,55,0.35);border-radius:20px;overflow:hidden;position:relative;">
+      <div style="position:absolute;top:16px;right:-38px;transform:rotate(45deg);background:#D4AF37;color:#000000;font-family:Arial;font-weight:bold;font-size:9px;letter-spacing:1.5px;padding:3px 44px;">VTEC</div>
+
+      <div class="miliki-shimmer-bar" style="height:3px;width:100%;background-color:#D4AF37;"></div>
+
+      <div style="padding:36px 32px 0;text-align:center;">
+        <div style="width:64px;height:64px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 30% 30%,#F4D06F,#D4AF37 60%,#8B6010);box-shadow:0 0 0 1px rgba(212,175,55,0.5), 0 0 24px rgba(212,175,55,0.35);">
+          <table role="presentation" width="64" height="64" style="border-collapse:collapse;">
+            <tr><td align="center" valign="middle">
+              <img src="${LOGO_URL}" width="34" height="34" style="display:block;border-radius:50%;" alt="MILIKI" />
+            </td></tr>
+          </table>
+        </div>
+        <p style="margin:14px 0 0;font-family:Arial;font-weight:bold;font-size:13px;letter-spacing:5px;color:#D4AF37;">MILIKI</p>
+        <p style="margin:2px 0 0;font-family:Arial;font-size:9px;letter-spacing:1.5px;color:#6B6B6B;">BY VTEC BUSINESS GROUP</p>
       </div>
-      <div style="padding:20px 28px 8px;text-align:center;">
-        <h1 style="color:#FFFFFF;font-size:20px;margin:0 0 12px;">${title}</h1>
+
+      <div style="padding:26px 32px 8px;text-align:center;">
+        <h1 style="color:#FFFFFF;font-size:21px;margin:0 0 12px;">${title}</h1>
         <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 24px;">${bodyText}</p>
-        <a href="${ctaUrl}" style="display:inline-block;background:linear-gradient(135deg,#D4AF37,#A8860C);color:#000000;font-weight:bold;font-size:14px;text-decoration:none;padding:12px 28px;border-radius:10px;">${cta}</a>
+        <a href="${ctaUrl}" style="display:inline-block;background:linear-gradient(135deg,#D4AF37,#A8860C);color:#000000;font-weight:bold;font-size:14px;text-decoration:none;padding:13px 32px;border-radius:12px;box-shadow:0 4px 16px rgba(212,175,55,0.3);">${cta}</a>
       </div>
-      <div style="padding:20px 28px 24px;text-align:center;border-top:1px solid rgba(212,175,55,0.15);margin-top:8px;">
-        <p style="color:#555555;font-size:11px;margin:16px 0 0;">MILIKI by VTEC Business Group · vtecgroup.co.ke</p>
-        <p style="color:#444444;font-size:10px;margin:4px 0 0;">
-          <a href="https://miliki.vtecgroup.co.ke/profile" style="color:#777777;">Manage notification preferences</a>
+
+      <div style="padding:22px 32px 30px;text-align:center;border-top:1px solid rgba(212,175,55,0.15);margin-top:12px;">
+        <p style="color:#666666;font-size:10.5px;margin:14px 0 0;line-height:1.7;">
+          Support: <a href="mailto:support@vtecgroup.co.ke" style="color:#D4AF37;text-decoration:none;">support@vtecgroup.co.ke</a>
+          &nbsp;&middot;&nbsp; WhatsApp: <a href="https://wa.me/254116644204" style="color:#D4AF37;text-decoration:none;">+254 116 644 204</a>
+        </p>
+        <p style="color:#444444;font-size:9.5px;margin:8px 0 0;">&copy; 2026 VTEC Business Group &middot; vtecgroup.co.ke</p>
+        <p style="color:#444444;font-size:9px;margin:4px 0 0;">
+          <a href="https://miliki.vtecgroup.co.ke/profile" style="color:#555555;">Manage notification preferences</a>
         </p>
       </div>
     </div>
@@ -119,10 +150,6 @@ async function sendEmail(to: string, subject: string, html: string, apiKey: stri
 
 Deno.serve(async (req) => {
   try {
-    // Auth is handled by the platform gateway (verify_jwt = true below /
-    // in deployment config) — any caller here already presented a valid
-    // Supabase JWT (the project anon key, sent by the DB trigger / cron
-    // job, or a logged-in user's session token).
     const payload = await req.json();
     const category: Category = payload.category;
     if (!category || !TEMPLATES[category]) {
