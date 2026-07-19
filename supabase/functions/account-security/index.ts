@@ -23,7 +23,7 @@ async function sha256Hex(input: string): Promise<string> {
 
 function emailShell(title: string, bodyHtml: string) {
   return `
-  <div style="background:#0A0A0A;padding:40px 16px;font-family:Arial,Helvetica,sans-serif;">
+  <div style="background-color:#0A0A0A;background-image:repeating-linear-gradient(135deg, rgba(212,175,55,0.025) 0px, rgba(212,175,55,0.025) 1px, transparent 1px, transparent 14px);padding:40px 16px;font-family:Arial,Helvetica,sans-serif;">
     <style>
       /* Renders in Apple Mail, Outlook.com, Yahoo, etc. Gmail strips
          <style> tags entirely, so this is a silent no-op there — the
@@ -71,13 +71,55 @@ function emailShell(title: string, bodyHtml: string) {
   </div>`;
 }
 
-function codeEmailBody(intro: string, code: string, warn?: string) {
+// Renders each digit in its own box, mirroring the app's own CodeInput
+// component exactly — so the email and the in-app code screen look like
+// the same product, not two different eras of it. Pure table/CSS, so it
+// renders correctly in every client including Gmail; nothing here
+// depends on animation to look intentional.
+function digitBoxes(code: string) {
+  const cells = code
+    .split("")
+    .map(
+      (d) => `<td style="width:34px;height:44px;background:#1A1A1A;border:1.5px solid #D4AF37;border-radius:10px;text-align:center;">
+        <span style="font-family:'Courier New',Courier,monospace;font-size:21px;font-weight:bold;color:#D4AF37;">${d}</span>
+      </td>`,
+    )
+    .join(`<td style="width:6px;"></td>`);
+  return `<table role="presentation" align="center" style="margin:0 auto;border-collapse:separate;"><tr>${cells}</tr></table>`;
+}
+
+// A 3-dot flow stepper (Requested -> Verify -> Confirmed) — the kind of
+// modern SaaS/fintech touch (Stripe, Linear) that signals "this product
+// is current" without needing any motion at all.
+function stepper(activeIndex: 0 | 1 | 2) {
+  const labels = ["Requested", "Verify", "Confirmed"];
+  return `<table role="presentation" align="center" style="margin:0 auto 24px;border-collapse:collapse;"><tr>
+    ${labels
+      .map((label, i) => {
+        const isDone = i < activeIndex;
+        const isActive = i === activeIndex;
+        const color = isDone || isActive ? "#D4AF37" : "#3A3A3A";
+        const dot = `<div style="width:9px;height:9px;border-radius:50%;background:${color};margin:0 auto;"></div>`;
+        const line = i < labels.length - 1
+          ? `<td style="width:36px;"><div style="height:1.5px;background:${isDone ? "#D4AF37" : "#2A2A2A"};margin-top:4px;"></div></td>`
+          : "";
+        return `<td style="text-align:center;padding:0 4px;">
+          ${dot}
+          <p style="font-family:Arial;font-size:8.5px;letter-spacing:0.5px;color:${color};margin:6px 0 0;">${label.toUpperCase()}</p>
+        </td>${line}`;
+      })
+      .join("")}
+  </tr></table>`;
+}
+
+function codeEmailBody(intro: string, code: string, warn?: string, step: 0 | 1 | 2 = 1) {
   return `
-    <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 18px;">${intro}</p>
-    <div style="background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:20px;margin:0 0 16px;">
-      <p style="color:#8A8A8A;font-size:9.5px;letter-spacing:2px;margin:0 0 10px;">YOUR VERIFICATION CODE</p>
-      <p style="font-family:'Courier New',Courier,monospace;font-size:34px;letter-spacing:9px;color:#D4AF37;font-weight:bold;margin:0;text-shadow:0 0 18px rgba(212,175,55,0.4);">${code}</p>
-      <p style="color:#777777;font-size:11px;margin:12px 0 0;">Expires in ${CODE_TTL_MINUTES} minutes &middot; do not share this code</p>
+    ${stepper(step)}
+    <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 20px;">${intro}</p>
+    <div style="background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:22px 16px;margin:0 0 16px;">
+      <p style="color:#8A8A8A;font-size:9.5px;letter-spacing:2px;margin:0 0 14px;">YOUR VERIFICATION CODE</p>
+      ${digitBoxes(code)}
+      <p style="color:#777777;font-size:11px;margin:16px 0 0;">Expires in ${CODE_TTL_MINUTES} minutes &middot; do not share this code</p>
     </div>
     ${warn ? `<p style="color:#F87171;font-size:11.5px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.25);border-radius:10px;padding:10px 14px;margin:0;">${warn}</p>` : ""}
   `;
@@ -173,7 +215,8 @@ Deno.serve(async (req) => {
         "Your MILIKI account is scheduled for deletion",
         emailShell(
           "Deletion confirmed",
-          `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 16px;">Hi ${firstName}, your account and its data will be permanently deleted on:</p>
+          `${stepper(2)}
+          <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 16px;">Hi ${firstName}, your account and its data will be permanently deleted on:</p>
           <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.3);border-radius:14px;padding:18px;margin:0 0 16px;">
             <p style="color:#F87171;font-size:19px;font-weight:bold;margin:0;">${scheduledAt.toDateString()}</p>
           </div>
@@ -239,7 +282,8 @@ Deno.serve(async (req) => {
         "Your MILIKI email address was changed",
         emailShell(
           "Email changed",
-          `<p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 16px;">Your MILIKI account email was changed to:</p>
+          `${stepper(2)}
+          <p style="color:#B0B0B0;font-size:14px;line-height:1.6;margin:0 0 16px;">Your MILIKI account email was changed to:</p>
           <div style="background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:16px;margin:0 0 16px;">
             <p style="color:#D4AF37;font-size:15px;font-weight:bold;margin:0;word-break:break-all;">${targetNewEmail}</p>
           </div>
