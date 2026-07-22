@@ -926,17 +926,6 @@ export function HomePlaceholder(_props: { title?: string }) {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [figuresHidden, setFiguresHidden] = useState(false);
   const [barTapData, setBarTapData] = useState<any>(null);
-  
-  // ── NEW STATE FOR SYNC TOOLTIP ─────────────────────────────
-  const [showSyncHelper, setShowSyncHelper] = useState(false);
-
-  useEffect(() => {
-    // Show the helper tooltip automatically if the data is pending, 
-    // AND the user hasn't dismissed it before.
-    if (!isLive && !localStorage.getItem('miliki_sync_tooltip_dismissed')) {
-      setShowSyncHelper(true);
-    }
-  }, [isLive]);
 
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -994,6 +983,21 @@ export function HomePlaceholder(_props: { title?: string }) {
   const dailyBurnRate = dayOfMonth > 0 ? monthExpenses / dayOfMonth : 0;
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - dayOfMonth;
   const projectedRemaining = monthIncome - (monthExpenses + dailyBurnRate * daysLeft);
+
+  // 👇 FIXED: Moved isLive calculation UP here, before it is used by the useEffect.
+  const lastSync = profile?.mpesa_last_synced_at;
+  const isLive = lastSync && (new Date().getTime() - new Date(lastSync).getTime()) < 86400000; // Within 24h
+  
+  // ── NEW STATE FOR SYNC TOOLTIP ─────────────────────────────
+  const [showSyncHelper, setShowSyncHelper] = useState(false);
+
+  useEffect(() => {
+    // Show the helper tooltip automatically if the data is pending, 
+    // AND the user hasn't dismissed it before.
+    if (!isLive && !localStorage.getItem('miliki_sync_tooltip_dismissed')) {
+      setShowSyncHelper(true);
+    }
+  }, [isLive]);
 
   const notifications = useMemo(() => {
     const items: { id: string; icon: typeof AlertTriangle; color: string; text: string }[] = [];
@@ -1085,10 +1089,6 @@ export function HomePlaceholder(_props: { title?: string }) {
   const goldDim     = isDay ? "rgba(139,105,20,0.7)" : "rgba(212,175,55,0.7)";
 
   const fig = (val: string) => figuresHidden ? "••••••" : val;
-
-  // Check last sync time for LIVE badge
-  const lastSync = profile?.mpesa_last_synced_at;
-  const isLive = lastSync && (new Date().getTime() - new Date(lastSync).getTime()) < 86400000; // Within 24h
 
   return (
     <div
