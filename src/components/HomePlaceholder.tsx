@@ -926,6 +926,17 @@ export function HomePlaceholder(_props: { title?: string }) {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [figuresHidden, setFiguresHidden] = useState(false);
   const [barTapData, setBarTapData] = useState<any>(null);
+  
+  // ── NEW STATE FOR SYNC TOOLTIP ─────────────────────────────
+  const [showSyncHelper, setShowSyncHelper] = useState(false);
+
+  useEffect(() => {
+    // Show the helper tooltip automatically if the data is pending, 
+    // AND the user hasn't dismissed it before.
+    if (!isLive && !localStorage.getItem('miliki_sync_tooltip_dismissed')) {
+      setShowSyncHelper(true);
+    }
+  }, [isLive]);
 
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -1141,7 +1152,8 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── THIS MONTH hero card ─────────────────────────── */}
       <div className="px-5" style={{ marginTop: isDay ? 12 : 20 }}>
-        <div style={{ background: theme.heroGradient, border: `1px solid ${theme.cardBorder}`, borderRadius: 24, padding: 22, boxShadow: theme.heroGlow, position: "relative", overflow: "hidden" }}>
+        {/* 🛠️ FIXED: Added key={theme.mode} to force clean re-render on theme switch */}
+        <div key={theme.mode} style={{ background: theme.heroGradient, border: `1px solid ${theme.cardBorder}`, borderRadius: 24, padding: 22, boxShadow: theme.heroGlow, position: "relative", overflow: "hidden" }}>
           <HeroBubbles />
 
           <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)", zIndex: 1 }} />
@@ -1167,9 +1179,74 @@ export function HomePlaceholder(_props: { title?: string }) {
                   {figuresHidden ? "SHOW" : "HIDE"}
                 </span>
               </button>
-              <div style={{ display: "flex", alignItems: "center", gap: 5, background: isLive ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)", border: `1px solid ${isLive ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.25)"}`, borderRadius: 20, padding: "4px 10px", transition: "all 0.5s ease" }}>
-                <div style={{ width: 6, height: 6, borderRadius: "50%", background: isLive ? "#22C55E" : "#EF4444", animation: isLive ? "pulse 2s ease-in-out infinite" : "none" }} />
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: isLive ? "#22C55E" : "#EF4444", fontWeight: 600 }}>{isLive ? "LIVE" : "OFFLINE"}</span>
+
+              {/* ── NEW SYNC PENDING / LIVE DATA BADGE WITH TOOLTIP ── */}
+              <div style={{ position: "relative" }}>
+                <div
+                  onClick={() => setShowSyncHelper(!showSyncHelper)}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 5,
+                    background: isLive ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)",
+                    border: `1px solid ${isLive ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.25)"}`,
+                    borderRadius: 20,
+                    padding: "4px 10px",
+                    transition: "all 0.3s ease",
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  <div style={{
+                    width: 6, height: 6, borderRadius: "50%",
+                    background: isLive ? "#22C55E" : "#EF4444",
+                    animation: isLive ? "pulse 2s ease-in-out infinite" : "none"
+                  }} />
+                  <span style={{ fontFamily: "Inter", fontSize: 10, color: isLive ? "#22C55E" : "#EF4444", fontWeight: 600 }}>
+                    {isLive ? "Live Data" : "Sync Pending"}
+                  </span>
+                </div>
+
+                {/* ── Informative Tooltip (Only appears for new users or on click) ── */}
+                {showSyncHelper && !isLive && (
+                  <div style={{
+                    position: "absolute",
+                    top: "36px",
+                    right: 0,
+                    width: "240px",
+                    padding: "12px 14px",
+                    background: isDay ? "#FFFFFF" : "#1A1A1A",
+                    border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`,
+                    borderRadius: "14px",
+                    boxShadow: isDay ? "0 8px 24px rgba(0,0,0,0.1)" : "0 8px 24px rgba(0,0,0,0.6)",
+                    zIndex: 10,
+                    animation: "fadeIn 0.3s ease-out",
+                  }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#1A1400" : "#FFFFFF", lineHeight: 1.6 }}>
+                      <span style={{ fontWeight: 700, color: "#EF4444" }}>Data pending.</span> Your dashboard is using older transaction history.
+                    </p>
+                    <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A2A" : "#A0A0A0", lineHeight: 1.5, marginTop: 4 }}>
+                      Tap <span style={{ fontWeight: 600, color: "#D4AF37" }}>"M-Pesa Sync"</span> below to pull your latest transactions and get an accurate balance.
+                    </p>
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowSyncHelper(false);
+                        localStorage.setItem('miliki_sync_tooltip_dismissed', 'true'); // Dismiss permanently
+                      }} 
+                      style={{
+                        marginTop: 10,
+                        padding: "4px 12px",
+                        background: "rgba(212,175,55,0.15)",
+                        border: "none",
+                        borderRadius: "8px",
+                        color: "#D4AF37",
+                        fontFamily: "Inter", fontSize: 10, fontWeight: 600,
+                        cursor: "pointer"
+                      }}
+                    >
+                      Got it, thanks
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
