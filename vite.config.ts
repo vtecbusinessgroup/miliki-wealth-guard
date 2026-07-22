@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import viteRfrom "@vitejs/plugin-react";
+import viteReact from "@vitejs/plugin-react"; // Fixed typo (was viteRfrom)
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -24,5 +24,15 @@ export default defineConfig({
   server: {
     host: true,
     strictPort: false,
+  },
+  // 👇 CRITICAL FIX: Added this block to prevent Cloudflare from stripping these dependencies
+  ssr: {
+    noExternal: [
+      '@supabase/supabase-js',
+      '@tanstack/react-query',
+      '@tanstack/react-router',
+      '@tanstack/history',
+      'lucide-react'
+    ],
   },
 });
