@@ -2,6 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 
+// 👇 CRITICAL SAFETY CHECK: Ensures the client actually loaded in the browser
+if (!supabase || typeof supabase.from !== 'function') {
+  console.error("CRITICAL ERROR: Supabase client is missing! Check Vite SSR noExternal settings.");
+  // Throwing this prevents the app from silently hanging and helps catch the issue early.
+  throw new Error("Supabase client failed to initialize. Please refresh or contact support.");
+}
+// 👆 END SAFETY CHECK
+
 export type Goal = {
   id: string;
   user_id: string;
