@@ -934,78 +934,7 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
   win.onload = () => { setTimeout(() => { win.print(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 600); };
   return `MILIKI_Report_${data.monthName}_${data.year}`;
 }
-  const fmtP = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
-  const fullName = data.profile?.full_name || "MILIKI User";
-  const now = new Date();
-  const generatedStr = now.toLocaleDateString("en-KE", { day: "2-digit", month: "long", year: "numeric" });
-  const healthColor = data.healthScore >= 60 ? "#22C55E" : data.healthScore >= 30 ? "#F59E0B" : "#EF4444";
-  const remainColor = data.monthRemaining >= 0 ? "#22C55E" : "#EF4444";
-  const barColor = data.budgetUsedPct >= 80 ? "#EF4444" : data.budgetUsedPct >= 60 ? "#F59E0B" : "#22C55E";
-
-  const catRows = Object.entries(data.categoryTotals).sort((a, b) => b[1] - a[1]).map(([cat, amt]) => {
-    const total = Object.values(data.categoryTotals).reduce((s, v) => s + v, 0);
-    const pct = total > 0 ? Math.round((amt / total) * 100) : 0;
-    return `<tr><td>${cat}</td><td>${pct}%</td><td style="text-align:right;font-weight:700;color:#D4AF37">${fmtP(amt)}</td><td style="width:120px"><div style="background:#eee;border-radius:4px;height:6px"><div style="background:#D4AF37;width:${pct}%;height:6px;border-radius:4px"></div></div></td></tr>`;
-  }).join("");
-
-  const goalRows = data.goals.map((g) => {
-    const pct = g.target_amount > 0 ? Math.min(100, Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100)) : 0;
-    const isComplete = g.status === "completed";
-    return `<tr><td style="font-weight:600">${g.name || "Goal"}</td><td>${fmtP(Number(g.saved_amount))}</td><td>${fmtP(Number(g.target_amount))}</td><td><div style="background:#eee;border-radius:4px;height:6px"><div style="background:${isComplete ? "#22C55E" : "#D4AF37"};width:${pct}%;height:6px;border-radius:4px"></div></div></td><td style="color:${isComplete ? "#22C55E" : "#D4AF37"};font-weight:700">${isComplete ? "COMPLETE" : pct + "%"}</td></tr>`;
-  }).join("");
-
-  const txRows = data.recentTxs.slice(0, 15).map((t, i) => {
-    const isIncome = t.type === "income";
-    return `<tr style="background:${i % 2 === 0 ? "#fafafa" : "#fff"}"><td>${t.date || ""}</td><td style="font-weight:600">${(t.description || t.category || "").slice(0, 32)}</td><td>${(t.category || "").slice(0, 16)}</td><td style="text-align:right;font-weight:700;color:${isIncome ? "#22C55E" : "#EF4444"}">${isIncome ? "+" : "-"}${fmtP(Number(t.amount))}</td></tr>`;
-  }).join("");
-
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>MILIKI Report — ${data.monthName} ${data.year}</title>
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;color:#1A1A1A;background:#fff}
-.cover{background:#0A0A0A;padding:32px 40px 24px;position:relative}.cover-accent{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#D4AF37,#A8860C)}
-.cover-wordmark{font-size:36px;font-weight:900;color:#D4AF37;letter-spacing:-1px}.cover-tagline{font-size:11px;color:#888;margin-top:4px;letter-spacing:2px}
-.cover-title{font-size:18px;font-weight:700;color:#fff;margin-top:16px}.cover-meta{font-size:11px;color:#666;margin-top:6px}
-.body{padding:32px 40px}.section-label{font-size:10px;letter-spacing:2px;color:#D4AF37;font-weight:700;margin-bottom:12px;margin-top:28px;padding-bottom:4px;border-bottom:1px solid #D4AF3730}
-.stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px}.stat-box{background:#f7f7f7;border-radius:10px;padding:14px 16px}
-.stat-label{font-size:9px;color:#888;letter-spacing:2px;margin-bottom:6px}.stat-value{font-size:16px;font-weight:800}
-.bar-wrap{background:#eee;border-radius:6px;height:8px;overflow:hidden;margin:6px 0 4px}.bar-fill{height:100%;border-radius:6px}
-.health-row{background:#f7f7f7;border-radius:10px;padding:14px 20px;display:flex;align-items:center;gap:20px}
-.health-score{font-size:32px;font-weight:900}.health-label{font-size:12px;color:#555;margin-top:4px}
-table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;font-size:10px;padding:8px 10px;background:#0A0A0A;color:#D4AF37}
-td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #f0f0f0}
-@media print{.no-print{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
-<div class="cover"><div class="cover-wordmark">MILIKI</div><div class="cover-tagline">YOUR FINANCIAL CO-PILOT · BY VTEC BUSINESS GROUP</div>
-<div class="cover-title">${data.monthName} ${data.year} — Monthly Financial Report</div>
-<div class="cover-meta">Prepared for: <strong style="color:#D4AF37">${fullName}</strong> &nbsp;|&nbsp; Generated: ${generatedStr}</div><div class="cover-accent"></div></div>
-<div class="body">
-<div class="no-print" style="margin-bottom:20px;text-align:right"><button onclick="window.print()" style="background:linear-gradient(135deg,#D4AF37,#A8860C);color:#0A0A0A;border:none;padding:12px 28px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">⬇ Save as PDF</button><p style="font-size:11px;color:#888;margin-top:6px">Use browser "Save as PDF" in print dialog</p></div>
-<div class="section-label">MONTHLY BUDGET OVERVIEW — ${data.monthName.toUpperCase()} ${data.year}</div>
-<div class="stat-grid"><div class="stat-box"><div class="stat-label">INCOME</div><div class="stat-value" style="color:#22C55E">${fmtP(data.monthIncome)}</div></div>
-<div class="stat-box"><div class="stat-label">SPENT</div><div class="stat-value" style="color:#EF4444">${fmtP(data.monthExpenses)}</div></div>
-<div class="stat-box"><div class="stat-label">REMAINING</div><div class="stat-value" style="color:${remainColor}">${fmtP(Math.max(0, data.monthRemaining))}</div></div></div>
-<div style="font-size:11px;color:#666;margin-bottom:6px">Budget used: <strong>${data.budgetUsedPct}%</strong></div>
-<div class="bar-wrap"><div class="bar-fill" style="width:${data.budgetUsedPct}%;background:${barColor}"></div></div>
-<div class="section-label">FINANCIAL HEALTH SCORE</div>
-<div class="health-row"><div><div class="health-score" style="color:${healthColor}">${data.healthScore}%</div><div class="health-label">${data.healthLabel}</div></div>
-<div style="flex:1"><div class="bar-wrap" style="height:12px"><div class="bar-fill" style="width:${data.healthScore}%;background:${healthColor}"></div></div></div></div>
-${catRows ? `<div class="section-label">EXPENSE BREAKDOWN BY CATEGORY</div><table><tr><th>Category</th><th>% of Spend</th><th style="text-align:right">Amount</th><th>Visual</th></tr>${catRows}</table>` : ""}
-${goalRows ? `<div class="section-label">SAVINGS GOALS PROGRESS</div><table><tr><th>Goal</th><th>Saved</th><th>Target</th><th>Progress</th><th>Status</th></tr>${goalRows}</table>` : ""}
-<div class="section-label">PORTFOLIO & NET WORTH</div>
-<div class="stat-grid"><div class="stat-box"><div class="stat-label">NET WORTH</div><div class="stat-value" style="color:#D4AF37">${fmtP(data.totalWealth)}</div></div>
-<div class="stat-box"><div class="stat-label">SAVINGS</div><div class="stat-value" style="color:#22C55E">${fmtP(data.savings)}</div></div>
-<div class="stat-box"><div class="stat-label">INVESTMENTS</div><div class="stat-value" style="color:#3B82F6">${fmtP(data.investments)}</div></div></div>
-${txRows ? `<div class="section-label">RECENT TRANSACTIONS</div><table><tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th></tr>${txRows}</table>` : ""}
-<div style="margin-top:32px;padding:14px 18px;background:#f9f9f9;border-radius:10px;border-left:3px solid #D4AF37">
-<p style="font-size:10px;color:#888;line-height:1.7"><strong style="color:#D4AF37">MILIKI</strong> by VTEC Business Group · vtecgroup.co.ke<br/>
-This report is generated from your personal financial data for informational purposes only. MILIKI does not provide regulated financial advice. Data is processed locally.</p></div>
-</div></body></html>`;
-
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const win = window.open(url, "_blank");
-  if (!win) throw new Error("Popup blocked — please allow popups for this site");
-  win.onload = () => { setTimeout(() => { win.print(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 600); };
-  return `MILIKI_Report_${data.monthName}_${data.year}`;
-}
+  
 
 export function HomePlaceholder(_props: { title?: string }) {
   useRequireAuth();
