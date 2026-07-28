@@ -1,6 +1,7 @@
 
 import { defineConfig } from "vite";
-import viteReact from "@vitejs/plugin-react";   // ← space added, name corrected
+import viteReact from "@vitejs/plugin-react";
+   // ← space added, name corrected
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
