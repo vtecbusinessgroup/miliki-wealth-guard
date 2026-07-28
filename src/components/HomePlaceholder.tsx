@@ -29,8 +29,6 @@ import {
   Trophy,
   Star,
   Crown,
-  Sun,
-  Moon,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { notify } from "../lib/notify";
@@ -124,39 +122,35 @@ function HeroBubbles() {
 type LucideIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 function getGreeting(
-  firstName: string,
+  _firstName: string,
   monthRemaining: number,
   healthScore: number,
   monthIncome: number,
-): { text: string; Icon: LucideIcon; iconColor: string; sub: string } {
+): { emoji: string; timeLabel: string; sub: string } {
   const h = new Date().getHours();
-  const timeText =
+
+  const emoji =
+    h >= 5 && h < 12 ? "☀️" :
+    h >= 12 && h < 17 ? "⚡" :
+    h >= 17 && h < 21 ? "🌆" : "🌙";
+
+  const timeLabel =
     h >= 5 && h < 12 ? "Good morning" :
     h >= 12 && h < 17 ? "Good afternoon" :
     h >= 17 && h < 21 ? "Good evening" : "Good night";
-
-  const Icon: LucideIcon =
-    h >= 5 && h < 12  ? Sun :
-    h >= 12 && h < 17 ? Zap :
-    h >= 17 && h < 21 ? Activity : Moon;
-
-  const iconColor =
-    h >= 5 && h < 12  ? "#F59E0B" :
-    h >= 12 && h < 17 ? "#D4AF37" :
-    h >= 17 && h < 21 ? "#8B5CF6" : "#818CF8";
 
   let sub = "Here is your financial overview.";
   if (monthIncome > 0 && monthRemaining > 0) {
     sub = `You're ${fmtKES(monthRemaining)} ahead of your spending this month.`;
   } else if (monthIncome > 0 && monthRemaining < 0) {
-    sub = `Your budget is ${fmtKES(Math.abs(monthRemaining))} over this month — let's course-correct.`;
+    sub = `Budget is ${fmtKES(Math.abs(monthRemaining))} over this month — let's course-correct.`;
   } else if (healthScore >= 80) {
-    sub = "Your budget is on track. Keep building.";
+    sub = "Budget is on track. Keep building.";
   } else if (monthIncome === 0) {
     sub = "Log your first income to unlock your financial dashboard.";
   }
 
-  return { text: `${timeText}, ${firstName}`, Icon, iconColor, sub };
+  return { emoji, timeLabel, sub };
 }
 
 // ── MILIKI Wealth Score (0-1000) ─────────────────────────────
@@ -1170,26 +1164,51 @@ export function HomePlaceholder(_props: { title?: string }) {
       className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in relative"
       style={{ paddingTop: 20, background: isDay ? "linear-gradient(180deg, #F0E8D0 0%, #F5F0E8 40%, #EDE5D0 100%)" : "#0A0A0A", transition: "background 1s ease" }}
     >
-      {/* ── Header ──────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-5 pt-2">
-        <div>
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, letterSpacing: 2 }}>KARIBU,</p>
-          <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: textPrimary }}>{firstName}</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <button onClick={() => setNotifOpen((v) => !v)} aria-label="Notifications" className="transition-transform active:scale-90 hover:scale-105" style={{ width: 36, height: 36, borderRadius: "50%", background: isDay ? "rgba(139,105,20,0.1)" : "#1A1A1A", border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative" }}>
-            <Bell size={18} color={gold} strokeWidth={1.75} />
-            {notifications.length > 0 && notifications[0].id !== "on-track" && (
-              <div style={{ position: "absolute", top: 6, right: 6, width: 8, height: 8, borderRadius: "50%", background: "#EF4444", border: `1.5px solid ${isDay ? "#F5F0E8" : "#0A0A0A"}` }} />
-            )}
-          </button>
-          <button onClick={() => navigate({ to: "/profile" })} aria-label="Go to profile" className="transition-all duration-150 active:scale-90 hover:scale-105 shadow-sm" style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #D4AF37, #A8860C)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter", fontWeight: 700, fontSize: 16, color: "#0A0A0A", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer", padding: 0, userSelect: "none" }}>
-            {initial}
-          </button>
+      {/* ── Header — unified premium identity bar ───────────── */}
+      <div className="px-5 pt-2">
+        <div className="flex items-start justify-between">
+          {/* Left: time-of-day label → name → financial status line */}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {/* Compact greeting label with emoji — no icon dependency */}
+            <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 2 }}>
+              <span style={{ fontSize: 13 }}>{greeting.emoji}</span>
+              <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#D4AF37", fontWeight: 700, textTransform: "uppercase" }}>{greeting.timeLabel}</span>
+            </div>
+            {/* Name — single authoritative identity line */}
+            <h1 className="font-display" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.05, color: textPrimary, letterSpacing: -0.5 }}>{firstName}</h1>
+            {/* Context sub-line — financial status, no name repetition */}
+            <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, marginTop: 5, lineHeight: 1.5 }}>
+              {greeting.sub}
+            </p>
+          </div>
+
+          {/* Right: notification bell + avatar */}
+          <div className="flex items-center gap-3" style={{ paddingTop: 2, flexShrink: 0 }}>
+            <button
+              onClick={() => setNotifOpen((v) => !v)}
+              aria-label="Notifications"
+              className="transition-transform active:scale-90 hover:scale-105"
+              style={{ width: 36, height: 36, borderRadius: "50%", background: isDay ? "rgba(139,105,20,0.1)" : "#1A1A1A", border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative" }}
+            >
+              <Bell size={18} color={gold} strokeWidth={1.75} />
+              {notifications.length > 0 && notifications[0].id !== "on-track" && (
+                <div style={{ position: "absolute", top: 6, right: 6, width: 8, height: 8, borderRadius: "50%", background: "#EF4444", border: `1.5px solid ${isDay ? "#F5F0E8" : "#0A0A0A"}` }} />
+              )}
+            </button>
+            <button
+              onClick={() => navigate({ to: "/profile" })}
+              aria-label="Go to profile"
+              className="transition-all duration-150 active:scale-90 hover:scale-105 shadow-sm"
+              style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #D4AF37, #A8860C)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter", fontWeight: 700, fontSize: 16, color: "#0A0A0A", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer", padding: 0, userSelect: "none" }}
+            >
+              {initial}
+            </button>
+          </div>
         </div>
 
+        {/* Notification dropdown */}
         {notifOpen && (
-          <div className="fixed top-16 right-4 w-[calc(100vw-32px)] max-w-[340px] z-50 animate-in fade-in slide-in-from-top-2 duration-150" style={{ background: isDay ? "#FFFFFF" : "#141414", border: `1px solid ${isDay ? "rgba(139,105,20,0.25)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 16, boxShadow: isDay ? "0 12px 40px -8px rgba(139,105,20,0.3)" : "0 16px 40px -8px rgba(0,0,0,0.8)" }}>
+          <div className="fixed top-[88px] right-4 w-[calc(100vw-32px)] max-w-[340px] z-50 animate-in fade-in slide-in-from-top-2 duration-150" style={{ background: isDay ? "#FFFFFF" : "#141414", border: `1px solid ${isDay ? "rgba(139,105,20,0.25)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 16, boxShadow: isDay ? "0 12px 40px -8px rgba(139,105,20,0.3)" : "0 16px 40px -8px rgba(0,0,0,0.8)" }}>
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-black/5 dark:border-white/10">
               <div className="flex items-center gap-1.5">
                 <Bell size={14} color={gold} />
@@ -1212,19 +1231,6 @@ export function HomePlaceholder(_props: { title?: string }) {
             </div>
           </div>
         )}
-      </div>
-
-      {/* ── Feature 1: Personalized contextual greeting ────── */}
-      <div className="px-5" style={{ marginTop: 8 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <p style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#8B6914" : "#D4AF37", fontWeight: 600 }}>
-            {greeting.text}
-          </p>
-          <greeting.Icon size={14} color={greeting.iconColor} strokeWidth={2} />
-        </div>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, marginTop: 2, lineHeight: 1.5 }}>
-          {greeting.sub}
-        </p>
       </div>
 
       {/* ── Milestone celebration banner (only when earned) ─ */}
@@ -1253,7 +1259,7 @@ export function HomePlaceholder(_props: { title?: string }) {
       )}
 
       {/* ── THIS MONTH hero card ─────────────────────────── */}
-      <div className="px-5" style={{ marginTop: isDay ? 12 : 20 }}>
+      <div className="px-5" style={{ marginTop: 14 }}>
         <div style={{ background: theme.heroGradient, border: `1px solid ${theme.cardBorder}`, borderRadius: 24, padding: 22, boxShadow: theme.heroGlow, position: "relative", overflow: "hidden" }}>
           {/* ── Animated MILIKI bubbles ── */}
           <HeroBubbles />
