@@ -9,6 +9,7 @@ import {
   TrendingUp,
   Lightbulb,
   ChevronRight,
+  ChevronDown,
   Activity,
   Wallet,
   PieChart,
@@ -28,6 +29,8 @@ import {
   Trophy,
   Star,
   Crown,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { notify } from "../lib/notify";
@@ -118,10 +121,29 @@ function HeroBubbles() {
 }
 
 // ── Feature 1: Personalized contextual greeting ─────────────
-function getGreeting(firstName: string, monthRemaining: number, healthScore: number, monthIncome: number): { text: string; emoji: string; sub: string } {
+type LucideIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+function getGreeting(
+  firstName: string,
+  monthRemaining: number,
+  healthScore: number,
+  monthIncome: number,
+): { text: string; Icon: LucideIcon; iconColor: string; sub: string } {
   const h = new Date().getHours();
-  const timeText = h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : h >= 17 && h < 21 ? "Good evening" : "Good night";
-  const emoji = h >= 5 && h < 12 ? "☀️" : h >= 12 && h < 17 ? "👋" : h >= 17 && h < 21 ? "🌆" : "🌙";
+  const timeText =
+    h >= 5 && h < 12 ? "Good morning" :
+    h >= 12 && h < 17 ? "Good afternoon" :
+    h >= 17 && h < 21 ? "Good evening" : "Good night";
+
+  const Icon: LucideIcon =
+    h >= 5 && h < 12  ? Sun :
+    h >= 12 && h < 17 ? Zap :
+    h >= 17 && h < 21 ? Activity : Moon;
+
+  const iconColor =
+    h >= 5 && h < 12  ? "#F59E0B" :
+    h >= 12 && h < 17 ? "#D4AF37" :
+    h >= 17 && h < 21 ? "#8B5CF6" : "#818CF8";
 
   let sub = "Here is your financial overview.";
   if (monthIncome > 0 && monthRemaining > 0) {
@@ -134,7 +156,7 @@ function getGreeting(firstName: string, monthRemaining: number, healthScore: num
     sub = "Log your first income to unlock your financial dashboard.";
   }
 
-  return { text: `${timeText}, ${firstName}`, emoji, sub };
+  return { text: `${timeText}, ${firstName}`, Icon, iconColor, sub };
 }
 
 // ── MILIKI Wealth Score (0-1000) ─────────────────────────────
@@ -207,14 +229,14 @@ function computeWealthScore(params: {
 function detectMilestone(params: {
   savings: number; completedGoals: number; streakMonths: number;
   transactions: any[]; monthIncome: number; monthExpenses: number;
-}): { emoji: string; text: string } | null {
+}): { Icon: LucideIcon; color: string; text: string } | null {
   const { savings, completedGoals, streakMonths, transactions, monthIncome, monthExpenses } = params;
-  if (completedGoals === 1) return { emoji: "🏆", text: "First goal completed!" };
-  if (savings >= 100_000) return { emoji: "⭐", text: "KES 100K in savings — elite territory." };
-  if (savings >= 10_000 && savings < 20_000) return { emoji: "🎉", text: "First KES 10,000 saved." };
-  if (streakMonths >= 3) return { emoji: "🔥", text: `${streakMonths} months of consistent tracking.` };
-  if (transactions.length === 1) return { emoji: "🚀", text: "First transaction logged. Your journey starts now." };
-  if (monthIncome > 0 && monthExpenses === 0) return { emoji: "✨", text: "Zero spending this month so far. Legendary." };
+  if (completedGoals === 1)                              return { Icon: Trophy,    color: "#D4AF37", text: "First goal completed!" };
+  if (savings >= 100_000)                               return { Icon: Crown,     color: "#D4AF37", text: "KES 100K in savings — elite territory." };
+  if (savings >= 10_000 && savings < 20_000)            return { Icon: Star,      color: "#22C55E", text: "First KES 10,000 saved." };
+  if (streakMonths >= 3)                                return { Icon: Zap,       color: "#F59E0B", text: `${streakMonths} months of consistent tracking.` };
+  if (transactions.length === 1)                        return { Icon: TrendingUp, color: "#3B82F6", text: "First transaction logged. Your journey starts now." };
+  if (monthIncome > 0 && monthExpenses === 0)           return { Icon: Sparkles,  color: "#A855F7", text: "Zero spending this month so far. Legendary." };
   return null;
 }
 
@@ -594,7 +616,19 @@ async function generateMilikiPDF(data: {
       <td style="font-weight:600">${g.name || "Goal"}</td>
       <td>${fmtP(saved)}</td><td>${fmtP(target)}</td>
       <td><div style="background:#eee;border-radius:4px;height:8px;min-width:80px"><div style="background:${done ? "#22C55E" : "#D4AF37"};width:${p}%;height:8px;border-radius:4px"></div></div><span style="font-size:10px;color:#888;margin-left:6px">${p}%</span></td>
-      <td style="color:${done ? "#22C55E" : "#D4AF37"};font-weight:700">${done ? "✓ DONE" : "IN PROGRESS"}</td>
+      <td style="color:${done ? "#22C55E" : "#D4AF37"};font-weight:700">${done ? "&#10003; DONE" : "IN PROGRESS"}</td>
+    </tr>`;
+  }).join("");
+
+  // ── Category rows ──
+  const catRows = Object.entries(data.categoryTotals).sort((a, b) => b[1] - a[1]).map(([cat, amt]) => {
+    const total = Object.values(data.categoryTotals).reduce((s, v) => s + v, 0);
+    const p = total > 0 ? Math.round((amt / total) * 100) : 0;
+    return `<tr>
+      <td style="font-weight:600">${cat}</td>
+      <td>${p}%</td>
+      <td style="text-align:right;font-weight:700;color:#D4AF37">${fmtP(amt)}</td>
+      <td style="width:120px"><div style="background:#eee;border-radius:4px;height:6px"><div style="background:#D4AF37;width:${p}%;height:6px;border-radius:4px"></div></div></td>
     </tr>`;
   }).join("");
 
@@ -658,44 +692,35 @@ body{font-family:Arial,Helvetica,sans-serif;color:#1A1A1A;background:#fff;font-s
 .stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px}
 .stat-box{background:#F9F7F0;border-radius:10px;padding:14px 16px;border:1px solid #EDE8D5}
 .stat-label{font-size:9px;color:#888;letter-spacing:2px;margin-bottom:6px}
-.stat-value{font-size:17px;font-weight:800}
-/* ── Progress bars ── */
-.bar-wrap{background:#EDE8D5;border-radius:6px;height:8px;overflow:hidden;margin:6px 0 4px}
+.stat-value{font-size:18px;font-weight:800}
+.bar-wrap{background:#eee;border-radius:6px;height:8px;overflow:hidden;margin:6px 0 4px}
 .bar-fill{height:100%;border-radius:6px}
-/* ── Health row ── */
-.health-row{background:#F9F7F0;border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:20px;border:1px solid #EDE8D5}
+/* ── Health ── */
+.health-row{background:#F9F7F0;border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:20px;border:1px solid #EDE8D5}
 .health-score{font-size:34px;font-weight:900}
 .health-label{font-size:12px;color:#555;margin-top:4px}
-/* ── Wealth Score ── */
-.ws-card{background:linear-gradient(135deg,#1A1704,#0D0D00);border-radius:14px;padding:20px 24px;color:#fff;border:1px solid rgba(212,175,55,0.3)}
-.ws-number{font-size:56px;font-weight:900;line-height:1}
-.ws-label{font-size:11px;color:#888;margin-top:2px}
-.ws-bar-bg{background:rgba(255,255,255,0.08);border-radius:6px;height:8px;margin-top:14px;overflow:hidden}
-.ws-bar-fill{height:100%;border-radius:6px}
+/* ── Score ── */
+.ws-card{background:#F9F7F0;border-radius:12px;padding:18px 20px;border:1px solid rgba(212,175,55,0.3);margin-bottom:16px}
+.ws-number{font-size:52px;font-weight:900;line-height:1}
+.ws-label{font-size:10px;color:#888;letter-spacing:1px}
 /* ── Tables ── */
-table{width:100%;border-collapse:collapse;font-size:11.5px}
-th{text-align:left;font-size:9.5px;padding:8px 10px;background:#0A0A0A;color:#D4AF37;letter-spacing:1px}
-td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
-/* ── Executive summary ── */
-.exec-box{background:#F9F7F0;border-left:3px solid #D4AF37;border-radius:0 10px 10px 0;padding:14px 18px;margin-bottom:4px}
-.exec-point{font-size:12px;color:#333;margin-bottom:6px;padding-left:10px;position:relative}
-.exec-point::before{content:"•";position:absolute;left:0;color:#D4AF37;font-weight:900}
-/* ── Rec list ── */
-.rec-item{background:#F9F7F0;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12px;color:#333;line-height:1.5;border-left:2px solid #D4AF37}
-/* ── Charts wrapper ── */
-.charts-row{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:start;margin-bottom:16px}
-/* ── Confidential footer ── */
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+th{text-align:left;font-size:9px;letter-spacing:1px;padding:9px 12px;background:#0A0A0A;color:#D4AF37}
+td{padding:9px 12px;vertical-align:middle;border-bottom:1px solid #F0ECE0}
+/* ── Exec box ── */
+.exec-box{background:#F9F7F0;border-radius:10px;padding:16px 18px;border:1px solid #EDE8D5;margin-bottom:10px}
+.exec-point{font-size:12px;color:#333;line-height:1.8;padding:2px 0}
+.exec-point::before{content:"▸ ";color:#D4AF37;font-weight:700}
+/* ── Recs ── */
+.rec-item{background:#F9F7F0;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12px;color:#333;line-height:1.6;border-left:3px solid #D4AF37}
 @media print{
   .no-print{display:none}
   body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .page{page-break-after:always}
-  .page:last-child{page-break-after:auto}
 }
-</style></head><body>
+</style>
+</head><body>
 
-<!-- ══════════════════════════════════════════
-     COVER PAGE
-══════════════════════════════════════════ -->
+<!-- ══ COVER PAGE ══════════════════════════════════════════════ -->
 <div class="cover">
   <div class="cover-watermark">M</div>
   <div class="cover-logo-wrap">
@@ -718,7 +743,7 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
   </div>
   <div class="cover-stripe"></div>
   <div class="cover-footer">
-    <div class="cover-footer-text">PRIVATE & CONFIDENTIAL — PREPARED FOR ${fullName.toUpperCase()}</div>
+    <div class="cover-footer-text">PRIVATE &amp; CONFIDENTIAL — PREPARED FOR ${fullName.toUpperCase()}</div>
     <div class="cover-footer-text">PAGE 1 OF 4</div>
   </div>
 </div>
@@ -728,12 +753,12 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
 ══════════════════════════════════════════ -->
 <div class="page">
   <div class="page-header">
-    <div class="page-header-left">EXECUTIVE SUMMARY & KEY METRICS</div>
+    <div class="page-header-left">EXECUTIVE SUMMARY &amp; KEY METRICS</div>
     <div class="page-header-right">${data.monthName} ${data.year} · MILIKI Financial Report</div>
   </div>
 
   <div class="no-print" style="margin-bottom:20px;text-align:right">
-    <button onclick="window.print()" style="background:linear-gradient(135deg,#D4AF37,#A8860C);color:#000;border:none;padding:11px 26px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer">⬇ Save as PDF</button>
+    <button onclick="window.print()" style="background:linear-gradient(135deg,#D4AF37,#A8860C);color:#000;border:none;padding:11px 26px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer">&#8595; Save as PDF</button>
     <p style="font-size:10px;color:#888;margin-top:5px">Use browser "Save as PDF" in print dialog</p>
   </div>
 
@@ -760,126 +785,82 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
         <div style="margin-top:8px;font-size:11px;font-weight:700;color:${data.wealthColor};background:${data.wealthColor}22;border:1px solid ${data.wealthColor}44;border-radius:999px;padding:3px 12px;display:inline-block">${data.wealthLabel}</div>
       </div>
       <div>
-        <div class="ws-bar-bg"><div class="ws-bar-fill" style="width:${(data.wealthScore / 1000) * 100}%;background:linear-gradient(90deg,${data.wealthColor},${data.wealthColor}AA)"></div></div>
-        <div style="font-size:10px;color:#888;margin-top:10px;line-height:1.7">
-          Based on: saving consistency · budget discipline · emergency fund ·<br/>
-          investment habit · goal progress · income stability
-        </div>
+        <div class="bar-wrap" style="height:12px"><div class="bar-fill" style="width:${(data.wealthScore / 1000) * 100}%;background:${data.wealthColor}"></div></div>
+        <div style="font-size:10px;color:#888;margin-top:6px">${data.wealthScore} / 1000 — ${data.wealthLabel}</div>
       </div>
     </div>
   </div>
 
   <div class="section-label">FINANCIAL HEALTH SCORE</div>
   <div class="health-row">
-    <div><div class="health-score" style="color:${healthColor}">${data.healthScore}%</div><div class="health-label">${data.healthLabel}</div></div>
-    <div style="flex:1"><div class="bar-wrap" style="height:12px"><div class="bar-fill" style="width:${data.healthScore}%;background:${healthColor}"></div></div></div>
+    <div>
+      <div class="health-score" style="color:${healthColor}">${data.healthScore}%</div>
+      <div class="health-label">${data.healthLabel}</div>
+    </div>
+    <div style="flex:1">
+      <div class="bar-wrap" style="height:12px"><div class="bar-fill" style="width:${data.healthScore}%;background:${healthColor}"></div></div>
+    </div>
   </div>
 
   <div class="page-footer">
-    <div class="page-footer-conf">Private & Confidential — ${fullName}</div>
+    <div class="page-footer-conf">Private &amp; Confidential — ${fullName}</div>
     <div>MILIKI by VTEC Business Group · vtecgroup.co.ke &nbsp;|&nbsp; Page 1 of 4</div>
   </div>
 </div>
 
 <!-- ══════════════════════════════════════════
-     PAGE 2 — BUDGET OVERVIEW & SPENDING CHARTS
+     PAGE 2 — SPENDING ANALYSIS
 ══════════════════════════════════════════ -->
 <div class="page">
   <div class="page-header">
-    <div class="page-header-left">BUDGET OVERVIEW & SPENDING CHARTS</div>
+    <div class="page-header-left">SPENDING ANALYSIS</div>
     <div class="page-header-right">${data.monthName} ${data.year} · MILIKI Financial Report</div>
   </div>
 
-  <div class="section-label">INCOME VS EXPENSES</div>
-  <div style="margin-bottom:20px">${barChart}</div>
-
-  ${catEntries.length > 0 ? `
-  <div class="section-label">SPENDING BREAKDOWN BY CATEGORY</div>
-  <div class="charts-row">
-    <div>
-      <svg width="160" height="160" xmlns="http://www.w3.org/2000/svg">${pieSlices}
-        <circle cx="80" cy="80" r="36" fill="#FFFFFF"/>
-        <text x="80" y="76" text-anchor="middle" font-size="10" fill="#888">SPENT</text>
-        <text x="80" y="90" text-anchor="middle" font-size="11" font-weight="700" fill="#1A1A1A">${fmtP(data.monthExpenses)}</text>
-      </svg>
-    </div>
-    <div>${pieLegend}</div>
-  </div>
-  <table style="margin-bottom:12px">
-    <tr><th>Category</th><th style="text-align:right">Amount</th><th>% of Spend</th><th>Trend</th></tr>
-    ${catEntries.map(([cat, amt], i) => `<tr style="background:${i % 2 === 0 ? "#fafafa" : "#fff"}">
-      <td style="font-weight:600">${cat}</td>
-      <td style="text-align:right;font-weight:700;color:#D4AF37">${fmtP(amt)}</td>
-      <td><div style="display:flex;align-items:center;gap:8px"><div style="background:#EDE8D5;border-radius:4px;height:6px;width:80px;overflow:hidden"><div style="background:${pieColors[i % pieColors.length]};width:${pct(amt, totalCat)}%;height:6px;border-radius:4px"></div></div><span style="font-size:10px;color:#888">${pct(amt, totalCat)}%</span></div></td>
-      <td style="font-size:10px;color:#888">—</td>
-    </tr>`).join("")}
-  </table>` : '<p style="color:#888;font-size:12px">No expense categories recorded this month.</p>'}
-
-  <div class="section-label">MONTH-ON-MONTH COMPARISON</div>
+  <div class="section-label">MONTH-OVER-MONTH COMPARISON</div>
   <table>
-    <tr><th>Metric</th><th>Previous Month</th><th>${data.monthName}</th><th>Change</th></tr>
-    <tr><td>Income</td><td>${fmtP(prevInc)}</td><td style="font-weight:700;color:#22C55E">${fmtP(data.monthIncome)}</td><td>${delta(data.monthIncome, prevInc)}</td></tr>
-    <tr style="background:#fafafa"><td>Spending</td><td>${fmtP(prevExp)}</td><td style="font-weight:700;color:#EF4444">${fmtP(data.monthExpenses)}</td><td>${delta(data.monthExpenses, prevExp)}</td></tr>
-    <tr><td>Net Savings</td><td>${fmtP(prevSav)}</td><td style="font-weight:700;color:#D4AF37">${fmtP(Math.max(0, data.monthRemaining))}</td><td>${delta(Math.max(0, data.monthRemaining), prevSav)}</td></tr>
+    <tr><th>Metric</th><th>This Month</th><th>Last Month</th><th>Change</th></tr>
+    <tr><td style="font-weight:600">Income</td><td style="color:#22C55E">${fmtP(data.monthIncome)}</td><td>${fmtP(prevInc)}</td><td>${delta(data.monthIncome, prevInc)}</td></tr>
+    <tr><td style="font-weight:600">Expenses</td><td style="color:#EF4444">${fmtP(data.monthExpenses)}</td><td>${fmtP(prevExp)}</td><td>${delta(data.monthExpenses, prevExp)}</td></tr>
+    <tr><td style="font-weight:600">Savings</td><td style="color:${data.monthRemaining >= 0 ? "#22C55E" : "#EF4444"}">${fmtP(Math.max(0, data.monthRemaining))}</td><td>${fmtP(prevSav)}</td><td>${delta(Math.max(0, data.monthRemaining), prevSav)}</td></tr>
   </table>
 
+  <div class="section-label">INCOME VS EXPENSES</div>
+  <div style="display:flex;align-items:center;gap:24px">
+    ${barChart}
+    <div style="flex:1">
+      <div style="margin-bottom:10px"><div style="font-size:10px;color:#888;margin-bottom:3px">INCOME</div><div style="font-size:16px;font-weight:800;color:#22C55E">${fmtP(data.monthIncome)}</div></div>
+      <div style="margin-bottom:10px"><div style="font-size:10px;color:#888;margin-bottom:3px">EXPENSES</div><div style="font-size:16px;font-weight:800;color:#EF4444">${fmtP(data.monthExpenses)}</div></div>
+      <div><div style="font-size:10px;color:#888;margin-bottom:3px">${data.monthRemaining >= 0 ? "SAVED" : "DEFICIT"}</div><div style="font-size:16px;font-weight:800;color:${remainColor}">${fmtP(Math.abs(data.monthRemaining))}</div></div>
+    </div>
+  </div>
+
+  <div class="section-label">EXPENSE BREAKDOWN BY CATEGORY</div>
+  ${catRows ? `<table><tr><th>Category</th><th>% of Spend</th><th style="text-align:right">Amount</th><th>Visual</th></tr>${catRows}</table>` : `<p style="color:#888;font-size:12px">No expense data for this month.</p>`}
+
+  <div style="display:flex;gap:24px;align-items:flex-start">
+    <div style="flex-shrink:0">
+      <svg width="160" height="160" xmlns="http://www.w3.org/2000/svg">${pieSlices}<circle cx="80" cy="80" r="30" fill="#fff"/><text x="80" y="84" text-anchor="middle" font-size="10" fill="#888">Spend</text></svg>
+    </div>
+    <div style="flex:1;padding-top:16px">${pieLegend}</div>
+  </div>
+
   <div class="page-footer">
-    <div class="page-footer-conf">Private & Confidential — ${fullName}</div>
+    <div class="page-footer-conf">Private &amp; Confidential — ${fullName}</div>
     <div>MILIKI by VTEC Business Group · vtecgroup.co.ke &nbsp;|&nbsp; Page 2 of 4</div>
   </div>
 </div>
 
 <!-- ══════════════════════════════════════════
-     PAGE 3 — SAVINGS, GOALS & PORTFOLIO
+     PAGE 3 — GOALS & RECOMMENDATIONS
 ══════════════════════════════════════════ -->
 <div class="page">
   <div class="page-header">
-    <div class="page-header-left">SAVINGS, GOALS & PORTFOLIO</div>
+    <div class="page-header-left">GOALS &amp; RECOMMENDATIONS</div>
     <div class="page-header-right">${data.monthName} ${data.year} · MILIKI Financial Report</div>
   </div>
 
-  <div class="section-label">PORTFOLIO & NET WORTH</div>
-  <div class="stat-grid">
-    <div class="stat-box"><div class="stat-label">NET WORTH</div><div class="stat-value" style="color:#D4AF37">${fmtP(data.totalWealth)}</div></div>
-    <div class="stat-box"><div class="stat-label">SAVINGS</div><div class="stat-value" style="color:#22C55E">${fmtP(data.savings)}</div></div>
-    <div class="stat-box"><div class="stat-label">INVESTMENTS</div><div class="stat-value" style="color:#3B82F6">${fmtP(data.investments)}</div></div>
-  </div>
-  <div style="font-size:11px;color:#666;margin-bottom:16px">Emergency fund target (3× monthly income): <strong style="color:${data.savings >= data.monthIncome * 3 ? "#22C55E" : "#EF4444"}">${fmtP(data.monthIncome * 3)}</strong> &nbsp;|&nbsp; Current: <strong>${fmtP(data.savings)}</strong></div>
-
-  ${goalRows ? `<div class="section-label">SAVINGS GOALS PROGRESS</div>
-  <table>
-    <tr><th>Goal</th><th>Saved</th><th>Target</th><th>Progress</th><th>Status</th></tr>
-    ${goalRows}
-  </table>` : '<p style="color:#888;font-size:12px">No savings goals set yet. Add your first goal to start tracking.</p>'}
-
-  <div class="section-label">RECENT TRANSACTIONS</div>
-  ${txRows ? `<table>
-    <tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th></tr>
-    ${txRows}
-  </table>` : '<p style="color:#888;font-size:12px">No transactions recorded this month.</p>'}
-
-  <div class="page-footer">
-    <div class="page-footer-conf">Private & Confidential — ${fullName}</div>
-    <div>MILIKI by VTEC Business Group · vtecgroup.co.ke &nbsp;|&nbsp; Page 3 of 4</div>
-  </div>
-</div>
-
-<!-- ══════════════════════════════════════════
-     PAGE 4 — AI ANALYSIS, RECOMMENDATIONS & OUTLOOK
-══════════════════════════════════════════ -->
-<div class="page">
-  <div class="page-header">
-    <div class="page-header-left">AI ANALYSIS, RECOMMENDATIONS & WEALTH OUTLOOK</div>
-    <div class="page-header-right">${data.monthName} ${data.year} · MILIKI Financial Report</div>
-  </div>
-
-  <div class="section-label">MILIKI AI ANALYSIS</div>
-  <div class="exec-box">
-    ${savingsRate >= 20 ? `<div class="exec-point">Savings rate of <strong>${savingsRate}%</strong> is excellent — you are in the top tier of disciplined savers.</div>` : savingsRate >= 10 ? `<div class="exec-point">Savings rate of <strong>${savingsRate}%</strong> is good. Increasing to 20% would dramatically accelerate wealth growth.</div>` : `<div class="exec-point">Savings rate of <strong>${savingsRate}%</strong> is below the recommended 10%. Prioritize reducing discretionary expenses.</div>`}
-    ${data.investments === 0 ? `<div class="exec-point">No investments detected. Idle cash loses purchasing power to inflation every month it is not working.</div>` : `<div class="exec-point">Investments of <strong>${fmtP(data.investments)}</strong> detected. Diversify across asset classes for long-term stability.</div>`}
-    ${topCat ? `<div class="exec-point">Top expense category is <strong>${topCat[0]}</strong> at ${pct(topCat[1], data.monthExpenses)}% of total spending (${fmtP(topCat[1])}).</div>` : ""}
-    <div class="exec-point">At your current savings pace, you could accumulate an additional <strong style="color:#22C55E">${fmtP(Math.max(0, data.monthRemaining) * 6)}</strong> in the next 6 months.</div>
-  </div>
+  ${goalRows ? `<div class="section-label">SAVINGS GOALS PROGRESS</div><table><tr><th>Goal</th><th>Saved</th><th>Target</th><th>Progress</th><th>Status</th></tr>${goalRows}</table>` : ""}
 
   <div class="section-label">RECOMMENDED NEXT STEPS</div>
   ${recs.map((r) => `<div class="rec-item">${r}</div>`).join("")}
@@ -899,7 +880,7 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
       </div>
       <div>
         <div style="font-size:10px;color:#888;letter-spacing:1.5px;margin-bottom:8px">EMERGENCY FUND</div>
-        <div style="font-size:20px;font-weight:800;color:${data.savings >= data.monthIncome * 3 ? "#22C55E" : "#F59E0B"}">${data.savings >= data.monthIncome * 3 ? "✓ FUNDED" : Math.round((data.savings / Math.max(1, data.monthIncome * 3)) * 100) + "%"}</div>
+        <div style="font-size:20px;font-weight:800;color:${data.savings >= data.monthIncome * 3 ? "#22C55E" : "#F59E0B"}">${data.savings >= data.monthIncome * 3 ? "&#10003; FUNDED" : Math.round((data.savings / Math.max(1, data.monthIncome * 3)) * 100) + "%"}</div>
         <div style="font-size:10px;color:#666;margin-top:4px">Target: ${fmtP(data.monthIncome * 3)}</div>
       </div>
     </div>
@@ -914,13 +895,42 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
         This report is generated from your personal financial data for informational purposes only.
         MILIKI does not provide regulated financial advice. Past trends are not guaranteed to continue.
         Data is processed locally on your device and is not uploaded externally.<br/>
-        <strong>Private & Confidential</strong> — Prepared exclusively for ${fullName} · Report ID: #MK-${accountId}-${data.monthName.slice(0,3).toUpperCase()}${data.year}
+        <strong>Private &amp; Confidential</strong> — Prepared exclusively for ${fullName} · Report ID: #MK-${accountId}-${data.monthName.slice(0,3).toUpperCase()}${data.year}
       </p>
     </div>
   </div>
 
   <div class="page-footer">
-    <div class="page-footer-conf">Private & Confidential — ${fullName}</div>
+    <div class="page-footer-conf">Private &amp; Confidential — ${fullName}</div>
+    <div>MILIKI by VTEC Business Group · vtecgroup.co.ke &nbsp;|&nbsp; Page 3 of 4</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     PAGE 4 — PORTFOLIO & TRANSACTIONS
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-header">
+    <div class="page-header-left">PORTFOLIO &amp; TRANSACTIONS</div>
+    <div class="page-header-right">${data.monthName} ${data.year} · MILIKI Financial Report</div>
+  </div>
+
+  <div class="section-label">PORTFOLIO &amp; NET WORTH</div>
+  <div class="stat-grid">
+    <div class="stat-box"><div class="stat-label">NET WORTH</div><div class="stat-value" style="color:#D4AF37">${fmtP(data.totalWealth)}</div></div>
+    <div class="stat-box"><div class="stat-label">SAVINGS</div><div class="stat-value" style="color:#22C55E">${fmtP(data.savings)}</div></div>
+    <div class="stat-box"><div class="stat-label">INVESTMENTS</div><div class="stat-value" style="color:#3B82F6">${fmtP(data.investments)}</div></div>
+  </div>
+
+  ${txRows ? `<div class="section-label">RECENT TRANSACTIONS</div><table><tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th></tr>${txRows}</table>` : ""}
+
+  <div style="margin-top:32px;padding:14px 18px;background:#f9f9f9;border-radius:10px;border-left:3px solid #D4AF37">
+    <p style="font-size:10px;color:#888;line-height:1.7"><strong style="color:#D4AF37">MILIKI</strong> by VTEC Business Group · vtecgroup.co.ke<br/>
+    This report is generated from your personal financial data for informational purposes only. MILIKI does not provide regulated financial advice. Data is processed locally.</p>
+  </div>
+
+  <div class="page-footer">
+    <div class="page-footer-conf">Private &amp; Confidential — ${fullName}</div>
     <div>MILIKI by VTEC Business Group · vtecgroup.co.ke &nbsp;|&nbsp; Page 4 of 4</div>
   </div>
 </div>
@@ -934,7 +944,6 @@ td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid #F0EBE0}
   win.onload = () => { setTimeout(() => { win.print(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 600); };
   return `MILIKI_Report_${data.monthName}_${data.year}`;
 }
-  
 
 export function HomePlaceholder(_props: { title?: string }) {
   useRequireAuth();
@@ -1184,7 +1193,7 @@ export function HomePlaceholder(_props: { title?: string }) {
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-black/5 dark:border-white/10">
               <div className="flex items-center gap-1.5">
                 <Bell size={14} color={gold} />
-                <span style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.2, color: textMuted, fontWeight: 700 }}>BUDGET & GOALS</span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.2, color: textMuted, fontWeight: 700 }}>BUDGET &amp; GOALS</span>
               </div>
               <button onClick={() => setNotifOpen(false)} className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors" style={{ border: "none", background: "none", cursor: "pointer" }}>
                 <X size={15} color={textMuted} />
@@ -1207,9 +1216,12 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── Feature 1: Personalized contextual greeting ────── */}
       <div className="px-5" style={{ marginTop: 8 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#8B6914" : "#D4AF37", fontWeight: 600 }}>
-          {greeting.text} {greeting.emoji}
-        </p>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#8B6914" : "#D4AF37", fontWeight: 600 }}>
+            {greeting.text}
+          </p>
+          <greeting.Icon size={14} color={greeting.iconColor} strokeWidth={2} />
+        </div>
         <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, marginTop: 2, lineHeight: 1.5 }}>
           {greeting.sub}
         </p>
@@ -1225,7 +1237,14 @@ export function HomePlaceholder(_props: { title?: string }) {
             display: "flex", alignItems: "center", gap: 10,
             boxShadow: "0 2px 12px rgba(212,175,55,0.15)",
           }}>
-            <span style={{ fontSize: 20 }}>{milestone.emoji}</span>
+            <div style={{
+              width: 34, height: 34, borderRadius: "50%", flexShrink: 0,
+              background: `${milestone.color}18`,
+              border: `1px solid ${milestone.color}44`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <milestone.Icon size={16} color={milestone.color} strokeWidth={2} />
+            </div>
             <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: isDay ? "#8B6914" : "#D4AF37", lineHeight: 1.4 }}>
               {milestone.text}
             </p>
@@ -1357,9 +1376,20 @@ export function HomePlaceholder(_props: { title?: string }) {
               <Shield size={15} color={gold} />
               <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#D4AF37" }}>MILIKI WEALTH SCORE</span>
             </div>
-            <span style={{ fontFamily: "Inter", fontSize: 9, color: isDay ? "#8B6914" : "#D4AF37", opacity: 0.7 }}>
-              {showScoreAxes ? "COLLAPSE ▲" : "BREAKDOWN ▼"}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <span style={{ fontFamily: "Inter", fontSize: 9, color: isDay ? "#8B6914" : "#D4AF37", opacity: 0.7 }}>
+                {showScoreAxes ? "COLLAPSE" : "BREAKDOWN"}
+              </span>
+              <ChevronDown
+                size={12}
+                color={isDay ? "#8B6914" : "#D4AF37"}
+                style={{
+                  opacity: 0.7,
+                  transform: showScoreAxes ? "rotate(180deg)" : "rotate(0deg)",
+                  transition: "transform 0.2s ease",
+                }}
+              />
+            </div>
           </div>
 
           <div className="flex items-end" style={{ gap: 16, marginBottom: 16 }}>
