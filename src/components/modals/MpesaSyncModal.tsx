@@ -1,13 +1,84 @@
 import { useState } from "react";
 import {
   Smartphone, MessageSquare, ClipboardPaste, Edit2,
-  ArrowRight, CheckCircle, X, ChevronLeft, Trash2, Check,
+  ArrowRight, CheckCircle, ChevronLeft, Trash2, Check,
 } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
 import { useAddTransaction } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
-import { parseMpesaSMS, ParsedTx } from "@/lib/parseMpesa";
 import { useTheme } from "@/hooks/useTheme";
+
+// ── Inlined M-Pesa SMS parser ─────────────────────────────────
+// Keeps this modal self-contained — no external lib dependency.
+export interface ParsedTx {
+  id: string;
+  type: "income" | "expense";
+  amount: number;
+  category: string;
+  description: string;
+  date: string;
+}
+
+const EXPENSE_KEYWORDS = [
+  "paid to","sent to","buy goods","payment to","business payment",
+  "withdrew","cash out","airtime","merchant",
+];
+const INCOME_KEYWORDS  = [
+  "received","you have received","deposited","salary","credit",
+  "transferred to you",
+];
+
+function guessCategoryFromDescription(desc: string): string {
+  const d = desc.toLowerCase();
+  if (/airtime|safaricom/i.test(d))       return "Utilities";
+  if (/java|kfc|pizza|food|restaurant|eat/i.test(d)) return "Food";
+  if (/uber|bolt|matatu|bus|fare|transport|fuel/i.test(d)) return "Transport";
+  if (/rent|landlord|house/i.test(d))     return "Rent";
+  if (/hospital|clinic|pharmacy|health/i.test(d)) return "Health";
+  if (/school|fee|tuition|college/i.test(d)) return "Education";
+  if (/salary|payroll|employer/i.test(d)) return "Salary";
+  if (/business/i.test(d))               return "Business";
+  if (/gift/i.test(d))                   return "Gift";
+  return "Other";
+}
+
+export function parseMpesaSMS(sms: string): ParsedTx | null {
+  if (!sms || !/ksh/i.test(sms)) return null;
+
+  // Amount: Ksh1,234.00 or KSh1234
+  const amtMatch = sms.match(/[Kk][Ss][Hh]\.?\s*([\d,]+\.?\d*)/);
+  if (!amtMatch) return null;
+  const amount = parseFloat(amtMatch[1].replace(/,/g, ""));
+  if (!amount || amount <= 0) return null;
+
+  // Date: e.g. "29/7/26" or "29/07/2026"
+  const dateMatch = sms.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  let date = new Date().toISOString().slice(0, 10);
+  if (dateMatch) {
+    const [, d, m, y] = dateMatch;
+    const year = y.length === 2 ? `20${y}` : y;
+    date = `${year}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;
+  }
+
+  // Type detection
+  const lower = sms.toLowerCase();
+  const isIncome  = INCOME_KEYWORDS.some(k  => lower.includes(k));
+  const isExpense = EXPENSE_KEYWORDS.some(k => lower.includes(k));
+  const type: "income" | "expense" = isIncome && !isExpense ? "income" : "expense";
+
+  // Description — grab merchant / sender name
+  const toMatch   = sms.match(/(?:paid to|sent to|payment to|business payment to)\s+([A-Z][A-Za-z0-9 &.'-]+?)(?:\s+on|\s+Ref|\s+New|\.|,|$)/i);
+  const fromMatch = sms.match(/(?:received from|from)\s+([A-Z][A-Za-z0-9 ]+?)(?:\s+on|\s+Ref|\s+New|\.|,|$)/i);
+  const description = (toMatch?.[1] ?? fromMatch?.[1] ?? "M-Pesa Transaction").trim();
+
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+    type, amount,
+    category: guessCategoryFromDescription(description),
+    description,
+    date,
+  };
+}
 
 const MPESA_CSS = `
   @keyframes ms-fade-up {
