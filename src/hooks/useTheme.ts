@@ -39,11 +39,11 @@ export const NIGHT: Theme = {
 
 export const DAY: Theme = {
   mode: "day",
-  pageBg: "#F5F0E8",
+  pageBg: "#EDE0C4",           // deep warm cream — rich, premium
   cardBg: "linear-gradient(145deg, #2A2200 0%, #1E1800 50%, #141000 100%)",
   cardBorder: "rgba(212,175,55,0.6)",
-  surfaceBg: "#FFFFFF",
-  surfaceBorder: "rgba(168,134,12,0.2)",
+  surfaceBg: "#E2D5B5",        // modal/sheet surface — deeper cream
+  surfaceBorder: "rgba(168,134,12,0.25)",
   textPrimary: "#1A1400",
   textSecondary: "#2A2000",
   textMuted: "#6B5A2A",
