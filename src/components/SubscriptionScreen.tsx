@@ -87,12 +87,19 @@ function Header() {
   const navigate = useNavigate();
   const th = useTheme();
   const isDay = th.mode === "day";
+
+  // Light: white header, dark title text — maximum contrast
+  // Dark: near-black header, white title text
+  const headerBg    = isDay ? "#FFFFFF" : "#0A0A0A";
+  const borderColor = isDay ? "rgba(139,105,20,0.20)" : "rgba(212,175,55,0.10)";
+  const titleColor  = isDay ? "#0A0A00" : "#FFFFFF";
+
   return (
     <div style={{
       padding: "16px 20px", position: "relative",
-      borderBottom: `1px solid ${isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.1)"}`,
+      borderBottom: `1px solid ${borderColor}`,
       display: "flex", alignItems: "center",
-      background: isDay ? th.pageBg : "#0A0A0A",
+      background: headerBg,
     }}>
       <button
         onClick={() => navigate({ to: "/profile" })}
@@ -103,7 +110,7 @@ function Header() {
       </button>
       <h1 className="font-display" style={{
         position: "absolute", left: 0, right: 0, textAlign: "center",
-        fontSize: 22, fontWeight: 700, pointerEvents: "none", color: th.textPrimary,
+        fontSize: 22, fontWeight: 700, pointerEvents: "none", color: titleColor,
       }}>
         Choose Your Plan
       </h1>
@@ -120,23 +127,24 @@ function Hero({ currentPlan }: { currentPlan: string }) {
     financial_free: "Financial Free",
   } as Record<string, string>)[currentPlan] ?? "Starter";
 
+  // Hero is always dark — brand identity anchor, keeps gold/white text legible in both themes
   return (
     <div style={{
       background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
-      borderBottom: "1px solid rgba(212,175,55,0.15)",
+      borderBottom: "1px solid rgba(212,175,55,0.2)",
       padding: "28px 20px",
     }} className="flex flex-col items-center text-center">
       <Crown size={34} color="#D4AF37" />
       <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 14, color: "#FFFFFF", lineHeight: 1.2 }}>
         The Financial Copilot<br />Serious Wealth Builders Trust
       </h2>
-      <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", maxWidth: 290, marginTop: 10, lineHeight: 1.65 }}>
+      <p style={{ fontFamily: "Inter", fontSize: 13, color: "#B8B8B8", maxWidth: 290, marginTop: 10, lineHeight: 1.65 }}>
         Take complete control of your financial future. Every plan is a step toward the life you're building.
       </p>
       <div style={{
-        background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.3)",
+        background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.4)",
         borderRadius: 999, padding: "6px 18px", marginTop: 16,
-        fontFamily: "Inter", fontSize: 12, color: "#D4AF37",
+        fontFamily: "Inter", fontSize: 12, color: "#D4AF37", fontWeight: 600,
       }}>
         Current Plan: {planLabel}
       </div>
@@ -156,8 +164,8 @@ function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Bill
         onClick={() => onChange(key)}
         style={{
           padding: "8px 22px", borderRadius: 999,
-          fontFamily: "Inter", fontSize: 13, fontWeight: active ? 700 : 500,
-          color: active ? "#000000" : th.textMuted,
+          fontFamily: "Inter", fontSize: 13, fontWeight: active ? 700 : 600,
+          color: active ? "#000000" : (isDay ? "#5C4A1E" : "#888888"),
           background: active ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent",
           border: "none", cursor: "pointer", transition: "all 0.2s ease",
         }}
@@ -170,9 +178,9 @@ function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Bill
   return (
     <div className="flex flex-col items-center" style={{ marginTop: 20, marginBottom: 4 }}>
       <div className="flex" style={{
-        background: isDay ? "rgba(139,105,20,0.12)" : "#1A1A1A",
+        background: isDay ? "rgba(139,105,20,0.10)" : "#1A1A1A",
         borderRadius: 999, padding: 4,
-        border: `1px solid ${isDay ? "rgba(139,105,20,0.22)" : "transparent"}`,
+        border: `1px solid ${isDay ? "rgba(139,105,20,0.30)" : "transparent"}`,
       }}>
         {pill("Monthly", "monthly")}
         {pill("Annually", "annually")}
@@ -190,18 +198,27 @@ function BillingToggle({ value, onChange }: { value: Billing; onChange: (v: Bill
 }
 
 // ── Feature row ────────────────────────────────────────────────
-function Feature({ ok, text, accent }: { ok: boolean; text: string; accent?: string }) {
+function Feature({ ok, text, accent, onDark }: { ok: boolean; text: string; accent?: string; onDark?: boolean }) {
   const th = useTheme();
   const isDay = th.mode === "day";
+
+  // onDark=true  → card has a forced dark background (FinancialFree card, Hero)
+  //              → always use white-spectrum text
+  // onDark=false → card respects theme (Starter / WealthBuilder)
+  //              → use theme-aware colours so light-cream bg stays readable
+  const activeText   = onDark ? "#FFFFFF" : (isDay ? "#1A1200" : "#FFFFFF");
+  const inactiveText = onDark ? "#555555" : (isDay ? "#8A7040" : "#444444");
+  const crossColor   = onDark ? "#3A3A3A"  : (isDay ? "rgba(90,60,0,0.25)" : "#2A2A2A");
+
   return (
     <div className="flex items-start" style={{ gap: 12, marginBottom: 11 }}>
       {ok
         ? <Check size={14} color={accent ?? "#22C55E"} style={{ marginTop: 1, flexShrink: 0 }} />
-        : <X size={14} color={isDay ? "rgba(0,0,0,0.2)" : "#2A2A2A"} style={{ marginTop: 1, flexShrink: 0 }} />}
+        : <X size={14} color={crossColor} style={{ marginTop: 1, flexShrink: 0 }} />}
       <span style={{
         fontFamily: "Inter", fontSize: 13, lineHeight: 1.5,
-        color: ok ? th.textPrimary : (isDay ? "#A08060" : "#444444"),
-        fontWeight: ok ? 500 : 400,
+        color: ok ? activeText : inactiveText,
+        fontWeight: ok ? 600 : 400,
       }}>
         {text}
       </span>
@@ -215,30 +232,43 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
   const isDay = th.mode === "day";
   const isCurrent = currentPlan === "starter";
 
+  // Light theme: white card so text is always black-on-white (max contrast)
+  // Dark theme: #111111 card
+  const cardBg     = isDay ? "#FFFFFF" : "#111111";
+  const cardBorder = isDay ? "rgba(139,105,20,0.30)" : "#2A2A2A";
+  const titleColor = isDay ? "#0A0A00" : "#FFFFFF";
+  const priceColor = isDay ? "#0A0A00" : "#FFFFFF";
+  const foreverColor = isDay ? "#5C4A1E" : "#A0A0A0";
+  const dividerColor = isDay ? "rgba(139,105,20,0.20)" : "#1A1A1A";
+  const btnBg      = isDay ? "rgba(139,105,20,0.10)" : "#1A1A1A";
+  const btnBorder  = isDay ? "rgba(139,105,20,0.30)" : "#2A2A2A";
+  const btnColor   = isDay ? "#7A6030" : "#555555";
+
   return (
     <div style={{
-      background: isDay ? "#E8DEC8" : "#111111",
-      border: `1px solid ${isDay ? "rgba(139,105,20,0.22)" : "#2A2A2A"}`,
+      background: cardBg,
+      border: `1px solid ${cardBorder}`,
       borderRadius: 20, padding: 24, marginBottom: 16,
+      boxShadow: isDay ? "0 2px 12px rgba(139,105,20,0.10)" : "none",
     }}>
       <div className="flex items-center justify-between">
-        <h3 className="font-display" style={{ fontSize: 20, fontWeight: 700, color: th.textPrimary }}>Starter</h3>
+        <h3 className="font-display" style={{ fontSize: 20, fontWeight: 700, color: titleColor }}>Starter</h3>
         {isCurrent && (
           <span style={{
-            background: "rgba(212,175,55,0.1)", border: "0.5px solid #D4AF37",
-            color: BRAND_GOLD, fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px",
+            background: "rgba(212,175,55,0.12)", border: "0.5px solid #D4AF37",
+            color: BRAND_GOLD, fontFamily: "Inter", fontSize: 10,
+            borderRadius: 999, padding: "3px 10px", fontWeight: 700,
           }}>CURRENT PLAN</span>
         )}
       </div>
 
       <div className="flex items-baseline" style={{ marginTop: 12 }}>
-        <span className="font-display" style={{ fontSize: 32, fontWeight: 700, color: th.textPrimary }}>Free</span>
-        <span style={{ fontFamily: "Inter", fontSize: 13, color: th.textMuted, marginLeft: 8 }}>Forever</span>
+        <span className="font-display" style={{ fontSize: 32, fontWeight: 700, color: priceColor }}>Free</span>
+        <span style={{ fontFamily: "Inter", fontSize: 13, color: foreverColor, marginLeft: 8 }}>Forever</span>
       </div>
 
-      <div style={{ height: 1, background: isDay ? "rgba(139,105,20,0.18)" : "#1A1A1A", margin: "16px 0" }} />
+      <div style={{ height: 1, background: dividerColor, margin: "16px 0" }} />
 
-      {/* Outcome-led copy */}
       <Feature ok text="Know where every shilling goes — 20 transactions/month" />
       <Feature ok text="2 active savings goals to start building" />
       <Feature ok text="Basic Wealth Projector — see your future" />
@@ -254,9 +284,8 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
         disabled
         style={{
           width: "100%", height: 48,
-          background: isDay ? "rgba(139,105,20,0.08)" : "#1A1A1A",
-          border: `1px solid ${isDay ? "rgba(139,105,20,0.20)" : "#2A2A2A"}`,
-          color: isDay ? "#A08060" : "#555555",
+          background: btnBg, border: `1px solid ${btnBorder}`,
+          color: btnColor,
           fontFamily: "Inter", fontSize: 13, fontWeight: 700,
           borderRadius: 12, cursor: "default", marginTop: 8,
         }}
@@ -273,23 +302,31 @@ function WealthBuilderCard({
 }: { billing: Billing; onSelect: (price: number) => void; currentPlan: string }) {
   const th = useTheme();
   const isDay = th.mode === "day";
-  const price   = billing === "monthly" ? MONTHLY_PRICES.wealth_builder : ANNUAL_PRICES.wealth_builder;
-  const accent  = TIER_COLORS.wealth_builder;
+  const price     = billing === "monthly" ? MONTHLY_PRICES.wealth_builder : ANNUAL_PRICES.wealth_builder;
+  const accent    = TIER_COLORS.wealth_builder;   // #C09040
   const isCurrent = currentPlan === "wealth_builder";
+
+  // Light: white card, dark title, accent price — maximum contrast
+  const cardBg     = isDay ? "#FFFFFF" : "#111111";
+  const cardBorder = `1.5px solid ${accent}${isDay ? "99" : "66"}`;
+  const titleColor = isDay ? "#0A0A00" : "#FFFFFF";
+  const perColor   = isDay ? "#5C4A1E" : "#A0A0A0";
+  const dividerCol = isDay ? `${accent}40` : `${accent}25`;
 
   return (
     <div style={{
-      background: isDay ? "#E8DEC8" : "#111111",
-      border: `1.5px solid ${accent}66`,
+      background: cardBg, border: cardBorder,
       borderRadius: 20, padding: 24, marginBottom: 16, position: "relative",
+      boxShadow: isDay ? `0 2px 16px ${accent}18` : "none",
     }}>
       <div className="flex items-center justify-between">
-        <h3 className="font-display" style={{ fontSize: 20, fontWeight: 700, color: th.textPrimary }}>Wealth Builder</h3>
+        <h3 className="font-display" style={{ fontSize: 20, fontWeight: 700, color: titleColor }}>Wealth Builder</h3>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {isCurrent && (
             <span style={{
-              background: `${accent}20`, border: `0.5px solid ${accent}`,
-              color: accent, fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px",
+              background: `${accent}18`, border: `0.5px solid ${accent}`,
+              color: accent, fontFamily: "Inter", fontSize: 10,
+              borderRadius: 999, padding: "3px 10px", fontWeight: 700,
             }}>CURRENT PLAN</span>
           )}
           <Zap size={16} color={accent} />
@@ -300,26 +337,25 @@ function WealthBuilderCard({
         <span className="font-display" style={{ fontSize: 32, fontWeight: 700, color: accent }}>
           KES {price.toLocaleString()}
         </span>
-        <span style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#7A6030" : "#A0A0A0", marginLeft: 6 }}>
+        <span style={{ fontFamily: "Inter", fontSize: 13, color: perColor, marginLeft: 6 }}>
           /{billing === "monthly" ? "month" : "year"}
         </span>
       </div>
       {billing === "annually" && (
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E", marginTop: 4, fontWeight: 600 }}>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#16A34A", marginTop: 4, fontWeight: 700 }}>
           2 months FREE — saving KES {(MONTHLY_PRICES.wealth_builder * 2).toLocaleString()}
         </p>
       )}
 
-      <div style={{ height: 1, background: `${accent}25`, margin: "16px 0" }} />
+      <div style={{ height: 1, background: dividerCol, margin: "16px 0" }} />
 
-      {/* Outcome-led copy */}
-      <Feature ok text="Everything in Starter" accent={accent} />
-      <Feature ok text="Know where every shilling goes — 50 transactions/month" accent={accent} />
-      <Feature ok text="5 active savings goals — build momentum" accent={accent} />
-      <Feature ok text="Advanced Wealth Projector — see 5 years ahead" accent={accent} />
-      <Feature ok text="Goal Investing — put your savings to work" accent={accent} />
-      <Feature ok text="WhatsApp reminders — stay on track effortlessly" accent={accent} />
-      <Feature ok text="MILIKI Rank: Wealth Builder" accent={accent} />
+      <Feature ok text="Everything in Starter"                                    accent={accent} />
+      <Feature ok text="Know where every shilling goes — 50 transactions/month"   accent={accent} />
+      <Feature ok text="5 active savings goals — build momentum"                  accent={accent} />
+      <Feature ok text="Advanced Wealth Projector — see 5 years ahead"            accent={accent} />
+      <Feature ok text="Goal Investing — put your savings to work"                accent={accent} />
+      <Feature ok text="WhatsApp reminders — stay on track effortlessly"          accent={accent} />
+      <Feature ok text="MILIKI Rank: Wealth Builder"                              accent={accent} />
       <Feature ok={false} text="Unlimited goals & transactions" />
       <Feature ok={false} text="Full Portfolio Tracker" />
       <Feature ok={false} text="MILIKI AI — personal wealth advisor" />
@@ -329,7 +365,9 @@ function WealthBuilderCard({
         disabled={isCurrent}
         style={{
           width: "100%", height: 52,
-          background: isCurrent ? `${accent}33` : `linear-gradient(135deg, ${accent}, #8B6010)`,
+          background: isCurrent
+            ? (isDay ? `${accent}22` : `${accent}33`)
+            : `linear-gradient(135deg, ${accent}, #8B6010)`,
           color: isCurrent ? accent : "#000000",
           border: isCurrent ? `1px solid ${accent}` : "none",
           fontFamily: "Inter", fontSize: 14, fontWeight: 700,
@@ -344,50 +382,53 @@ function WealthBuilderCard({
 }
 
 // ── FINANCIAL FREE (hero card) ─────────────────────────────────
+// This card is ALWAYS dark regardless of theme — it is the premium
+// brand-identity anchor. White text on the deep-gold dark gradient
+// satisfies WCAG AA and reinforces the "elite" positioning.
 function FinancialFreeCard({
   billing, onSelect, currentPlan,
 }: { billing: Billing; onSelect: (price: number) => void; currentPlan: string }) {
-  const th = useTheme();
-  const price   = billing === "monthly" ? MONTHLY_PRICES.financial_free : ANNUAL_PRICES.financial_free;
-  const accent  = TIER_COLORS.financial_free;   // #D4AF37
+  const price     = billing === "monthly" ? MONTHLY_PRICES.financial_free : ANNUAL_PRICES.financial_free;
+  const accent    = TIER_COLORS.financial_free;   // #D4AF37
   const isCurrent = currentPlan === "financial_free";
 
   return (
     <>
-      {/* ── MOST POPULAR / BEST VALUE banner ── */}
+      {/* ── MOST POPULAR / BEST VALUE floating banner ── */}
       <div style={{
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+        display: "flex", alignItems: "center", justifyContent: "center",
         marginBottom: -14, zIndex: 2, position: "relative",
       }}>
         <div style={{
           background: `linear-gradient(135deg, ${accent}, #A8860C)`,
-          borderRadius: 999, padding: "5px 16px",
+          borderRadius: 999, padding: "5px 18px",
           fontFamily: "Inter", fontSize: 11, fontWeight: 800,
           color: "#000000", letterSpacing: 1,
-          boxShadow: `0 4px 16px ${accent}55`,
+          boxShadow: `0 4px 20px ${accent}66`,
         }}>
           MOST POPULAR · BEST VALUE
         </div>
       </div>
 
+      {/* ── Dark card — always dark in both light & dark theme ── */}
       <div style={{
         background: "linear-gradient(150deg, #201C02, #111111, #0A0A00)",
         border: `2px solid ${accent}`,
         borderRadius: 22, padding: "28px 24px 24px",
         marginBottom: 16, position: "relative",
-        boxShadow: `0 0 40px ${accent}25, 0 8px 32px rgba(0,0,0,0.6)`,
+        boxShadow: `0 0 40px ${accent}30, 0 8px 32px rgba(0,0,0,0.7)`,
       }}>
-        {/* Subtle gold shimmer */}
         <style>{`
           @keyframes ff-shimmer {
             0%   { transform: translateX(-130%) skewX(-12deg); }
             100% { transform: translateX(230%) skewX(-12deg); }
           }
         `}</style>
+        {/* Gold shimmer sweep */}
         <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", borderRadius: 22 }}>
           <div style={{
             position: "absolute", top: 0, bottom: 0, width: "35%",
-            background: `linear-gradient(90deg, transparent, ${accent}14, transparent)`,
+            background: `linear-gradient(90deg, transparent, ${accent}18, transparent)`,
             animation: "ff-shimmer 3.5s ease-in-out infinite",
           }} />
         </div>
@@ -403,42 +444,42 @@ function FinancialFreeCard({
           <span className="font-display" style={{ fontSize: 34, fontWeight: 700, color: accent }}>
             KES {price.toLocaleString()}
           </span>
-          <span style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginLeft: 6 }}>
+          <span style={{ fontFamily: "Inter", fontSize: 13, color: "#B0B0B0", marginLeft: 6 }}>
             /{billing === "monthly" ? "month" : "year"}
           </span>
         </div>
         {billing === "annually" && (
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E", marginTop: 4, fontWeight: 600 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#4ADE80", marginTop: 4, fontWeight: 700 }}>
             2 months FREE — saving KES {(MONTHLY_PRICES.financial_free * 2).toLocaleString()}
           </p>
         )}
 
-        {/* Value anchor — decoy effect: only KES 250 more than Wealth Builder */}
+        {/* Decoy anchor — dark box, always readable */}
         <div style={{
-          background: `${accent}14`, border: `1px solid ${accent}33`,
+          background: `${accent}18`, border: `1px solid ${accent}44`,
           borderRadius: 10, padding: "10px 14px", marginTop: 14,
         }}>
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: accent, lineHeight: 1.55 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#E8C96A", lineHeight: 1.6, fontWeight: 500 }}>
             Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — includes MILIKI AI, unlimited everything, Family Account & quarterly IMA courses.
           </p>
         </div>
 
-        <div style={{ height: 1, background: `${accent}30`, margin: "18px 0" }} />
+        <div style={{ height: 1, background: `${accent}35`, margin: "18px 0" }} />
 
-        {/* Outcome-led features */}
-        <Feature ok text="Everything in Wealth Builder" accent={accent} />
-        <Feature ok text="Unlimited goals — no caps, ever" accent={accent} />
-        <Feature ok text="Unlimited transactions — full financial clarity" accent={accent} />
-        <Feature ok text="Full Portfolio Tracker — know your net worth" accent={accent} />
-        <Feature ok text="MILIKI AI — your personal wealth advisor, always on" accent={accent} />
-        <Feature ok text="Multi-currency portfolio — global wealth management" accent={accent} />
-        <Feature ok text="Family Account — build wealth together" accent={accent} />
-        <Feature ok text="Priority Support — dedicated, always" accent={accent} />
-        <Feature ok text="Quarterly Investor Mind Academy course" accent={accent} />
-        <Feature ok text="Annual Financial Review — full picture, once a year" accent={accent} />
-        <Feature ok text="Advanced Wealth Projector — see 10 years ahead" accent={accent} />
-        <Feature ok text="Monthly Financial Health Report" accent={accent} />
-        <Feature ok text="MILIKI Rank: Financial Free (Elite)" accent={accent} />
+        {/* All Feature rows pass onDark=true — text always white-spectrum */}
+        <Feature ok text="Everything in Wealth Builder"                            accent={accent} onDark />
+        <Feature ok text="Unlimited goals — no caps, ever"                         accent={accent} onDark />
+        <Feature ok text="Unlimited transactions — full financial clarity"          accent={accent} onDark />
+        <Feature ok text="Full Portfolio Tracker — know your net worth"             accent={accent} onDark />
+        <Feature ok text="MILIKI AI — your personal wealth advisor, always on"     accent={accent} onDark />
+        <Feature ok text="Multi-currency portfolio — global wealth management"     accent={accent} onDark />
+        <Feature ok text="Family Account — build wealth together"                  accent={accent} onDark />
+        <Feature ok text="Priority Support — dedicated, always"                    accent={accent} onDark />
+        <Feature ok text="Quarterly Investor Mind Academy course"                  accent={accent} onDark />
+        <Feature ok text="Annual Financial Review — full picture, once a year"     accent={accent} onDark />
+        <Feature ok text="Advanced Wealth Projector — see 10 years ahead"          accent={accent} onDark />
+        <Feature ok text="Monthly Financial Health Report"                         accent={accent} onDark />
+        <Feature ok text="MILIKI Rank: Financial Free (Elite)"                     accent={accent} onDark />
 
         <button
           onClick={() => !isCurrent && onSelect(price)}
@@ -464,24 +505,30 @@ function FinancialFreeCard({
 function TrustSection() {
   const th = useTheme();
   const isDay = th.mode === "day";
+
+  // Light: dark-enough text on cream page background
+  // Dark: mid-grey on near-black
+  const labelColor = isDay ? "#5C4A1E" : "#888888";
+  const subColor   = isDay ? "#7A6030" : "#444444";
+
   return (
     <div className="flex flex-col items-center text-center" style={{ marginTop: 8, padding: "0 20px 48px" }}>
       <div className="flex items-center justify-center" style={{ gap: 24 }}>
         {[
-          { Icon: Shield,    label: "Secure"       },
-          { Icon: Lock,      label: "Private"      },
+          { Icon: Shield,    label: "Secure"        },
+          { Icon: Lock,      label: "Private"       },
           { Icon: RefreshCw, label: "Cancel Anytime" },
         ].map((p) => (
           <div key={p.label} className="flex items-center" style={{ gap: 6 }}>
             <p.Icon size={15} color={th.gold} />
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: th.textMuted }}>{p.label}</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: labelColor }}>{p.label}</span>
           </div>
         ))}
       </div>
       <p style={{
         fontFamily: "Inter", fontSize: 11,
-        color: isDay ? "#A08060" : "#333333",
-        lineHeight: 1.5, marginTop: 12, maxWidth: 280,
+        color: subColor, lineHeight: 1.6,
+        marginTop: 12, maxWidth: 280,
       }}>
         Payments processed securely via M-Pesa. Cancel your subscription at any time.
       </p>
@@ -773,7 +820,7 @@ export function SubscriptionScreen() {
   return (
     <div
       className="flex flex-col h-[100dvh] overflow-y-auto animate-fade-in relative"
-      style={{ background: th.pageBg }}
+      style={{ background: th.pageBg, transition: "background 0.3s ease" }}
     >
       <Header />
       <Hero currentPlan={currentPlan} />
