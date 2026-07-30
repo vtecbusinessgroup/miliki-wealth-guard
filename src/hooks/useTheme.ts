@@ -65,14 +65,13 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getInitialMode(): ThemeMode {
-  // Check localStorage first — user's manual override wins
+  // Check localStorage first — user's manual override always wins
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "day" || stored === "night") return stored;
   } catch {}
-  // Fall back to time-of-day auto
-  const hour = new Date().getHours();
-  return hour >= 6 && hour < 18 ? "day" : "night";
+  // Default: light (cream) theme — user switches to dark manually via Profile
+  return "day";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
