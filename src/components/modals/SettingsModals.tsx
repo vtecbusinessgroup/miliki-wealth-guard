@@ -14,6 +14,7 @@ import { notify } from "@/lib/notify";
 import { APP_VERSION } from "@/lib/version";
 import { CodeInput } from "../auth/CodeInput";
 import { callAccountSecurity } from "@/lib/accountSecurity";
+import { useTheme } from "@/hooks/useTheme";
 
 const BRAND_GOLD = "#D4AF37";
 
@@ -35,19 +36,22 @@ const NOTIF_OPTIONS: { key: keyof NotificationPrefs; Icon: any; label: string; s
 ];
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
+  const { mode } = useTheme();
+  const isDay = mode === "day";
   return (
     <button
       onClick={onClick}
       style={{
         width: 42, height: 24, borderRadius: 999,
-        background: on ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "#333333",
+        background: on ? "linear-gradient(135deg, #D4AF37, #A8860C)" : (isDay ? "rgba(0,0,0,0.18)" : "#333333"),
         border: "none", position: "relative", cursor: "pointer", flexShrink: 0,
+        transition: "background 0.2s ease",
       }}
     >
       <span style={{
         position: "absolute", top: 2, left: on ? 20 : 2,
         width: 20, height: 20, borderRadius: "50%", background: "#FFFFFF",
-        transition: "left 0.2s",
+        transition: "left 0.2s", boxShadow: "0 1px 4px rgba(0,0,0,0.3)",
       }} />
     </button>
   );
@@ -56,6 +60,15 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
 export function NotificationsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
+  const th = useTheme();
+  const isDay = th.mode === "day";
+  const textPrimary = th.textPrimary;
+  const textMuted   = isDay ? "#5C4A1E" : "#A0A0A0";   // warm brown on cream, grey on dark
+  const textSub     = isDay ? "#7A6030" : "#555555";   // readable on cream
+  const divider     = isDay ? "rgba(139,105,20,0.18)" : "#1A1A1A";
+  const cadenceBg   = isDay ? "rgba(139,105,20,0.10)" : "#1A1A1A";
+  const cadenceText = isDay ? "#7A6030" : "#777777";
+
   const [prefs, setPrefs] = useState<NotificationPrefs>({
     goal_reminders: true, wealth_tips: true, transaction_alerts: true,
     miliki_updates: true, investment_alerts: true,
@@ -114,7 +127,7 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
         {/* Dual-channel explainer, tightened for a more corporate tone */}
         <div style={{ display: "flex", gap: 10, background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.2)", borderRadius: 12, padding: "12px 14px", marginBottom: 20 }}>
           <Mail size={15} color={BRAND_GOLD} style={{ marginTop: 1, flexShrink: 0 }} />
-          <p style={{ fontFamily: "Inter", fontSize: 11.5, color: "#B0B0B0", lineHeight: 1.5 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 11.5, color: textMuted, lineHeight: 1.5 }}>
             Every alert below reaches you instantly in the app, and by email from{" "}
             <span style={{ color: BRAND_GOLD, fontWeight: 600 }}>info@vtecgroup.co.ke</span>.
           </p>
@@ -124,18 +137,18 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
           <div
             key={o.key}
             className="flex items-center justify-between"
-            style={{ padding: "14px 0", borderBottom: i < NOTIF_OPTIONS.length - 1 ? "1px solid #1A1A1A" : "none", gap: 12 }}
+            style={{ padding: "14px 0", borderBottom: i < NOTIF_OPTIONS.length - 1 ? `1px solid ${divider}` : "none", gap: 12 }}
           >
             <div className="flex items-start" style={{ gap: 12, flex: 1 }}>
               <o.Icon size={18} color={BRAND_GOLD} style={{ marginTop: 2 }} />
               <div>
                 <div className="flex items-center" style={{ gap: 8 }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{o.label}</p>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontFamily: "Inter", fontSize: 9, color: "#777777", background: "#1A1A1A", borderRadius: 999, padding: "2px 7px" }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 14, color: textPrimary, fontWeight: 600 }}>{o.label}</p>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontFamily: "Inter", fontSize: 9, color: cadenceText, background: cadenceBg, borderRadius: 999, padding: "2px 7px" }}>
                     <Clock size={9} /> {o.cadence}
                   </span>
                 </div>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 2 }}>{o.sub}</p>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: textSub, marginTop: 2 }}>{o.sub}</p>
               </div>
             </div>
             <Toggle on={prefs[o.key]} onClick={() => setPrefs((p) => ({ ...p, [o.key]: !p[o.key] }))} />
@@ -146,22 +159,22 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
         </button>
 
         {/* Recent activity, last 48 hours only */}
-        <div style={{ height: 1, background: "rgba(212,175,55,0.15)", margin: "24px 0 16px" }} />
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>RECENT</p>
+        <div style={{ height: 1, background: isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.15)", margin: "24px 0 16px" }} />
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>RECENT</p>
         {loadingRecent ? (
           <div className="flex items-center" style={{ gap: 8, padding: "8px 0" }}>
-            <Loader2 size={14} color="#555555" className="animate-spin" />
-            <span style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Loading...</span>
+            <Loader2 size={14} color={textSub} className="animate-spin" />
+            <span style={{ fontFamily: "Inter", fontSize: 12, color: textSub }}>Loading...</span>
           </div>
         ) : recent.length === 0 ? (
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555" }}>Nothing sent yet. You're all caught up.</p>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: textSub }}>Nothing sent yet. You're all caught up.</p>
         ) : (
           recent.map((n) => (
-            <div key={n.id} className="flex items-start" style={{ gap: 10, padding: "10px 0", borderBottom: "1px solid #1A1A1A" }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: n.read ? "#333333" : BRAND_GOLD, marginTop: 6, flexShrink: 0 }} />
+            <div key={n.id} className="flex items-start" style={{ gap: 10, padding: "10px 0", borderBottom: `1px solid ${divider}` }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: n.read ? (isDay ? "rgba(0,0,0,0.2)" : "#333333") : BRAND_GOLD, marginTop: 6, flexShrink: 0 }} />
               <div>
-                <p style={{ fontFamily: "Inter", fontSize: 12.5, color: "#FFFFFF", fontWeight: n.read ? 400 : 700 }}>{n.title}</p>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#777777", marginTop: 1 }}>{n.body}</p>
+                <p style={{ fontFamily: "Inter", fontSize: 12.5, color: textPrimary, fontWeight: n.read ? 400 : 700 }}>{n.title}</p>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: textSub, marginTop: 1 }}>{n.body}</p>
               </div>
             </div>
           ))
@@ -175,6 +188,13 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
 
 export function SecurityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const th = useTheme();
+  const isDay = th.mode === "day";
+  const textPrimary = th.textPrimary;
+  const textMuted   = isDay ? "#5C4A1E" : "#A0A0A0";
+  const textSub     = isDay ? "#7A6030" : "#555555";
+  const divider     = isDay ? "rgba(139,105,20,0.18)" : "#1A1A1A";
+
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -236,7 +256,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <BottomSheet open={open} onClose={onClose} title="Security & Privacy">
       <div style={{ paddingBottom: 40 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>CHANGE PASSWORD</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>CHANGE PASSWORD</p>
         <div className="flex flex-col" style={{ gap: 12 }}>
           <div>
             <label style={labelStyle}>Current Password</label>
@@ -255,9 +275,9 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
           </button>
         </div>
 
-        <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "24px 0" }} />
+        <div style={{ height: 1, background: isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.2)", margin: "24px 0" }} />
 
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>DATA & PRIVACY</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>DATA & PRIVACY</p>
         {[
           { Icon: ShieldCheck, text: "Your data is encrypted and stored securely" },
           { Icon: Lock, text: "MILIKI never sells your personal data" },
@@ -265,14 +285,14 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
         ].map((r) => (
           <div key={r.text} className="flex items-center" style={{ gap: 12, padding: "10px 0" }}>
             <r.Icon size={16} color="#D4AF37" />
-            <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>{r.text}</span>
+            <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 500 }}>{r.text}</span>
           </div>
         ))}
 
         <button
           onClick={() => setDeleteStep("warning")}
           className="flex items-center w-full"
-          style={{ gap: 12, padding: "14px 0", marginTop: 8, background: "transparent", border: "none", borderTop: "1px solid #1A1A1A" }}
+          style={{ gap: 12, padding: "14px 0", marginTop: 8, background: "transparent", border: "none", borderTop: `1px solid ${divider}` }}
         >
           <Trash2 size={16} color="#EF4444" />
           <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Delete My Account</span>
@@ -375,6 +395,12 @@ declare global {
 export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
+  const th = useTheme();
+  const isDay = th.mode === "day";
+  const textPrimary = th.textPrimary;
+  const textMuted   = isDay ? "#5C4A1E" : "#A0A0A0";
+  const textSub     = isDay ? "#7A6030" : "#666666";
+
   const [syncing, setSyncing] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
 
@@ -431,7 +457,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
           @keyframes miliki-mpesa-sweep { 0% { transform: translateX(-120%) skewX(-12deg); } 100% { transform: translateX(220%) skewX(-12deg); } }
         `}</style>
 
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginBottom: 20, lineHeight: 1.5 }}>
+        <p style={{ fontFamily: "Inter", fontSize: 13, color: textMuted, marginBottom: 20, lineHeight: 1.5 }}>
           Auto-import your M-Pesa messages so income and expenses land straight into your Home tab budget. No manual entry needed.
         </p>
 
@@ -497,8 +523,8 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
         </div>
 
         <div className="flex items-center" style={{ gap: 8, marginTop: 20 }}>
-          <ShieldCheck size={14} color="#555555" />
-          <span style={{ fontFamily: "Inter", fontSize: 11, color: "#555555" }}>
+          <ShieldCheck size={14} color={isDay ? "#7A6030" : "#555555"} />
+          <span style={{ fontFamily: "Inter", fontSize: 11, color: textSub, lineHeight: 1.5 }}>
             Bank-level encryption protects all connected account data. We never see your M-Pesa PIN.
           </span>
         </div>
@@ -510,6 +536,12 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 /* ============== FINANCIAL EDUCATION ============== */
 
 export function EducationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const th = useTheme();
+  const isDay = th.mode === "day";
+  const textPrimary = th.textPrimary;
+  const textMuted   = isDay ? "#5C4A1E" : "#A0A0A0";
+  const divider     = isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.2)";
+
   return (
     <BottomSheet open={open} onClose={onClose} title="Financial Education">
       <div style={{ paddingBottom: 40 }}>
@@ -533,24 +565,21 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
               </div>
             ))}
           </div>
-          <button
-            onClick={() => window.open("https://vtecgroup.co.ke", "_blank")}
-            style={{ ...goldButton, height: 48, marginTop: 16 }}
-          >
+          <button onClick={() => window.open("https://vtecgroup.co.ke", "_blank")} style={{ ...goldButton, height: 48, marginTop: 16 }}>
             Visit InvestorMind Academy
           </button>
         </div>
 
-        <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "20px 0" }} />
+        <div style={{ height: 1, background: divider, margin: "20px 0" }} />
 
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>COMING IN MILIKI PRO</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12, fontWeight: 700 }}>COMING IN MILIKI PRO</p>
         {[
           { Icon: GraduationCap, text: "Free IMA course every quarter with Pro subscription" },
-          { Icon: Star, text: "Exclusive wealth-building content for MILIKI members" },
+          { Icon: Star,          text: "Exclusive wealth-building content for MILIKI members" },
         ].map((r) => (
           <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "8px 0" }}>
-            <r.Icon size={16} color="#D4AF37" style={{ marginTop: 2 }} />
-            <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{r.text}</span>
+            <r.Icon size={16} color={BRAND_GOLD} style={{ marginTop: 2 }} />
+            <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 500, lineHeight: 1.5 }}>{r.text}</span>
           </div>
         ))}
       </div>
@@ -582,10 +611,15 @@ function SocialCard({
 }
 
 export function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const th = useTheme();
+  const isDay = th.mode === "day";
+  const textMuted = isDay ? "#5C4A1E" : "#A0A0A0";
+  const textSub   = isDay ? "#7A6030" : "#555555";
+
   return (
     <BottomSheet open={open} onClose={onClose} title="Help & Support">
       <div style={{ paddingBottom: 80 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginBottom: 20, lineHeight: 1.5 }}>
+        <p style={{ fontFamily: "Inter", fontSize: 13, color: textMuted, marginBottom: 20, lineHeight: 1.5 }}>
           We are here to help. Reach us through any of the channels below.
         </p>
 
@@ -600,7 +634,7 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           <div>
             <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>WhatsApp Support</p>
             <p style={{ fontFamily: "Inter", fontSize: 12, color: "#25D366", marginTop: 2 }}>+254 116 644 204</p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 2 }}>Typically replies within 1 hour</p>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>Typically replies within 1 hour</p>
           </div>
         </button>
 
@@ -615,33 +649,16 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           <div>
             <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>Email Support</p>
             <p style={{ fontFamily: "Inter", fontSize: 12, color: "#4285F4", marginTop: 2 }}>support@vtecgroup.co.ke</p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 2 }}>Response within 24 hours</p>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>Response within 24 hours</p>
           </div>
         </button>
 
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 16 }}>FOLLOW US</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 16, fontWeight: 700 }}>FOLLOW US</p>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <SocialCard
-            onClick={() => window.open("https://facebook.com/VTECBusinessGroup", "_blank")}
-            bg="#1A1F2E" border="1px solid rgba(24,119,242,0.3)"
-            circleBg="#1877F2" letter="f" label="Facebook" handle="@VTECBusinessGroup" handleColor="#1877F2"
-          />
-          <SocialCard
-            onClick={() => window.open("https://tiktok.com/@VTECBusinessGroup", "_blank")}
-            bg="#1A1A1A" border="1px solid rgba(255,255,255,0.15)"
-            circleBg="#000000" circleBorder="1px solid #FFFFFF" letter="Tt" label="TikTok" handle="@VTECBusinessGroup" handleColor="#A0A0A0"
-          />
-          <SocialCard
-            onClick={() => window.open("https://instagram.com/VTECBusinessGroup", "_blank")}
-            bg="#1A0F1A" border="1px solid rgba(225,48,108,0.3)"
-            circleBg="linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)"
-            letter="In" label="Instagram" handle="@VTECBusinessGroup" handleColor="#E1306C"
-          />
-          <SocialCard
-            onClick={() => window.open("https://linkedin.com/company/VTECBusinessGroup", "_blank")}
-            bg="#0A1520" border="1px solid rgba(10,102,194,0.3)"
-            circleBg="#0A66C2" letter="in" label="LinkedIn" handle="@VTECBusinessGroup" handleColor="#0A66C2"
-          />
+          <SocialCard onClick={() => window.open("https://facebook.com/VTECBusinessGroup", "_blank")} bg="#1A1F2E" border="1px solid rgba(24,119,242,0.3)" circleBg="#1877F2" letter="f" label="Facebook" handle="@VTECBusinessGroup" handleColor="#1877F2" />
+          <SocialCard onClick={() => window.open("https://tiktok.com/@VTECBusinessGroup", "_blank")} bg="#1A1A1A" border="1px solid rgba(255,255,255,0.15)" circleBg="#000000" circleBorder="1px solid #FFFFFF" letter="Tt" label="TikTok" handle="@VTECBusinessGroup" handleColor="#A0A0A0" />
+          <SocialCard onClick={() => window.open("https://instagram.com/VTECBusinessGroup", "_blank")} bg="#1A0F1A" border="1px solid rgba(225,48,108,0.3)" circleBg="linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)" letter="In" label="Instagram" handle="@VTECBusinessGroup" handleColor="#E1306C" />
+          <SocialCard onClick={() => window.open("https://linkedin.com/company/VTECBusinessGroup", "_blank")} bg="#0A1520" border="1px solid rgba(10,102,194,0.3)" circleBg="#0A66C2" letter="in" label="LinkedIn" handle="@VTECBusinessGroup" handleColor="#0A66C2" />
         </div>
       </div>
     </BottomSheet>
@@ -653,9 +670,17 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
 // security — rather than a feature description. No invented user counts
 // or claims; the persuasion comes from framing, not fabricated proof.
 export function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const th = useTheme();
+  const isDay = th.mode === "day";
+  const textPrimary = th.textPrimary;
+  const textMuted   = isDay ? "#5C4A1E" : "#A0A0A0";
+  const textSub     = isDay ? "#7A6030" : "#777777";
+  const divider     = isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.2)";
+
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
+        {/* Dark hero card — intentionally stays dark in both themes for brand contrast */}
         <div style={{
           background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
@@ -677,23 +702,24 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
           </p>
         </div>
 
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2, marginBottom: 12 }}>WHY IT'S DIFFERENT</p>
+        {/* Section label — theme-aware */}
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12, fontWeight: 700 }}>WHY IT'S DIFFERENT</p>
         {[
-          { Icon: Wallet,    text: "You keep full ownership: your data, your rules, your record." },
+          { Icon: Wallet,      text: "You keep full ownership: your data, your rules, your record." },
           { Icon: ShieldCheck, text: "Bank-level encryption. MILIKI never sells your personal data." },
-          { Icon: Sparkles,  text: "MILIKI Rank turns saving into visible, earned status, not a chore." },
+          { Icon: Sparkles,    text: "MILIKI Rank turns saving into visible, earned status, not a chore." },
         ].map((r) => (
           <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "9px 0" }}>
             <r.Icon size={16} color={BRAND_GOLD} style={{ marginTop: 2, flexShrink: 0 }} />
-            <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{r.text}</span>
+            <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 500, lineHeight: 1.5 }}>{r.text}</span>
           </div>
         ))}
 
-        <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "20px 0" }} />
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#777777" }}>
+        <div style={{ height: 1, background: divider, margin: "20px 0" }} />
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, fontWeight: 600 }}>
           MILIKI by VTEC Business Group
         </p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#555555", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: textSub, marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
       </div>
     </BottomSheet>
   );
