@@ -5,7 +5,7 @@ import {
   TrendingUp, Shield, Zap, Target,
   BrainCircuit, BarChart3, Lock,
   CheckCircle2, ChevronRight, Sparkles,
-  Phone, Star,
+  Phone, Star, Ban, Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
@@ -15,153 +15,162 @@ import { OtpVerification } from "./auth/OtpVerification";
 import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
 import { BiometricSignIn } from "./auth/BiometricSignIn";
-import { useTheme } from "@/hooks/useTheme";
 
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
 // ═══════════════════════════════════════════════════════════════
-// AUTH THEME — completely separate identity from app cream theme
-// Deep forest green + obsidian + warm gold
-// Psychology: growth, trust, wealth, premium, Kenyan market
+// AUTH DESIGN TOKENS — completely separate from app cream theme
+// Dark emerald + obsidian + warm gold
+// Four pillars: Security · Intelligence · Growth · Simplicity
 // ═══════════════════════════════════════════════════════════════
 const AT = {
-  // Page backgrounds
-  pageBg:       "#0B1A12",   // deep forest obsidian
-  heroTop:      "#061009",   // near-black green tint
-  heroMid:      "#0B1A12",
-  heroBottom:   "#112216",   // slightly lighter forest
+  pageBg:       "#070F09",
+  heroTop:      "#040A05",
+  heroMid:      "#070F09",
+  heroBottom:   "#0D1F10",
 
-  // Brand greens
-  green:        "#1DB954",   // vibrant growth green (action)
-  greenDeep:    "#15803D",   // deep anchor green
-  greenMid:     "#16A34A",   // mid green
-  greenSoft:    "rgba(29,185,84,0.12)",
-  greenBorder:  "rgba(29,185,84,0.25)",
-  greenGlow:    "rgba(29,185,84,0.30)",
+  green:        "#1DB954",
+  greenDeep:    "#14532D",
+  greenMid:     "#16A34A",
+  greenSoft:    "rgba(29,185,84,0.10)",
+  greenBorder:  "rgba(29,185,84,0.22)",
+  greenGlow:    "rgba(29,185,84,0.28)",
 
-  // Gold accents
   gold:         "#D4AF37",
-  goldSoft:     "rgba(212,175,55,0.10)",
-  goldBorder:   "rgba(212,175,55,0.22)",
+  goldSoft:     "rgba(212,175,55,0.08)",
+  goldBorder:   "rgba(212,175,55,0.20)",
   goldText:     "#D4AF37",
 
-  // Text
-  textPrimary:  "#F0F7F2",   // soft white with green tint
-  textSec:      "rgba(240,247,242,0.65)",
-  textMuted:    "rgba(240,247,242,0.38)",
+  textPrimary:  "#EFF9F2",
+  textSec:      "rgba(239,249,242,0.60)",
+  textMuted:    "rgba(239,249,242,0.32)",
 
-  // Surfaces
-  card:         "rgba(255,255,255,0.04)",
-  cardBorder:   "rgba(255,255,255,0.08)",
-  input:        "rgba(255,255,255,0.06)",
-  inputBorder:  "rgba(29,185,84,0.20)",
-  divider:      "rgba(255,255,255,0.07)",
+  card:         "rgba(255,255,255,0.035)",
+  cardBorder:   "rgba(255,255,255,0.07)",
+  input:        "rgba(255,255,255,0.05)",
+  inputBorder:  "rgba(29,185,84,0.18)",
+  divider:      "rgba(255,255,255,0.06)",
 };
 
-// ── Auth CSS ────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+// ANIMATIONS
+// ═══════════════════════════════════════════════════════════════
 const AUTH_CSS = `
   @keyframes au-rise {
-    from { opacity:0; transform:translateY(32px); filter:blur(3px); }
+    from { opacity:0; transform:translateY(28px); filter:blur(3px); }
     to   { opacity:1; transform:translateY(0);    filter:blur(0); }
   }
   @keyframes au-pop {
-    0%   { opacity:0; transform:scale(0.60) rotate(-10deg); }
-    60%  { transform:scale(1.12) rotate(2deg); }
+    0%   { opacity:0; transform:scale(0.55) rotate(-12deg); }
+    62%  { transform:scale(1.10) rotate(2deg); }
     100% { opacity:1; transform:scale(1) rotate(0); }
   }
   @keyframes au-fade {
     from { opacity:0; }
     to   { opacity:1; }
   }
-  @keyframes au-slide-right {
-    from { opacity:0; transform:translateX(36px); }
+  @keyframes au-slide {
+    from { opacity:0; transform:translateX(32px); }
     to   { opacity:1; transform:translateX(0); }
   }
-  @keyframes au-shimmer-text {
+  @keyframes au-shimmer {
     0%   { background-position:-260% center; }
     100% { background-position:260% center; }
   }
   @keyframes au-breathe {
-    0%,100% { opacity:0.25; transform:scale(0.90); }
-    50%      { opacity:0.60; transform:scale(1.10); }
+    0%,100% { opacity:0.22; transform:scale(0.88); }
+    50%      { opacity:0.55; transform:scale(1.12); }
   }
   @keyframes au-spin-slow {
     from { transform:rotate(0deg); }
     to   { transform:rotate(360deg); }
   }
+  @keyframes au-spin-rev {
+    from { transform:rotate(0deg); }
+    to   { transform:rotate(-360deg); }
+  }
   @keyframes au-ticker {
     0%   { transform:translateX(0); }
     100% { transform:translateX(-50%); }
   }
-  @keyframes au-pulse-dot {
-    0%,100% { opacity:1; transform:scale(1); }
-    50%     { opacity:0.5; transform:scale(0.7); }
+  @keyframes au-dot-pulse {
+    0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(29,185,84,0.6); }
+    50%      { opacity:0.6; box-shadow:0 0 0 6px rgba(29,185,84,0); }
   }
-  @keyframes au-btn-light {
+  @keyframes au-btn-sweep {
     0%   { left:-120%; }
     100% { left:200%; }
+  }
+  @keyframes au-crown-pulse {
+    0%,100% { box-shadow:0 10px 40px rgba(29,185,84,0.22); }
+    50%      { box-shadow:0 10px 60px rgba(29,185,84,0.50); }
+  }
+  @keyframes au-float {
+    0%,100% { transform:translateY(0px); }
+    50%      { transform:translateY(-7px); }
+  }
+  @keyframes au-typewriter {
+    0%        { opacity:0; transform:translateY(10px); }
+    8%,90%    { opacity:1; transform:translateY(0); }
+    100%      { opacity:0; transform:translateY(-10px); }
   }
   @keyframes au-step-line {
     from { height:0; }
     to   { height:100%; }
   }
-  @keyframes au-float {
-    0%,100% { transform:translateY(0); }
-    50%      { transform:translateY(-6px); }
+  @keyframes au-card-tap {
+    0%   { transform:scale(1); }
+    50%  { transform:scale(0.97); }
+    100% { transform:scale(1); }
   }
-
-  .au-rise       { animation: au-rise 0.6s cubic-bezier(0.22,1,0.36,1) both; }
-  .au-pop        { animation: au-pop  0.7s cubic-bezier(0.34,1.56,0.64,1) both; }
-  .au-fade       { animation: au-fade 0.5s ease both; }
-  .au-slide      { animation: au-slide-right 0.48s cubic-bezier(0.22,1,0.36,1) both; }
 
   .au-input:focus {
     border-color: #1DB954 !important;
-    box-shadow: 0 0 0 3px rgba(29,185,84,0.20) !important;
-    background: rgba(29,185,84,0.06) !important;
+    box-shadow:   0 0 0 3px rgba(29,185,84,0.18) !important;
+    background:   rgba(29,185,84,0.05) !important;
     outline: none !important;
   }
 
-  /* Primary green CTA — shimmer + press */
   .au-btn-primary {
     position:relative; overflow:hidden;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: transform 0.13s ease, box-shadow 0.13s ease;
   }
   .au-btn-primary::after {
-    content:'';
-    position:absolute; top:-50%; left:-120%;
+    content:''; position:absolute;
+    top:-50%; left:-120%;
     width:55%; height:200%;
-    background: linear-gradient(105deg,transparent,rgba(255,255,255,0.22),transparent);
-    animation: au-btn-light 3s ease-in-out infinite;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,0.20),transparent);
+    animation: au-btn-sweep 3.2s ease-in-out infinite;
     pointer-events:none;
   }
-  .au-btn-primary:active  { transform:scale(0.97); box-shadow:0 2px 8px rgba(29,185,84,0.30) !important; }
-  .au-btn-secondary:active { transform:scale(0.97); opacity:0.80; }
+  .au-btn-primary:active  { transform:scale(0.96) !important; }
+  .au-btn-secondary:active { transform:scale(0.96) !important; opacity:0.78 !important; }
 
-  .au-feature:hover {
-    background: rgba(29,185,84,0.08) !important;
-    border-color: rgba(29,185,84,0.30) !important;
+  .au-step-card {
+    transition: background 0.18s, border-color 0.18s, transform 0.18s;
+    cursor:default;
+  }
+  .au-step-card:hover {
+    background: rgba(29,185,84,0.07) !important;
+    border-color: rgba(29,185,84,0.28) !important;
     transform: translateX(5px);
   }
-  .au-feature { transition: background 0.18s, border-color 0.18s, transform 0.18s; }
+  .au-step-card:active { animation: au-card-tap 0.22s ease; }
 
-  .au-stat:hover {
-    transform: translateY(-4px) scale(1.02);
-    border-color: rgba(29,185,84,0.40) !important;
+  .au-trust-card:hover {
+    border-color: rgba(29,185,84,0.30) !important;
+    background: rgba(29,185,84,0.06) !important;
   }
-  .au-stat { transition: transform 0.2s ease, border-color 0.2s ease; }
+  .au-trust-card { transition: background 0.15s, border-color 0.15s; }
 
-  /* Hexagonal grid bg pattern */
   .au-hex-bg {
     background-image:
-      radial-gradient(circle at 20% 30%, rgba(29,185,84,0.07) 0%, transparent 50%),
-      radial-gradient(circle at 80% 70%, rgba(212,175,55,0.05) 0%, transparent 50%);
+      radial-gradient(ellipse at 18% 28%, rgba(29,185,84,0.09) 0%, transparent 52%),
+      radial-gradient(ellipse at 82% 72%, rgba(212,175,55,0.05) 0%, transparent 52%);
   }
-
-  .au-floating { animation: au-float 4s ease-in-out infinite; }
 `;
 
-// ── Input/button styles ─────────────────────────────────────────
+// ── Styles ──────────────────────────────────────────────────────
 const inputStyle: React.CSSProperties = {
   width:"100%", boxSizing:"border-box" as const,
   background: AT.input,
@@ -178,21 +187,21 @@ const labelStyle: React.CSSProperties = {
   textTransform:"uppercase" as const,
 };
 const primaryBtn: React.CSSProperties = {
-  width:"100%", height:58,
-  background:`linear-gradient(135deg, ${AT.green}, ${AT.greenDeep})`,
+  width:"100%", height:60,
+  background:`linear-gradient(135deg, ${AT.green} 0%, #15803D 100%)`,
   color:"#FFFFFF", fontFamily:"Inter", fontWeight:800,
-  fontSize:16, letterSpacing:0.2, borderRadius:16,
+  fontSize:16, letterSpacing:0.3, borderRadius:16,
   border:"none", cursor:"pointer",
-  boxShadow:`0 8px 32px ${AT.greenGlow}`,
+  boxShadow:`0 10px 36px ${AT.greenGlow}, 0 2px 8px rgba(0,0,0,0.4)`,
 };
-const ghostBtn: React.CSSProperties = {
-  width:"100%", height:58,
-  background:"rgba(255,255,255,0.04)",
+const secondaryBtn: React.CSSProperties = {
+  width:"100%", height:54,
+  background:"rgba(255,255,255,0.03)",
   color:AT.goldText, fontFamily:"Inter",
   fontWeight:700, fontSize:15, borderRadius:16,
   border:`1.5px solid ${AT.goldBorder}`,
   cursor:"pointer",
-  transition:"background 0.2s",
+  transition:"background 0.2s, border-color 0.2s",
 };
 
 // ── Password field ──────────────────────────────────────────────
@@ -208,8 +217,9 @@ function PasswordField({ label, placeholder, value, onChange }: {
           type={vis?"text":"password"} placeholder={placeholder}
           value={value} onChange={e=>onChange(e.target.value)} />
         <button type="button" onClick={()=>setVis(v=>!v)}
-          style={{ position:"absolute", right:14, top:"50%", transform:"translateY(-50%)",
-            background:"transparent", border:"none", padding:4, cursor:"pointer",
+          style={{ position:"absolute", right:14, top:"50%",
+            transform:"translateY(-50%)", background:"transparent",
+            border:"none", padding:4, cursor:"pointer",
             color:vis ? AT.green : AT.textMuted,
             display:"flex", alignItems:"center", transition:"color 0.2s" }}>
           {vis ? <EyeOff size={17}/> : <Eye size={17}/>}
@@ -219,7 +229,46 @@ function PasswordField({ label, placeholder, value, onChange }: {
   );
 }
 
-// ── Scrolling ticker ────────────────────────────────────────────
+// ── Animated tagline typewriter ─────────────────────────────────
+const TAGLINES = [
+  "Track every shilling.",
+  "Build smarter savings.",
+  "Grow your investments.",
+  "Your AI financial coach.",
+  "Financial freedom starts here.",
+];
+function AnimatedTagline() {
+  const [idx, setIdx] = useState(0);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const cycle = setInterval(() => {
+      setVisible(false);
+      setTimeout(() => {
+        setIdx(i => (i + 1) % TAGLINES.length);
+        setVisible(true);
+      }, 400);
+    }, 3200);
+    return () => clearInterval(cycle);
+  }, []);
+
+  return (
+    <div style={{ height:26, display:"flex", alignItems:"center",
+      justifyContent:"center", overflow:"hidden" }}>
+      <p style={{
+        fontFamily:"Inter", fontSize:14, fontWeight:600,
+        color:AT.green, letterSpacing:0.2,
+        opacity: visible ? 1 : 0,
+        transform: visible ? "translateY(0)" : "translateY(8px)",
+        transition:"opacity 0.35s ease, transform 0.35s ease",
+      }}>
+        {TAGLINES[idx]}
+      </p>
+    </div>
+  );
+}
+
+// ── Ticker ──────────────────────────────────────────────────────
 const TICKER = [
   { Icon:BarChart3,    label:"Wealth Dashboard" },
   { Icon:Target,       label:"Savings Goals"    },
@@ -228,23 +277,24 @@ const TICKER = [
   { Icon:Phone,        label:"M-Pesa Sync"       },
   { Icon:Shield,       label:"Bank Security"     },
   { Icon:Sparkles,     label:"Wealth Score"      },
-  { Icon:BarChart3,    label:"Financial Reports" },
+  { Icon:CheckCircle2, label:"Financial Reports" },
 ];
 function Ticker() {
   const doubled = [...TICKER, ...TICKER];
   return (
     <div style={{ overflow:"hidden",
-      background:`linear-gradient(90deg, ${AT.heroBottom}, rgba(17,34,22,0.95), ${AT.heroBottom})`,
-      borderTop:`1px solid rgba(29,185,84,0.12)`,
-      borderBottom:`1px solid rgba(29,185,84,0.12)`,
-      padding:"10px 0" }}>
+      background:"rgba(0,0,0,0.25)",
+      borderTop:"1px solid rgba(29,185,84,0.10)",
+      borderBottom:"1px solid rgba(29,185,84,0.10)",
+      padding:"9px 0" }}>
       <div style={{ display:"flex", gap:36, width:"max-content",
         animation:"au-ticker 32s linear infinite" }}>
         {doubled.map(({ Icon, label }, i) => (
-          <div key={i} style={{ display:"flex", alignItems:"center", gap:7, flexShrink:0 }}>
+          <div key={i} style={{ display:"flex", alignItems:"center",
+            gap:7, flexShrink:0 }}>
             <Icon size={12} color={AT.green} strokeWidth={2} />
             <span style={{ fontFamily:"Inter", fontSize:11, fontWeight:700,
-              color:"rgba(29,185,84,0.75)", letterSpacing:0.5,
+              color:"rgba(29,185,84,0.65)", letterSpacing:0.5,
               whiteSpace:"nowrap" }}>{label}</span>
           </div>
         ))}
@@ -253,108 +303,106 @@ function Ticker() {
   );
 }
 
-// ── Kenyan social proof bar ─────────────────────────────────────
-function ProofBar() {
+// ── Trust signals ───────────────────────────────────────────────
+// Point 2: corporate icons, no emojis, strong signals
+const TRUST = [
+  { Icon:Shield,       label:"Bank-grade encryption",   color:"#1DB954" },
+  { Icon:BrainCircuit, label:"AI-powered insights",     color:"#818CF8" },
+  { Icon:Ban,          label:"Zero ads. Ever.",          color:"#EF4444" },
+  { Icon:Users,        label:"Built for Kenyans",        color:"#D4AF37" },
+];
+function TrustSignals({ delay = 0 }: { delay?:number }) {
   return (
-    <div style={{
-      background:"rgba(29,185,84,0.06)",
-      border:`1px solid rgba(29,185,84,0.14)`,
-      borderRadius:12, padding:"10px 16px",
-      display:"flex", alignItems:"center",
-      justifyContent:"space-between", gap:8,
-      marginBottom:18,
-    }}>
-      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-        <div style={{ width:8, height:8, borderRadius:"50%",
-          background:AT.green,
-          animation:"au-pulse-dot 2s ease-in-out infinite" }} />
-        <span style={{ fontFamily:"Inter", fontSize:11, color:"rgba(29,185,84,0.90)",
-          fontWeight:700 }}>Live · Nairobi, Kenya</span>
-      </div>
-      <div style={{ display:"flex", alignItems:"center", gap:4 }}>
-        {[1,2,3,4,5].map(s => (
-          <Star key={s} size={10} color="#D4AF37" fill="#D4AF37" />
-        ))}
-        <span style={{ fontFamily:"Inter", fontSize:10,
-          color:AT.textMuted, marginLeft:4 }}>5.0</span>
-      </div>
-      <span style={{ fontFamily:"Inter", fontSize:10,
-        color:AT.textMuted, fontWeight:600 }}>
-        Built for 🇰🇪
-      </span>
+    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:9, marginBottom:20 }}>
+      {TRUST.map(({ Icon, label, color }, i) => (
+        <div key={label} className="au-trust-card"
+          style={{
+            animation:`au-rise 0.5s ease ${delay + i*0.07}s both`,
+            display:"flex", alignItems:"center", gap:9,
+            background:AT.card,
+            border:`1px solid ${AT.cardBorder}`,
+            borderRadius:12, padding:"11px 13px",
+          }}>
+          <div style={{ width:28, height:28, borderRadius:8, flexShrink:0,
+            background:`${color}14`, border:`1px solid ${color}30`,
+            display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Icon size={13} color={color} strokeWidth={2} />
+          </div>
+          <span style={{ fontFamily:"Inter", fontSize:11, fontWeight:600,
+            color:AT.textSec, lineHeight:1.35 }}>{label}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
-// ── Step feature list with connecting line ──────────────────────
+// ── Step cards — short copy, scannable ─────────────────────────
+// Point 6: short descriptions, users scan not read
 const STEPS = [
-  { Icon:Phone,        color:AT.green,   num:"01",
+  { Icon:Phone,        color:"#1DB954", num:"01",
     title:"Sync M-Pesa",
-    sub:"Auto-import every transaction — income and expenses — instantly." },
-  { Icon:BarChart3,    color:"#3B82F6",  num:"02",
-    title:"See Your Wealth Clearly",
-    sub:"Live snapshot of income, spending, savings, and net worth." },
-  { Icon:Target,       color:AT.gold,    num:"03",
-    title:"Set & Hit Goals",
-    sub:"Create savings milestones. Watch progress update in real time." },
-  { Icon:BrainCircuit, color:"#8B5CF6",  num:"04",
-    title:"Get AI Insights",
-    sub:"MILIKI AI analyses your habits and gives personalised advice." },
+    sub:"Import transactions automatically." },
+  { Icon:BarChart3,    color:"#3B82F6", num:"02",
+    title:"See Your Wealth",
+    sub:"Real-time financial dashboard." },
+  { Icon:Target,       color:"#D4AF37", num:"03",
+    title:"Reach Savings Goals",
+    sub:"Save with purpose." },
+  { Icon:BrainCircuit, color:"#818CF8", num:"04",
+    title:"Ask MILIKI AI",
+    sub:"Personalised financial advice." },
 ];
-function StepFeatures() {
+function StepCards() {
   return (
-    <div style={{ position:"relative", paddingLeft:48 }}>
-      {/* Vertical connecting line */}
+    <div style={{ position:"relative", paddingLeft:44 }}>
+      {/* Animated vertical line */}
       <div style={{
-        position:"absolute", left:16, top:16, bottom:16, width:2,
-        background:`linear-gradient(180deg, ${AT.green}80 0%, rgba(29,185,84,0.10) 100%)`,
+        position:"absolute", left:14, top:16, bottom:16, width:2,
+        background:`linear-gradient(180deg, ${AT.green}90 0%, rgba(29,185,84,0.08) 100%)`,
         borderRadius:2,
-        animation:"au-step-line 1.2s ease 0.8s both",
+        animation:"au-step-line 1.4s ease 0.9s both",
+        transformOrigin:"top",
       }} />
 
       {STEPS.map(({ Icon, color, num, title, sub }, i) => (
-        <div key={num}
-          className="au-feature"
+        <div key={num} className="au-step-card"
           style={{
-            animation:`au-rise 0.55s cubic-bezier(0.22,1,0.36,1) ${0.6+i*0.09}s both`,
-            position:"relative", marginBottom: i < STEPS.length-1 ? 20 : 0,
-            background: AT.card,
-            border:`1px solid ${AT.cardBorder}`,
-            borderRadius:16, padding:"16px 16px 16px 14px",
+            animation:`au-rise 0.52s cubic-bezier(0.22,1,0.36,1) ${0.65+i*0.09}s both`,
+            position:"relative", marginBottom: i < STEPS.length-1 ? 12 : 0,
+            background:AT.card, border:`1px solid ${AT.cardBorder}`,
+            borderRadius:16, padding:"15px 15px 15px 14px",
           }}>
-          {/* Step node on the line */}
+          {/* Node on connecting line */}
           <div style={{
-            position:"absolute", left:-40, top:"50%", transform:"translateY(-50%)",
-            width:20, height:20, borderRadius:"50%",
-            background:`${color}20`, border:`2px solid ${color}60`,
+            position:"absolute", left:-38, top:"50%",
+            transform:"translateY(-50%)",
+            width:18, height:18, borderRadius:"50%",
+            background:`${color}18`, border:`1.5px solid ${color}55`,
             display:"flex", alignItems:"center", justifyContent:"center",
           }}>
-            <div style={{ width:6, height:6, borderRadius:"50%", background:color }} />
+            <div style={{ width:5, height:5, borderRadius:"50%", background:color }} />
           </div>
 
-          <div style={{ display:"flex", alignItems:"flex-start", gap:12 }}>
-            {/* Icon container */}
-            <div style={{
-              width:42, height:42, borderRadius:13, flexShrink:0,
-              background:`${color}18`,
-              border:`1px solid ${color}35`,
-              display:"flex", alignItems:"center", justifyContent:"center",
-            }}>
-              <Icon size={19} color={color} strokeWidth={1.75} />
+          <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+            <div style={{ width:40, height:40, borderRadius:12, flexShrink:0,
+              background:`${color}16`, border:`1px solid ${color}30`,
+              display:"flex", alignItems:"center", justifyContent:"center" }}>
+              <Icon size={18} color={color} strokeWidth={1.75} />
             </div>
             <div style={{ flex:1 }}>
-              <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:3 }}>
                 <span style={{ fontFamily:"Inter", fontSize:9, fontWeight:800,
                   color:color, letterSpacing:1.5,
-                  background:`${color}12`, borderRadius:4,
-                  padding:"2px 6px" }}>{num}</span>
+                  background:`${color}12`, borderRadius:4, padding:"2px 6px" }}>
+                  {num}
+                </span>
                 <p style={{ fontFamily:"Inter", fontSize:14, fontWeight:700,
                   color:AT.textPrimary, letterSpacing:-0.2 }}>{title}</p>
               </div>
               <p style={{ fontFamily:"Inter", fontSize:12, color:AT.textSec,
-                lineHeight:1.55 }}>{sub}</p>
+                lineHeight:1.5 }}>{sub}</p>
             </div>
-            <ChevronRight size={14} color={AT.textMuted} style={{ marginTop:2, flexShrink:0 }} />
+            <ChevronRight size={14} color={AT.textMuted} style={{ flexShrink:0 }} />
           </div>
         </div>
       ))}
@@ -362,30 +410,45 @@ function StepFeatures() {
   );
 }
 
-// ── Trust badges ────────────────────────────────────────────────
-const BADGES = [
-  { Icon:Lock,         label:"256-bit SSL"    },
-  { Icon:Shield,       label:"Private Data"   },
-  { Icon:CheckCircle2, label:"No Ads. Ever."  },
-];
-function TrustBadges() {
+// ── MILIKI AI spotlight — Point 10 ─────────────────────────────
+function AISpotlight() {
   return (
-    <div style={{ display:"flex", gap:8, justifyContent:"center",
-      flexWrap:"wrap" as const, marginBottom:20 }}>
-      {BADGES.map(({ Icon, label }, i) => (
-        <div key={label}
-          style={{
-            animation:`au-rise 0.4s ease ${0.38+i*0.06}s both`,
-            display:"flex", alignItems:"center", gap:5,
-            background:"rgba(255,255,255,0.04)",
-            border:`1px solid rgba(255,255,255,0.09)`,
-            borderRadius:999, padding:"5px 12px",
-          }}>
-          <Icon size={11} color={AT.green} strokeWidth={2.2} />
-          <span style={{ fontFamily:"Inter", fontSize:10, fontWeight:700,
-            color:AT.textSec, letterSpacing:0.3 }}>{label}</span>
+    <div style={{
+      background:`linear-gradient(135deg, rgba(129,140,248,0.10) 0%, rgba(29,185,84,0.07) 100%)`,
+      border:`1px solid rgba(129,140,248,0.22)`,
+      borderRadius:18, padding:"20px 18px",
+      marginBottom:20, position:"relative", overflow:"hidden",
+    }}>
+      {/* Subtle glow */}
+      <div style={{
+        position:"absolute", top:-40, right:-40,
+        width:120, height:120, borderRadius:"50%",
+        background:"radial-gradient(circle, rgba(129,140,248,0.15) 0%, transparent 70%)",
+        pointerEvents:"none",
+      }} />
+      <div style={{ display:"flex", alignItems:"flex-start", gap:14 }}>
+        <div style={{ width:46, height:46, borderRadius:14, flexShrink:0,
+          background:"rgba(129,140,248,0.15)",
+          border:"1px solid rgba(129,140,248,0.35)",
+          display:"flex", alignItems:"center", justifyContent:"center",
+          boxShadow:"0 4px 16px rgba(129,140,248,0.20)" }}>
+          <BrainCircuit size={22} color="#818CF8" strokeWidth={1.5} />
         </div>
-      ))}
+        <div>
+          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:5 }}>
+            <p style={{ fontFamily:"Inter", fontSize:14, fontWeight:800,
+              color:AT.textPrimary, letterSpacing:-0.2 }}>Meet MILIKI AI</p>
+            <span style={{ fontFamily:"Inter", fontSize:9, fontWeight:700,
+              color:"#818CF8", background:"rgba(129,140,248,0.15)",
+              borderRadius:4, padding:"2px 7px", letterSpacing:1 }}>CORE</span>
+          </div>
+          <p style={{ fontFamily:"Inter", fontSize:12.5, color:AT.textSec,
+            lineHeight:1.6 }}>
+            Your financial co-pilot that understands your spending, predicts cash flow,
+            and recommends smarter decisions — personalised for you.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -407,7 +470,6 @@ export function AuthScreen() {
     return () => clearTimeout(t);
   }, []);
 
-  // Sub-screens (otp / forgot) — full page, same dark bg
   if (mode === "otp" && pendingSignup) {
     return (
       <div style={{ minHeight:"100dvh", background:AT.pageBg }}>
@@ -438,60 +500,58 @@ export function AuthScreen() {
       {mode === "landing" && (
         <div className="au-hex-bg" style={{
           position:"relative", overflow:"hidden",
-          background:`linear-gradient(175deg, ${AT.heroTop} 0%, ${AT.heroMid} 50%, ${AT.heroBottom} 100%)`,
-          minHeight:380,
+          background:`linear-gradient(172deg, ${AT.heroTop} 0%, ${AT.heroMid} 52%, ${AT.heroBottom} 100%)`,
+          minHeight:400,
           display:"flex", flexDirection:"column",
           alignItems:"center", justifyContent:"center",
-          padding:"60px 28px 36px", textAlign:"center",
+          padding:"64px 28px 40px", textAlign:"center",
         }}>
           {/* Large ambient orb */}
           <div style={{
             position:"absolute", top:-100, left:"50%",
             transform:"translateX(-50%)",
-            width:480, height:480, borderRadius:"50%",
-            background:`radial-gradient(circle, rgba(29,185,84,0.12) 0%, transparent 65%)`,
-            animation:"au-breathe 6s ease-in-out infinite",
+            width:500, height:500, borderRadius:"50%",
+            background:`radial-gradient(circle, rgba(29,185,84,0.11) 0%, transparent 65%)`,
+            animation:"au-breathe 7s ease-in-out infinite",
             pointerEvents:"none",
           }}/>
-          {/* Spinning outer ring */}
+          {/* Concentric spinning rings */}
           <div style={{
-            position:"absolute", top:"2%", left:"50%",
+            position:"absolute", top:"3%", left:"50%",
             transform:"translateX(-50%)",
-            width:260, height:260, borderRadius:"50%",
-            border:"1px solid rgba(29,185,84,0.08)",
-            animation:"au-spin-slow 22s linear infinite",
+            width:280, height:280, borderRadius:"50%",
+            border:"1px solid rgba(29,185,84,0.07)",
+            animation:"au-spin-slow 24s linear infinite",
             pointerEvents:"none",
           }}/>
-          {/* Inner ring */}
           <div style={{
             position:"absolute", top:"10%", left:"50%",
             transform:"translateX(-50%)",
-            width:180, height:180, borderRadius:"50%",
-            border:"1px dashed rgba(212,175,55,0.10)",
-            animation:"au-spin-slow 14s linear infinite reverse",
+            width:200, height:200, borderRadius:"50%",
+            border:"1px dashed rgba(212,175,55,0.08)",
+            animation:"au-spin-rev 16s linear infinite",
             pointerEvents:"none",
           }}/>
 
-          {/* Crown */}
+          {/* Crown — point 7: glowing crown animation */}
           {mounted && (
-            <div className="au-pop au-floating"
-              style={{ position:"relative", marginBottom:24 }}>
+            <div style={{
+              animation:"au-pop 0.7s cubic-bezier(0.34,1.56,0.64,1) both, au-float 4.5s ease-in-out 1s infinite",
+              position:"relative", marginBottom:20,
+            }}>
+              {/* Breathing halo */}
               <div style={{
-                position:"absolute", inset:-18, borderRadius:"50%",
-                background:`radial-gradient(circle, rgba(29,185,84,0.18) 0%, transparent 70%)`,
+                position:"absolute", inset:-16, borderRadius:"50%",
+                border:`1px solid rgba(29,185,84,0.22)`,
+                animation:"au-breathe 3.8s ease-in-out 0.5s infinite",
               }}/>
-              {/* Halo ring */}
+              {/* Crown circle — point 7: pulsing glow */}
               <div style={{
-                position:"absolute", inset:-10, borderRadius:"50%",
-                border:`1.5px solid rgba(29,185,84,0.28)`,
-                animation:"au-breathe 3.5s ease-in-out 0.4s infinite",
-              }}/>
-              <div style={{
-                width:80, height:80, borderRadius:"50%",
-                background:`linear-gradient(145deg, rgba(29,185,84,0.18), rgba(29,185,84,0.04))`,
-                border:`2px solid rgba(29,185,84,0.45)`,
+                width:82, height:82, borderRadius:"50%",
+                background:`linear-gradient(145deg, rgba(29,185,84,0.22), rgba(29,185,84,0.04))`,
+                border:`2px solid rgba(29,185,84,0.50)`,
                 display:"flex", alignItems:"center", justifyContent:"center",
-                boxShadow:`0 12px 48px rgba(29,185,84,0.28), 0 0 0 1px rgba(29,185,84,0.10)`,
+                animation:"au-crown-pulse 3.5s ease-in-out infinite",
               }}>
                 <Crown size={36} color={AT.green} strokeWidth={1.5} />
               </div>
@@ -500,22 +560,20 @@ export function AuthScreen() {
 
           {/* Eyebrow */}
           {mounted && (
-            <p className="au-rise" style={{
-              animationDelay:"0.10s",
+            <p style={{
+              animation:"au-rise 0.55s ease 0.12s both",
               fontFamily:"Inter", fontSize:10, fontWeight:700,
-              letterSpacing:3, color:`rgba(29,185,84,0.70)`,
-              marginBottom:12, textTransform:"uppercase" as const,
-            }}>
-              Your Financial Co-Pilot
-            </p>
+              letterSpacing:3.2, color:`rgba(29,185,84,0.68)`,
+              marginBottom:10, textTransform:"uppercase" as const,
+            }}>Kenya's AI Financial OS</p>
           )}
 
-          {/* Main headline */}
+          {/* Main headline — point 1: stronger copy */}
           {mounted && (
-            <h1 className="au-rise font-display" style={{
-              animationDelay:"0.18s",
-              fontSize:38, fontWeight:900, lineHeight:1.05,
-              letterSpacing:-1.2, marginBottom:14,
+            <h1 className="font-display" style={{
+              animation:"au-rise 0.6s cubic-bezier(0.22,1,0.36,1) 0.20s both",
+              fontSize:36, fontWeight:900, lineHeight:1.05,
+              letterSpacing:-1.2, marginBottom:12,
             }}>
               <span style={{ color:"#FFFFFF" }}>Own Your </span>
               <span style={{
@@ -523,46 +581,52 @@ export function AuthScreen() {
                 backgroundSize:"220% auto",
                 WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent",
                 backgroundClip:"text",
-                animation:"au-shimmer-text 3s linear infinite",
+                animation:"au-shimmer 3s linear infinite",
               }}>Wealth.</span>
             </h1>
           )}
 
-          {/* Sub-headline */}
+          {/* Supporting statement — point 1 */}
           {mounted && (
-            <p className="au-rise" style={{
-              animationDelay:"0.26s",
-              fontFamily:"Inter", fontSize:14,
-              color:AT.textSec, lineHeight:1.7,
-              maxWidth:290, margin:"0 auto",
+            <p style={{
+              animation:"au-rise 0.6s ease 0.28s both",
+              fontFamily:"Inter", fontSize:13.5,
+              color:AT.textSec, lineHeight:1.70,
+              maxWidth:295, margin:"0 auto 14px",
             }}>
-              Kenya's most advanced fintech platform — built for how Kenyans earn, save, and grow.
+              The AI-powered financial co-pilot helping Kenyans save, budget, invest, and build wealth.
             </p>
           )}
 
-          {/* 3 stat pills — bottom of hero */}
+          {/* Animated rotating taglines — point 5 */}
           {mounted && (
-            <div className="au-rise" style={{
-              animationDelay:"0.34s",
-              display:"flex", gap:10, marginTop:28, flexWrap:"wrap" as const,
-              justifyContent:"center",
+            <div style={{ animation:"au-rise 0.5s ease 0.36s both" }}>
+              <AnimatedTagline />
+            </div>
+          )}
+
+          {/* Stat pills */}
+          {mounted && (
+            <div style={{
+              animation:"au-rise 0.5s ease 0.42s both",
+              display:"flex", gap:9, marginTop:22,
+              flexWrap:"wrap" as const, justifyContent:"center",
             }}>
               {[
-                { Icon:Shield,    label:"256-bit Encrypted",   color:AT.green  },
-                { Icon:Lock,      label:"Your Data, Private",  color:AT.gold   },
-                { Icon:Zap,       label:"Real-time Sync",      color:"#3B82F6" },
+                { Icon:Shield,    label:"256-bit SSL",    color:AT.green    },
+                { Icon:Lock,      label:"Private Data",   color:AT.gold     },
+                { Icon:Zap,       label:"Real-time Sync", color:"#3B82F6"   },
               ].map(({ Icon, label, color }) => (
-                <div key={label} className="au-stat" style={{
+                <div key={label} style={{
                   display:"flex", alignItems:"center", gap:7,
-                  background:"rgba(0,0,0,0.35)",
-                  border:`1px solid ${color}35`,
+                  background:"rgba(0,0,0,0.38)",
+                  border:`1px solid ${color}30`,
                   borderRadius:999, padding:"7px 14px",
-                  backdropFilter:"blur(12px)",
+                  backdropFilter:"blur(14px)",
                 }}>
-                  <Icon size={13} color={color} strokeWidth={2} />
-                  <span style={{ fontFamily:"Inter", fontSize:11,
-                    fontWeight:700, color:AT.textSec,
-                    letterSpacing:0.3 }}>{label}</span>
+                  <Icon size={12} color={color} strokeWidth={2} />
+                  <span style={{ fontFamily:"Inter", fontSize:10.5,
+                    fontWeight:700, color:AT.textSec }}>{label}</span>
                 </div>
               ))}
             </div>
@@ -576,16 +640,14 @@ export function AuthScreen() {
       {/* ══ FORM HEADER ══════════════════════════════════ */}
       {isForm && (
         <div style={{ padding:"28px 24px 0" }}>
-          <button onClick={()=>setMode("landing")} aria-label="Back"
+          <button onClick={()=>setMode("landing")}
             style={{ display:"flex", alignItems:"center", gap:8,
-              background:"transparent", border:"none", cursor:"pointer",
-              marginBottom:26, padding:0 }}>
-            <div style={{
-              width:34, height:34, borderRadius:10,
+              background:"transparent", border:"none",
+              cursor:"pointer", marginBottom:26, padding:0 }}>
+            <div style={{ width:34, height:34, borderRadius:10,
               background:"rgba(29,185,84,0.08)",
-              border:`1px solid rgba(29,185,84,0.20)`,
-              display:"flex", alignItems:"center", justifyContent:"center",
-            }}>
+              border:"1px solid rgba(29,185,84,0.18)",
+              display:"flex", alignItems:"center", justifyContent:"center" }}>
               <ArrowLeft size={16} color={AT.green} />
             </div>
             <span style={{ fontFamily:"Inter", fontSize:13,
@@ -593,20 +655,16 @@ export function AuthScreen() {
           </button>
 
           <div className="au-slide" style={{ display:"flex", alignItems:"center", gap:14 }}>
-            <div style={{
-              width:52, height:52, borderRadius:16,
-              background:`linear-gradient(135deg, rgba(29,185,84,0.20), rgba(29,185,84,0.05))`,
-              border:`1.5px solid rgba(29,185,84,0.35)`,
+            <div style={{ width:52, height:52, borderRadius:16,
+              background:"rgba(29,185,84,0.12)",
+              border:"1.5px solid rgba(29,185,84,0.32)",
               display:"flex", alignItems:"center", justifyContent:"center",
-              boxShadow:`0 6px 20px rgba(29,185,84,0.20)`,
-            }}>
+              boxShadow:`0 6px 20px rgba(29,185,84,0.18)` }}>
               <Crown size={24} color={AT.green} strokeWidth={1.5} />
             </div>
             <div>
-              <h2 className="font-display" style={{
-                fontSize:25, fontWeight:800,
-                color:AT.textPrimary, letterSpacing:-0.5,
-              }}>
+              <h2 className="font-display" style={{ fontSize:25, fontWeight:800,
+                color:AT.textPrimary, letterSpacing:-0.5 }}>
                 {mode==="signup" ? "Create Account" : "Welcome Back"}
               </h2>
               <p style={{ fontFamily:"Inter", fontSize:12,
@@ -621,29 +679,28 @@ export function AuthScreen() {
       )}
 
       {/* ══ MAIN CONTENT ══════════════════════════════════ */}
-      <div style={{ flex:1, padding:"28px 24px 48px",
+      <div style={{ flex:1, padding:"28px 24px 52px",
         maxWidth:460, width:"100%", alignSelf:"center",
         boxSizing:"border-box" as const }}>
 
         {/* ── LANDING ── */}
         {mode === "landing" && mounted && (
           <div>
-            {/* Kenyan social proof bar */}
-            <ProofBar />
+            {/* Trust signals grid — point 2 */}
+            <TrustSignals delay={0.30} />
 
-            {/* Trust badges */}
-            <TrustBadges />
-
-            {/* CTAs */}
-            <div style={{ display:"flex", flexDirection:"column", gap:12,
-              animation:"au-rise 0.5s ease 0.44s both" }}>
+            {/* CTAs — points 3 & 4 */}
+            <div style={{ display:"flex", flexDirection:"column", gap:11,
+              animation:"au-rise 0.5s ease 0.48s both" }}>
+              {/* Primary — brightest element on the page */}
               <button className="au-btn-primary"
                 onClick={()=>setTermsOpen(true)} style={primaryBtn}>
                 Get Started — It's Free
               </button>
+              {/* Secondary — clean label "Sign In" per point 4 */}
               <button className="au-btn-secondary"
-                onClick={()=>setMode("signin")} style={ghostBtn}>
-                I Already Have an Account
+                onClick={()=>setMode("signin")} style={secondaryBtn}>
+                Sign In
               </button>
             </div>
 
@@ -658,13 +715,26 @@ export function AuthScreen() {
               <div style={{ flex:1, height:1, background:AT.divider }} />
             </div>
 
-            {/* Step features with connecting line */}
-            <StepFeatures />
+            {/* Step cards — point 6: short copy */}
+            <StepCards />
+
+            {/* Divider */}
+            <div style={{ display:"flex", alignItems:"center",
+              gap:12, margin:"24px 0 18px" }}>
+              <div style={{ flex:1, height:1, background:AT.divider }} />
+              <span style={{ fontFamily:"Inter", fontSize:9,
+                color:AT.textMuted, letterSpacing:2.5, fontWeight:700 }}>
+                POWERED BY AI
+              </span>
+              <div style={{ flex:1, height:1, background:AT.divider }} />
+            </div>
+
+            {/* MILIKI AI spotlight — point 10 */}
+            <AISpotlight />
 
             {/* Legal */}
             <p style={{ fontFamily:"Inter", fontSize:11,
-              color:AT.textMuted, textAlign:"center",
-              lineHeight:1.8, marginTop:28 }}>
+              color:AT.textMuted, textAlign:"center", lineHeight:1.8 }}>
               By continuing, you agree to our{" "}
               <button onClick={()=>setTermsOpen(true)} style={{
                 background:"none", border:"none", padding:0,
@@ -685,7 +755,7 @@ export function AuthScreen() {
           </div>
         )}
 
-        {/* ── SIGNUP ── */}
+        {/* ── SIGNUP — dark theme continues, point 9 ── */}
         {mode === "signup" && (
           <SignUpForm
             onSubmitted={(email, fullName) => {
@@ -706,17 +776,16 @@ export function AuthScreen() {
 
       {/* Brand stamp */}
       {mode === "landing" && (
-        <div className="au-fade" style={{
-          animationDelay:"1.2s",
+        <div className="au-fade" style={{ animationDelay:"1.4s",
           textAlign:"center", padding:"0 0 32px",
           display:"flex", alignItems:"center",
           justifyContent:"center", gap:10 }}>
-          <div style={{ width:24, height:1, background:AT.divider }} />
+          <div style={{ width:20, height:1, background:AT.divider }} />
           <p style={{ fontFamily:"Inter", fontSize:9, fontWeight:700,
             color:AT.textMuted, letterSpacing:2.5 }}>
             MILIKI · BY VTEC BUSINESS GROUP
           </p>
-          <div style={{ width:24, height:1, background:AT.divider }} />
+          <div style={{ width:20, height:1, background:AT.divider }} />
         </div>
       )}
 
@@ -729,7 +798,7 @@ export function AuthScreen() {
   );
 }
 
-// ── Sign Up ─────────────────────────────────────────────────────
+// ── Sign Up — dark theme maintained (point 9) ───────────────────
 function SignUpForm({ onSubmitted }: { onSubmitted:(e:string,n:string)=>void }) {
   const [fullName, setFullName] = useState("");
   const [email,    setEmail]    = useState("");
@@ -818,8 +887,8 @@ function SignInForm({ onDone, onForgot }: { onDone:()=>void; onForgot:()=>void }
       </button>
       <BiometricSignIn onDone={onDone} />
       <button onClick={onForgot} style={{ background:"transparent", border:"none",
-        color:AT.green, fontFamily:"Inter", fontSize:13, fontWeight:700,
-        marginTop:2, cursor:"pointer",
+        color:AT.green, fontFamily:"Inter", fontSize:13,
+        fontWeight:700, marginTop:2, cursor:"pointer",
         textDecoration:"underline", textUnderlineOffset:3 }}>
         Forgot Password?
       </button>
