@@ -372,13 +372,12 @@ function StepCards() {
 }
 
 // ── MILIKI AI spotlight ─────────────────────────────────────────
-function AISpotlight({ compact = false }: { compact?: boolean }) {
+function AISpotlight() {
   return (
     <div style={{
       background:`linear-gradient(135deg, rgba(129,140,248,0.10) 0%, rgba(29,185,84,0.06) 100%)`,
       border:"1px solid rgba(129,140,248,0.22)",
-      borderRadius:18, padding: compact ? "12px 14px" : "18px 18px",
-      marginBottom: compact ? 0 : 20,
+      borderRadius:18, padding:"18px 18px", marginBottom:20,
       position:"relative", overflow:"hidden",
     }}>
       <div style={{ position:"absolute", top:-40, right:-40,
@@ -422,7 +421,7 @@ function Slide1({
 }) {
   return (
     <div style={{ display:"flex", flexDirection:"column",
-      height:"100dvh", background:AT.pageBg, overflow:"hidden" }}>
+      minHeight:"100dvh", background:AT.pageBg }}>
 
       {/* Hero */}
       <div className="au-hex-bg" style={{
@@ -431,7 +430,7 @@ function Slide1({
         flex:"0 0 auto",
         display:"flex", flexDirection:"column",
         alignItems:"center", justifyContent:"center",
-        padding:"44px 28px 24px", textAlign:"center",
+        padding:"60px 28px 36px", textAlign:"center",
       }}>
         {/* Ambient orb */}
         <div style={{ position:"absolute", top:-100, left:"50%",
@@ -520,7 +519,7 @@ function Slide1({
 
       {/* CTA section */}
       {mounted && (
-        <div style={{ flex:1, padding:"18px 24px 24px",
+        <div style={{ flex:1, padding:"28px 24px 32px",
           display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
 
           <div>
@@ -572,14 +571,13 @@ function Slide2({
 }) {
   return (
     <div style={{ display:"flex", flexDirection:"column",
-      height:"100dvh", background:AT.pageBg, overflow:"hidden" }}>
-      <div style={{ padding:"24px 24px 16px",
+      minHeight:"100dvh", background:AT.pageBg, overflowY:"auto" }}>
+      <div style={{ padding:"40px 24px 48px",
         maxWidth:460, width:"100%", alignSelf:"center",
-        boxSizing:"border-box" as const, flex:1, display:"flex",
-        flexDirection:"column", justifyContent:"space-between" }}>
+        boxSizing:"border-box" as const }}>
 
         {/* Section label */}
-        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:14 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:24 }}>
           <div style={{ flex:1, height:1, background:AT.divider }} />
           <span style={{ fontFamily:"Inter", fontSize:9,
             color:AT.textMuted, letterSpacing:2.5, fontWeight:700 }}>
@@ -593,7 +591,7 @@ function Slide2({
 
         {/* AI divider */}
         <div style={{ display:"flex", alignItems:"center",
-          gap:12, margin:"14px 0 10px" }}>
+          gap:12, margin:"24px 0 18px" }}>
           <div style={{ flex:1, height:1, background:AT.divider }} />
           <span style={{ fontFamily:"Inter", fontSize:9,
             color:AT.textMuted, letterSpacing:2.5, fontWeight:700 }}>
@@ -602,44 +600,45 @@ function Slide2({
           <div style={{ flex:1, height:1, background:AT.divider }} />
         </div>
 
-        {/* AI Spotlight — compact */}
-        <AISpotlight compact />
+        {/* AI Spotlight */}
+        <AISpotlight />
 
-        {/* CTA + Legal stacked at bottom */}
-        <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:14 }}>
+        {/* CTA repeated — so user doesn't need to swipe back */}
+        <div style={{ display:"flex", flexDirection:"column", gap:11, marginBottom:20 }}>
           <button className="au-btn-primary" onClick={onGetStarted} style={primaryBtn}>
             Get Started
           </button>
+        </div>
 
-          <p style={{ fontFamily:"Inter", fontSize:10,
-            color:AT.textMuted, textAlign:"center", lineHeight:1.7, margin:0 }}>
-            By continuing, you agree to our{" "}
-            <button onClick={onTerms} style={{ background:"none", border:"none",
-              padding:0, fontFamily:"Inter", fontSize:10,
-              color:AT.gold, fontWeight:700, cursor:"pointer",
-              textDecoration:"underline", textUnderlineOffset:3 }}>
-              Terms of Service
-            </button>
-            {" "}and{" "}
-            <button onClick={onPrivacy} style={{ background:"none", border:"none",
-              padding:0, fontFamily:"Inter", fontSize:10,
-              color:AT.green, fontWeight:700, cursor:"pointer",
-              textDecoration:"underline", textUnderlineOffset:3 }}>
-              Privacy Policy
-            </button>
+        {/* Legal */}
+        <p style={{ fontFamily:"Inter", fontSize:11,
+          color:AT.textMuted, textAlign:"center", lineHeight:1.8 }}>
+          By continuing, you agree to our{" "}
+          <button onClick={onTerms} style={{ background:"none", border:"none",
+            padding:0, fontFamily:"Inter", fontSize:11,
+            color:AT.gold, fontWeight:700, cursor:"pointer",
+            textDecoration:"underline", textUnderlineOffset:3 }}>
+            Terms of Service
+          </button>
+          {" "}and{" "}
+          <button onClick={onPrivacy} style={{ background:"none", border:"none",
+            padding:0, fontFamily:"Inter", fontSize:11,
+            color:AT.green, fontWeight:700, cursor:"pointer",
+            textDecoration:"underline", textUnderlineOffset:3 }}>
+            Privacy Policy
+          </button>
+        </p>
+
+        {/* Brand stamp */}
+        <div style={{ textAlign:"center", marginTop:28,
+          display:"flex", alignItems:"center",
+          justifyContent:"center", gap:10 }}>
+          <div style={{ width:20, height:1, background:AT.divider }} />
+          <p style={{ fontFamily:"Inter", fontSize:9, fontWeight:700,
+            color:AT.textMuted, letterSpacing:2.5 }}>
+            MILIKI · BY VTEC BUSINESS GROUP
           </p>
-
-          {/* Brand stamp */}
-          <div style={{ textAlign:"center",
-            display:"flex", alignItems:"center",
-            justifyContent:"center", gap:10 }}>
-            <div style={{ width:20, height:1, background:AT.divider }} />
-            <p style={{ fontFamily:"Inter", fontSize:9, fontWeight:700,
-              color:AT.textMuted, letterSpacing:2.5, margin:0 }}>
-              MILIKI · BY VTEC BUSINESS GROUP
-            </p>
-            <div style={{ width:20, height:1, background:AT.divider }} />
-          </div>
+          <div style={{ width:20, height:1, background:AT.divider }} />
         </div>
       </div>
     </div>
@@ -672,7 +671,7 @@ export function AuthScreen() {
     if (autoRef.current) clearInterval(autoRef.current);
     autoRef.current = setInterval(() => {
       setSlide(s => (s + 1) % 2);
-    }, 4500);
+    }, 5000);
   }, []);
 
   useEffect(() => {
