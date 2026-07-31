@@ -10,12 +10,12 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
-import { TermsModal } from "./auth/TermsModal";
-import { PrivacyPolicyModal } from "./auth/PrivacyPolicyModal";
-import { OtpVerification } from "./auth/OtpVerification";
-import { ForgotPassword } from "./auth/ForgotPassword";
+import { TermsModal } from "../components/auth/TermsModal";
+import { PrivacyPolicyModal } from "../components/auth/PrivacyPolicyModal";
+import { OtpVerification } from "../components/auth/OtpVerification";
+import { ForgotPassword } from "../components/auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
-import { BiometricSignIn } from "./auth/BiometricSignIn";
+import { BiometricSignIn } from "../components/auth/BiometricSignIn";
 
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
