@@ -110,6 +110,19 @@ const KEYFRAMES = `
 @keyframes stagger2 { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
 @keyframes stagger3 { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
 @keyframes stagger4 { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+@keyframes pulseGlow {
+  0%   { box-shadow: 0 4px 20px rgba(212,175,55,0.20), 0 0 10px rgba(212,175,55,0.15); }
+  100% { box-shadow: 0 4px 32px rgba(212,175,55,0.55), 0 0 25px rgba(212,175,55,0.40); }
+}
+@keyframes borderPulse {
+  0%   { border-color: rgba(212,175,55,0.35); }
+  50%  { border-color: rgba(212,175,55,0.75); }
+  100% { border-color: rgba(212,175,55,0.35); }
+}
+.cta-primary        { animation: pulseGlow   2.5s infinite alternate ease-in-out; }
+.cta-primary:hover  { animation: none; opacity: 0.9; }
+.cta-secondary      { animation: borderPulse 2s 2 ease-in-out; }
+.cta-secondary:hover{ animation: none; background: rgba(212,175,55,0.06) !important; }
 .biometric-wrapper button {
   width: 100% !important;
   background: rgba(212,175,55,0.05) !important;
@@ -596,24 +609,57 @@ export function AuthScreen() {
               {/* Trust badges */}
               <TrustBadges />
 
-              {/* CTAs */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {/* CTAs — side-by-side psychological layout */}
+              <div style={{ display: "flex", flexDirection: "row", gap: 10, width: "100%" }}>
+
+                {/* Primary CTA: pulseGlow + trust subtext */}
                 <button
+                  className="cta-primary"
                   onClick={() => setTermsOpen(true)}
-                  style={goldButton}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+                  style={{
+                    ...goldButton,
+                    flex: 1,
+                    height: 52,
+                    fontSize: 13,
+                    padding: "0 8px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 3,
+                    lineHeight: 1.15,
+                  }}
                 >
-                  Get Started — It's Free
+                  <span style={{ fontWeight: 700, fontSize: 13, letterSpacing: "0.01em" }}>
+                    Start 14-Day Premium Trial
+                  </span>
+                  <span style={{ fontSize: 9, opacity: 0.72, fontWeight: 400, letterSpacing: "0.02em" }}>
+                    No credit card required
+                  </span>
                 </button>
+
+                {/* Secondary CTA: borderPulse × 2 then stops */}
                 <button
+                  className="cta-secondary"
                   onClick={() => changeMode("signin")}
-                  style={outlineButton}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(212,175,55,0.06)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                  style={{
+                    flex: 1,
+                    height: 52,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    fontFamily: "Inter, sans-serif",
+                    letterSpacing: "0.02em",
+                    background: "transparent",
+                    border: "1px solid rgba(212,175,55,0.4)",
+                    color: GOLD,
+                    borderRadius: 14,
+                    cursor: "pointer",
+                    transition: "background 0.2s ease",
+                  }}
                 >
-                  I Already Have an Account
+                  Sign In
                 </button>
+
               </div>
 
               {/* Value props */}
