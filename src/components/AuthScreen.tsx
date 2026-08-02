@@ -665,99 +665,141 @@ export function AuthScreen() {
               {/* Value props */}
               <ValueProps />
 
-              {/* Legal footer */}
-              <div style={{ textAlign: "center", marginTop: 28 }}>
-                <p style={{
-                  fontFamily: "Inter, sans-serif", fontSize: 11,
-                  color: "#444", lineHeight: 1.6, margin: 0,
-                }}>
-                  By continuing, you agree to our
-                </p>
-                <div style={{
-                  display: "flex", alignItems: "center",
-                  justifyContent: "center", gap: 4, marginTop: 4,
-                }}>
-                  <button onClick={() => setTermsOpen(true)} style={{
-                    background: "none", border: "none", padding: 0,
-                    fontFamily: "Inter, sans-serif", fontSize: 11, color: GOLD,
-                    fontWeight: 600, cursor: "pointer",
-                    borderBottom: `1px solid ${GOLD}`, paddingBottom: 1,
-                  }}>
-                    Terms of Service
-                  </button>
-                  <span style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: "#444" }}>and</span>
-                  <button onClick={() => setPrivacyOpen(true)} style={{
-                    background: "none", border: "none", padding: 0,
-                    fontFamily: "Inter, sans-serif", fontSize: 11, color: GREEN,
-                    fontWeight: 600, cursor: "pointer",
-                    borderBottom: `1px solid ${GREEN}`, paddingBottom: 1,
-                  }}>
-                    Privacy Policy
-                  </button>
-                </div>
-              </div>
-
-              {/* Corporate trust footer */}
+              {/* ── PREMIUM GLASS TRUST BAR ── */}
               <div style={{
-                marginTop: 24,
+                marginTop: 20,
                 marginBottom: 8,
+                padding: "16px 12px",
+                background: "rgba(255,255,255,0.02)",
+                backdropFilter: "blur(4px)",
+                WebkitBackdropFilter: "blur(4px)",
+                borderRadius: 16,
+                border: "1px solid rgba(255,255,255,0.04)",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 8,
+                width: "100%",
+                boxSizing: "border-box",
               }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                  {/* MILIKI icon — white-tinted pill so transparent logo is visible */}
+
+                {/* Top hairline divider */}
+                <div style={{
+                  width: "80%", height: 1,
+                  background: "rgba(255,255,255,0.05)",
+                  marginBottom: 14,
+                }} />
+
+                {/* Agree text */}
+                <p style={{
+                  margin: "0 0 8px",
+                  fontFamily: "Inter, sans-serif",
+                  fontSize: 10,
+                  color: "rgba(255,255,255,0.35)",
+                  letterSpacing: "0.02em",
+                  textAlign: "center",
+                }}>
+                  By continuing, you agree to our
+                </p>
+
+                {/* Legal pill buttons */}
+                <div style={{
+                  display: "flex", flexWrap: "wrap",
+                  justifyContent: "center", gap: 8,
+                }}>
+                  <button
+                    onClick={() => setTermsOpen(true)}
+                    style={{
+                      background: "rgba(212,175,55,0.08)",
+                      border: "1px solid rgba(212,175,55,0.18)",
+                      borderRadius: 8,
+                      padding: "4px 12px",
+                      color: GOLD,
+                      fontFamily: "Inter, sans-serif",
+                      fontWeight: 600,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      letterSpacing: "0.01em",
+                      transition: "background 0.2s ease",
+                    }}
+                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(212,175,55,0.14)"; }}
+                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(212,175,55,0.08)"; }}
+                  >
+                    Terms of Service
+                  </button>
+                  <button
+                    onClick={() => setPrivacyOpen(true)}
+                    style={{
+                      background: "rgba(34,197,94,0.08)",
+                      border: "1px solid rgba(34,197,94,0.18)",
+                      borderRadius: 8,
+                      padding: "4px 12px",
+                      color: GREEN,
+                      fontFamily: "Inter, sans-serif",
+                      fontWeight: 600,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      letterSpacing: "0.01em",
+                      transition: "background 0.2s ease",
+                    }}
+                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(34,197,94,0.14)"; }}
+                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(34,197,94,0.08)"; }}
+                  >
+                    Privacy Policy
+                  </button>
+                </div>
+
+                {/* Branded icon row */}
+                <div style={{
+                  display: "flex", alignItems: "center",
+                  gap: 16, marginTop: 18,
+                }}>
+                  {/* MILIKI icon */}
                   <div style={{
-                    width: 36, height: 36,
-                    borderRadius: "50%",
-                    background: "rgba(255,255,255,0.12)",
-                    border: "1px solid rgba(255,255,255,0.15)",
+                    width: 40, height: 40, borderRadius: "50%",
+                    background: "rgba(255,255,255,0.10)",
+                    border: "1px solid rgba(255,255,255,0.14)",
                     display: "flex", alignItems: "center", justifyContent: "center",
+                    boxShadow: "0 0 20px rgba(212,175,55,0.15)",
                     flexShrink: 0,
                   }}>
                     <img
                       src="/miliki-icon-512.png"
                       alt="MILIKI"
-                      style={{
-                        width: 22, height: 22,
-                        borderRadius: "50%",
-                        objectFit: "contain",
-                      }}
+                      style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }}
                     />
                   </div>
 
-                  <div style={{ width: 1, height: 22, background: "rgba(255,255,255,0.15)" }} />
-
-                  {/* VTEC icon — same pill wrapper for visual parity */}
+                  {/* Gold divider */}
                   <div style={{
-                    width: 36, height: 36,
-                    borderRadius: "50%",
-                    background: "rgba(255,255,255,0.12)",
-                    border: "1px solid rgba(255,255,255,0.15)",
+                    width: 1, height: 24,
+                    background: "rgba(212,175,55,0.18)",
+                  }} />
+
+                  {/* VTEC icon */}
+                  <div style={{
+                    width: 40, height: 40, borderRadius: "50%",
+                    background: "rgba(255,255,255,0.10)",
+                    border: "1px solid rgba(255,255,255,0.14)",
                     display: "flex", alignItems: "center", justifyContent: "center",
+                    boxShadow: "0 0 20px rgba(255,255,255,0.08)",
                     flexShrink: 0,
                   }}>
                     <img
                       src="/vtec-icon-512.png"
                       alt="VTEC Business Group"
-                      style={{
-                        width: 22, height: 22,
-                        borderRadius: "50%",
-                        objectFit: "contain",
-                      }}
+                      style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }}
                     />
                   </div>
                 </div>
-                <p style={{
-                  margin: 0,
-                  fontFamily: "Inter, sans-serif",
-                  fontSize: 11,
-                  color: "rgba(255,255,255,0.28)",
-                  letterSpacing: "0.04em",
-                }}>
-                  MILIKI by VTEC Business Group
+
+                {/* Corporate name */}
+                <p style={{ margin: "10px 0 0", fontFamily: "Inter, sans-serif", fontSize: 10 }}>
+                  <span style={{ color: GOLD, fontWeight: 700, letterSpacing: "0.03em" }}>MILIKI</span>
+                  <span style={{ color: "rgba(255,255,255,0.3)", fontWeight: 400, letterSpacing: "0.04em" }}>
+                    {" "}by VTEC Business Group
+                  </span>
                 </p>
+
               </div>
             </div>
           )}
