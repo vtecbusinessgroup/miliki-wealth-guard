@@ -39,8 +39,10 @@ export const makeLabelStyle = (theme: Theme): CSSProperties => ({
 
 export const makeInputStyle = (isDay: boolean, theme: Theme): CSSProperties => ({
   width: "100%",
-  background: isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)",
-  border: `1px solid ${isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)"}`,
+  /* Light mode: bright warm beige so inputs pop clearly off the white card.
+     Night mode: classic translucent dark glass.                              */
+  background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
+  border: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}`,
   borderRadius: 12,
   padding: "13px 16px 13px 44px",
   color: theme.textPrimary,
@@ -59,14 +61,30 @@ export const makeGoldButton = (isDay: boolean, theme: Theme): CSSProperties => (
   border: "none",
   borderRadius: 14,
   padding: "15px 0",
+  /* White text on dark-gold in cream; near-black text on bright gold in night */
   color: isDay ? "#FFFFFF" : "#0A0A05",
   fontFamily: "Inter, sans-serif",
   fontWeight: 700,
   fontSize: 15,
   cursor: "pointer",
   letterSpacing: "0.02em",
-  boxShadow: `0 4px ${isDay ? "20px" : "28px"} ${theme.goldGlow}`,
+  /* Light: stronger, punchy shadow. Night: glowy, diffuse. */
+  boxShadow: isDay
+    ? "0 4px 16px rgba(139,105,20,0.25)"
+    : "0 4px 28px rgba(212,175,55,0.15)",
   transition: "opacity 0.2s ease, transform 0.15s ease",
+});
+
+/* Solid card helper — the key upgrade for light mode.
+   Replaces glassmorphism on cream, keeps glass in night. */
+export const makeCardStyle = (isDay: boolean): CSSProperties => ({
+  background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.03)",
+  backdropFilter: isDay ? "none" : "blur(12px)",
+  WebkitBackdropFilter: isDay ? "none" : "blur(12px)",
+  border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(212,175,55,0.12)"}`,
+  borderRadius: 24,
+  padding: "24px 20px",
+  boxShadow: isDay ? "0 4px 20px rgba(0,0,0,0.04)" : "none",
 });
 
 /* ─────────────────────────────────────────────
@@ -143,9 +161,12 @@ function IconInput({
   const isDay = theme.mode === "day";
   const [focused, setFocused] = useState(false);
 
-  const defaultBorder = isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)";
-  const borderColor = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
-  const shadow = focused && !invalid ? `0 0 20px ${theme.goldGlow}` : "none";
+  const defaultBorder = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)";
+  const borderColor   = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
+  const shadow        = focused && !invalid ? `0 0 0 3px ${theme.goldGlow}` : "none";
+
+  /* Icon: gold-tinted in light mode for visibility; muted grey in night */
+  const iconColor = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
 
   const dynLabel = makeLabelStyle(theme);
   const dynInput = makeInputStyle(isDay, theme);
@@ -156,7 +177,7 @@ function IconInput({
       <div style={{ position: "relative" }}>
         <span style={{
           position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
-          color: focused ? theme.gold : theme.textMuted,
+          color: iconColor,
           display: "flex", alignItems: "center",
           pointerEvents: "none", transition: "color 0.2s ease",
         }}>
@@ -187,9 +208,11 @@ function PasswordField({
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
 
-  const defaultBorder = isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)";
-  const borderColor = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
-  const shadow = focused && !invalid ? `0 0 20px ${theme.goldGlow}` : "none";
+  const defaultBorder = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)";
+  const borderColor   = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
+  const shadow        = focused && !invalid ? `0 0 0 3px ${theme.goldGlow}` : "none";
+
+  const iconColor = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
 
   const dynLabel = makeLabelStyle(theme);
   const dynInput = makeInputStyle(isDay, theme);
@@ -200,7 +223,7 @@ function PasswordField({
       <div style={{ position: "relative" }}>
         <span style={{
           position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
-          color: focused ? theme.gold : theme.textMuted,
+          color: iconColor,
           display: "flex", alignItems: "center",
           pointerEvents: "none", transition: "color 0.2s ease",
         }}>
@@ -219,7 +242,8 @@ function PasswordField({
           style={{
             position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)",
             background: "transparent", border: "none", padding: 4,
-            cursor: "pointer", color: visible ? theme.gold : theme.textMuted,
+            cursor: "pointer",
+            color: visible ? theme.gold : (isDay ? theme.goldDim : theme.textMuted),
             display: "flex", alignItems: "center", transition: "color 0.2s ease",
           }}
         >
@@ -270,16 +294,8 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const [tried, setTried]       = useState(false);
   const recordTerms = useRecordTermsAcceptance();
 
-  const glassBg     = isDay ? "rgba(0,0,0,0.03)"  : "rgba(255,255,255,0.03)";
-  const glassCard: CSSProperties = {
-    background: glassBg,
-    backdropFilter: "blur(12px)",
-    WebkitBackdropFilter: "blur(12px)",
-    border: `1px solid ${isDay ? "rgba(212,175,55,0.20)" : "rgba(212,175,55,0.12)"}`,
-    borderRadius: 24,
-    padding: "24px 20px",
-  };
-
+  /* Solid white card in light; glass in night */
+  const cardStyle = makeCardStyle(isDay);
   const dynGoldButton = makeGoldButton(isDay, theme);
 
   const submit = async () => {
@@ -308,7 +324,7 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   };
 
   return (
-    <div style={glassCard}>
+    <div style={cardStyle}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <IconInput icon={<User size={16} />} label="Full Name"
           placeholder="e.g. John Doe" value={fullName} onChange={setFullName}
@@ -349,16 +365,7 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
   const [password, setPassword] = useState("");
   const [loading, setLoading]   = useState(false);
 
-  const glassBg = isDay ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.03)";
-  const glassCard: CSSProperties = {
-    background: glassBg,
-    backdropFilter: "blur(12px)",
-    WebkitBackdropFilter: "blur(12px)",
-    border: `1px solid ${isDay ? "rgba(212,175,55,0.20)" : "rgba(212,175,55,0.12)"}`,
-    borderRadius: 24,
-    padding: "24px 20px",
-  };
-
+  const cardStyle = makeCardStyle(isDay);
   const dynGoldButton = makeGoldButton(isDay, theme);
 
   const submit = async () => {
@@ -377,7 +384,7 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
   };
 
   return (
-    <div style={glassCard}>
+    <div style={cardStyle}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <IconInput icon={<Mail size={16} />} label="Email" type="email"
           placeholder="your@email.com" value={email} onChange={setEmail} />
@@ -428,8 +435,10 @@ function TrustBadges() {
       {badges.map((b, i) => (
         <div key={i} style={{
           flex: 1,
-          background: isDay ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.03)",
-          border: `1px solid ${isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.06)"}`,
+          /* Solid white in light; glass in night */
+          background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.03)",
+          border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.06)"}`,
+          boxShadow: isDay ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
           borderRadius: 16,
           padding: "14px 8px",
           textAlign: "center",
@@ -461,25 +470,25 @@ function ValueProps() {
 
   const props = [
     {
-      icon: <BarChart2   size={20} color={GREEN}      />,
+      icon: <BarChart2  size={20} color={GREEN}      />,
       title: "Wealth Snapshot",
       desc: "Live income, spending & savings.",
       anim: "stagger1", delay: "0.18s",
     },
     {
-      icon: <Target      size={20} color={theme.gold} />,
+      icon: <Target     size={20} color={theme.gold} />,
       title: "Savings Goals",
       desc: "Milestones, progress & wins.",
       anim: "stagger2", delay: "0.26s",
     },
     {
-      icon: <Brain       size={20} color={BLUE}       />,
+      icon: <Brain      size={20} color={BLUE}       />,
       title: "MILIKI AI",
       desc: "Tailored wealth insights, always on.",
       anim: "stagger3", delay: "0.34s",
     },
     {
-      icon: <TrendingUp  size={20} color={PURPLE}     />,
+      icon: <TrendingUp size={20} color={PURPLE}     />,
       title: "Portfolio Tracker",
       desc: "Monitor every investment.",
       anim: "stagger4", delay: "0.42s",
@@ -503,8 +512,10 @@ function ValueProps() {
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {props.map((p, i) => (
           <div key={i} style={{
-            background: isDay ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.02)",
-            border: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)"}`,
+            /* Solid white card in light; glass in night */
+            background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.02)",
+            border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)"}`,
+            boxShadow: isDay ? "0 2px 8px rgba(0,0,0,0.03)" : "none",
             borderRadius: 12,
             padding: "14px 16px",
             display: "flex", alignItems: "center", gap: 14,
@@ -512,7 +523,8 @@ function ValueProps() {
           }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10, flexShrink: 0,
-              background: isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)",
+              /* Warm beige tint on white card; glass on dark */
+              background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
               {p.icon}
@@ -580,18 +592,21 @@ function BackButton({ onPress }: { onPress: () => void }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
 
-  const baseBg  = isDay ? "rgba(0,0,0,0.05)"  : "rgba(255,255,255,0.05)";
-  const hoverBg = isDay ? "rgba(0,0,0,0.09)"  : "rgba(255,255,255,0.09)";
+  /* Solid white circle in light; translucent in night */
+  const baseBg  = isDay ? "#FFFFFF"                  : "rgba(255,255,255,0.05)";
+  const hoverBg = isDay ? "rgba(255,255,255,0.85)"   : "rgba(255,255,255,0.09)";
+  const shadow  = isDay ? "0 2px 8px rgba(0,0,0,0.08)" : "none";
 
   return (
     <button
       onClick={onPress} aria-label="Back"
       style={{
-        background: baseBg, border: "none",
+        background: baseBg, border: isDay ? "1px solid rgba(0,0,0,0.06)" : "none",
         borderRadius: "50%", width: 38, height: 38,
         display: "flex", alignItems: "center", justifyContent: "center",
         cursor: "pointer", marginBottom: 16, alignSelf: "flex-start",
-        transition: "background 0.2s ease",
+        boxShadow: shadow,
+        transition: "background 0.2s ease, box-shadow 0.2s ease",
       }}
       onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = hoverBg; }}
       onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = baseBg; }}
@@ -633,21 +648,26 @@ export function AuthScreen() {
   const showHero = mode !== "otp" && mode !== "forgot";
   const showBack = mode !== "landing" && mode !== "otp" && mode !== "forgot";
 
-  /* ── Derived theme helpers for landing glass trust bar ── */
-  const dynGoldButton     = makeGoldButton(isDay, theme);
-  const glassTrustBarBg   = isDay ? "rgba(0,0,0,0.02)"         : "rgba(255,255,255,0.02)";
-  const glassTrustBarBord = isDay ? "rgba(0,0,0,0.06)"         : "rgba(255,255,255,0.04)";
-  const hairline          = isDay ? "rgba(0,0,0,0.08)"         : "rgba(255,255,255,0.05)";
-  const agreeColor        = isDay ? "rgba(0,0,0,0.35)"         : "rgba(255,255,255,0.35)";
-  const iconRingBg        = isDay ? "rgba(0,0,0,0.08)"         : "rgba(255,255,255,0.10)";
-  const iconRingBorder    = isDay ? "rgba(0,0,0,0.12)"         : "rgba(255,255,255,0.14)";
-  const goldDivider       = isDay ? "rgba(139,105,20,0.18)"    : "rgba(212,175,55,0.18)";
-  const vtecGlow          = isDay ? "rgba(0,0,0,0.06)"         : "rgba(255,255,255,0.08)";
-  const corporateBy       = isDay ? "rgba(0,0,0,0.35)"         : "rgba(255,255,255,0.30)";
+  /* ── CTA button ── */
+  const dynGoldButton = makeGoldButton(isDay, theme);
 
-  /* ── Page background: keep rich radial gradient for night ── */
+  /* ── Trust bar tokens ── */
+  /* Solid white card in light (mirrors Home's "Starter Plan Usage" card) */
+  const trustBarBg      = isDay ? "#FFFFFF"                     : "rgba(255,255,255,0.02)";
+  const trustBarBorder  = isDay ? "rgba(0,0,0,0.04)"            : "rgba(255,255,255,0.04)";
+  const trustBarShadow  = isDay ? "0 4px 20px rgba(0,0,0,0.04)" : "none";
+  const hairline        = isDay ? "rgba(0,0,0,0.06)"            : "rgba(255,255,255,0.05)";
+  const agreeColor      = isDay ? theme.textMuted               : "rgba(255,255,255,0.35)";
+  /* Icon rings: warm beige background inside white card */
+  const iconRingBg      = isDay ? "#F3EFE8"                     : "rgba(255,255,255,0.10)";
+  const iconRingBorder  = isDay ? "rgba(0,0,0,0.08)"            : "rgba(255,255,255,0.14)";
+  const goldDivider     = isDay ? "rgba(139,105,20,0.18)"       : "rgba(212,175,55,0.18)";
+  const vtecGlow        = isDay ? "rgba(0,0,0,0.06)"            : "rgba(255,255,255,0.08)";
+  const corporateBy     = isDay ? theme.textMuted               : "rgba(255,255,255,0.30)";
+
+  /* ── Page background: rich radial gradient for night, warm cream for day ── */
   const pageBg = isDay
-    ? theme.pageBg   // "#EDE0C4" warm cream
+    ? theme.pageBg   // "#EDE0C4"
     : "radial-gradient(ellipse at top center, #1A1A00 0%, #0A0A05 60%, #050505 100%)";
 
   return (
@@ -688,7 +708,7 @@ export function AuthScreen() {
               {/* CTAs — side-by-side psychological layout */}
               <div style={{ display: "flex", flexDirection: "row", gap: 10, width: "100%" }}>
 
-                {/* Primary CTA: pulseGlow + trust subtext */}
+                {/* Primary CTA */}
                 <button
                   className="cta-primary"
                   onClick={() => setTermsOpen(true)}
@@ -714,7 +734,7 @@ export function AuthScreen() {
                   </span>
                 </button>
 
-                {/* Secondary CTA: borderPulse × 2 then stops */}
+                {/* Secondary CTA */}
                 <button
                   className="cta-secondary"
                   onClick={() => changeMode("signin")}
@@ -741,16 +761,19 @@ export function AuthScreen() {
               {/* Value props */}
               <ValueProps />
 
-              {/* ── PREMIUM GLASS TRUST BAR ── */}
+              {/* ── PREMIUM TRUST BAR ── */}
+              {/* Solid white card in light (mirrors Home "Starter Plan" card);
+                  glass overlay in night (same as before)                       */}
               <div style={{
                 marginTop: 20,
                 marginBottom: 8,
                 padding: "16px 12px",
-                background: glassTrustBarBg,
-                backdropFilter: "blur(4px)",
-                WebkitBackdropFilter: "blur(4px)",
+                background: trustBarBg,
+                backdropFilter: isDay ? "none" : "blur(4px)",
+                WebkitBackdropFilter: isDay ? "none" : "blur(4px)",
                 borderRadius: 16,
-                border: `1px solid ${glassTrustBarBord}`,
+                border: `1px solid ${trustBarBorder}`,
+                boxShadow: trustBarShadow,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
