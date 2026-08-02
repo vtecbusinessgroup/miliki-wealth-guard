@@ -1,6 +1,8 @@
 import { useState, useCallback } from "react";
-import { Crown, X, Shield, FileText } from "lucide-react";
+import { X, FileText } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { useTheme } from "@/hooks/useTheme";
+import { makeGoldButton } from "@/screens/AuthScreen";
 
 // ── Structured sections for premium rendering ─────────────────
 const TERMS_SECTIONS = [
@@ -12,7 +14,7 @@ const TERMS_SECTIONS = [
   {
     number: "2",
     title: "ABOUT MILIKI",
-    content: `MILIKI is a personal wealth management application developed, owned, and operated by VTEC Business Group, a company incorporated in Kenya ("VTEC", "we", "us", "our"). MILIKI provides tools for tracking income, expenses, savings goals, budgeting, and access to regulated investment product information. MILIKI does not hold, receive, manage, or invest your money directly. All investment products accessible through MILIKI are managed exclusively by licensed third-party fund managers regulated by the Capital Markets Authority (CMA) of Kenya.`,
+    content: `MILIKI is a personal wealth management application developed, owned, and operated by VTEC Business Group, a company incorporated in Kenya ("VTEC", "we", "us", "our"). MILIKI provides tools for tracking income, expenses, savings goals, budgeting, and a Wealth Projector for simulation. MILIKI connects users to CMA-regulated investment partners for Money Market Funds and I-REITs, but does not hold, receive, manage, or invest your money directly. All investment products accessible through MILIKI are managed exclusively by licensed third-party fund managers regulated by the Capital Markets Authority (CMA) of Kenya.`,
   },
   {
     number: "3",
@@ -37,12 +39,12 @@ const TERMS_SECTIONS = [
   {
     number: "7",
     title: "SUBSCRIPTION PLANS AND PAYMENTS",
-    content: `MILIKI offers the following plans:\n• Starter (Free) — Core budgeting and goal tracking features\n• Premium (KES 199/month) — M-Pesa Auto-Sync, advanced analytics\n• Pro (KES 399/month) — Full feature access, priority support\n\nSubscriptions are billed monthly via M-Pesa. Plans renew automatically unless cancelled at least 24 hours before the renewal date. Refunds for unused subscription periods are processed within 7 business days upon written request to support@vtecgroup.co.ke.`,
+    content: `MILIKI offers the following subscription plans:\n\n• Starter (Free — forever): 20 monthly transactions, 2 active savings goals, Basic Wealth Projector, Financial Health Score (view only), and 1 daily wealth tip.\n\n• Wealth Builder (KES 249/month): Everything in Starter, plus 50 monthly transactions, 5 active goals, Advanced Wealth Projector (5-year horizons), Goal Investing, and WhatsApp reminders.\n\n• Financial Free (KES 499/month): Everything in Wealth Builder, plus Unlimited goals & transactions, MILIKI AI personal wealth advisor, Full Portfolio Tracker, Multi-currency portfolio, Family Account, Priority Support, Quarterly IMA courses, Annual Financial Review, Monthly Health Report, and 10-year Advanced Wealth Projector.\n\nTrial Policy: New users are eligible for a 14-day Premium Trial of the Financial Free plan with full feature access. No credit card is required to start the trial. Upon expiry, the account automatically reverts to the Starter plan, though all user data is preserved.\n\nPaid subscriptions are billed monthly. Plans renew automatically unless cancelled at least 24 hours before the renewal date. Refunds for unused subscription periods are processed within 7 business days upon written request to support@vtecgroup.co.ke.`,
   },
   {
     number: "8",
     title: "MILIKI AI (ARTIFICIAL INTELLIGENCE FEATURES)",
-    content: `MILIKI AI ("MILIKI AI") is an AI-powered financial analysis tool integrated into the App. MILIKI AI generates insights, projections, and suggestions based on your financial data. These outputs are automated estimates and do not constitute professional financial, legal, or tax advice. MILIKI AI may produce inaccurate results. Always exercise independent judgment and consult a licensed financial advisor for significant financial decisions.`,
+    content: `MILIKI AI is an AI-powered financial intelligence engine integrated into the App, utilizing Google's Generative AI. MILIKI AI provides personalized insights, cashflow diagnostics, goal intelligence, and wealth forecasting based on your live financial data. These outputs are automated estimates and do not constitute professional financial, legal, or tax advice. MILIKI AI may produce inaccurate results. Always exercise independent judgment and consult a licensed financial advisor for significant financial decisions.`,
   },
   {
     number: "9",
@@ -95,14 +97,57 @@ export function TermsModal({
   const [checked, setChecked] = useState(false);
   const toggleChecked = useCallback(() => setChecked((c) => !c), []);
 
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   if (!open) return null;
+
+  // ── Derived tokens ────────────────────────────────────────────
+  const modalBg         = isDay ? "#FFFFFF" : "#0F0F0F";
+  const overlayBg       = isDay ? "rgba(0,0,0,0.65)" : "rgba(0,0,0,0.8)";
+  const topBorder       = `1px solid ${isDay ? theme.goldDim : "rgba(212,175,55,0.25)"}`;
+  const headerDivider   = `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(212,175,55,0.1)"}`;
+
+  const closeBg         = isDay ? "rgba(0,0,0,0.05)" : "#1A1A1A";
+  const closeBorder     = isDay ? "1px solid rgba(0,0,0,0.08)" : "1px solid #2A2A2A";
+  const closeIconColor  = isDay ? theme.textMuted : "#555555";
+
+  const iconRingBg      = isDay ? "rgba(0,0,0,0.04)" : "rgba(212,175,55,0.1)";
+  const iconRingBorder  = isDay ? "rgba(0,0,0,0.08)" : "rgba(212,175,55,0.2)";
+  const numberColor     = isDay ? theme.textMuted : "#D4AF37";
+
+  const sectionTitleColor = theme.gold;
+  const bodyTextColor     = theme.textSecondary;
+
+  const privacyBannerBg     = isDay ? "rgba(0,0,0,0.03)" : "rgba(212,175,55,0.05)";
+  const privacyBannerBorder = isDay ? "rgba(0,0,0,0.07)" : "rgba(212,175,55,0.15)";
+
+  const checkboxUncheckedBg     = isDay ? "rgba(0,0,0,0.02)" : "#1A1A1A";
+  const checkboxUncheckedBorder = isDay ? "1px solid rgba(0,0,0,0.08)" : "1px solid #2A2A2A";
+  const checkboxCheckedBg       = isDay ? "rgba(139,105,20,0.06)" : "rgba(212,175,55,0.06)";
+  const checkboxCheckedBorder   = isDay ? `1px solid ${theme.goldDim}` : "1px solid rgba(212,175,55,0.3)";
+  const checkboxTickBorder      = isDay ? `1px solid ${theme.gold}` : "1px solid #D4AF37";
+  const checkboxTickUnchecked   = isDay ? "rgba(0,0,0,0.15)" : "#3A3A3A";
+
+  const declineBorder = isDay ? "1px solid rgba(0,0,0,0.08)" : "1px solid #222222";
+  const declineColor  = isDay ? theme.textMuted : "#555555";
+
+  const goldBtn = {
+    ...makeGoldButton(isDay, theme),
+    height: 52,
+    fontSize: 14,
+    opacity: checked ? 1 : 0.35,
+    cursor: checked ? "pointer" : "not-allowed",
+    transition: "opacity 200ms ease",
+    touchAction: "manipulation" as const,
+  };
 
   return (
     <div
       onClick={onDecline}
       style={{
         position: "fixed", inset: 0,
-        background: "rgba(0,0,0,0.75)",
+        background: overlayBg,
         zIndex: 120,
         display: "flex", alignItems: "flex-end", justifyContent: "center",
         animation: "soft-fade-in 0.2s ease-out",
@@ -112,9 +157,9 @@ export function TermsModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%", maxWidth: 430,
-          background: "#0F0F0F",
+          background: modalBg,
           borderTopLeftRadius: 24, borderTopRightRadius: 24,
-          borderTop: "1px solid rgba(212,175,55,0.25)",
+          borderTop: topBorder,
           padding: "0 0 24px 0",
           maxHeight: "90vh",
           display: "flex", flexDirection: "column",
@@ -126,36 +171,36 @@ export function TermsModal({
         <div style={{
           display: "flex", flexDirection: "column", alignItems: "center",
           padding: "24px 20px 16px",
-          borderBottom: "1px solid rgba(212,175,55,0.1)",
+          borderBottom: headerDivider,
           position: "relative",
         }}>
           <button
             onClick={onDecline}
             style={{
               position: "absolute", top: 16, right: 16,
-              background: "#1A1A1A", border: "1px solid #2A2A2A",
+              background: closeBg, border: closeBorder,
               borderRadius: "50%", width: 32, height: 32,
               display: "flex", alignItems: "center", justifyContent: "center",
               cursor: "pointer",
             }}
           >
-            <X size={16} color="#555555" />
+            <X size={16} color={closeIconColor} />
           </button>
 
           <div style={{
             width: 48, height: 48, borderRadius: "50%",
-            background: "linear-gradient(135deg, rgba(212,175,55,0.15), rgba(212,175,55,0.05))",
-            border: "1px solid rgba(212,175,55,0.25)",
+            background: isDay ? "rgba(139,105,20,0.08)" : "rgba(212,175,55,0.1)",
+            border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}`,
             display: "flex", alignItems: "center", justifyContent: "center",
             marginBottom: 12,
           }}>
-            <FileText size={22} color="#D4AF37" strokeWidth={1.5} />
+            <FileText size={22} color={theme.gold} strokeWidth={1.5} />
           </div>
 
-          <h2 className="font-display" style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 700 }}>
+          <h2 className="font-display" style={{ fontSize: 22, color: theme.textPrimary, fontWeight: 700 }}>
             Terms of Service
           </h2>
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 4 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 4 }}>
             MILIKI by VTEC Business Group · Last updated June 2026
           </p>
         </div>
@@ -173,21 +218,21 @@ export function TermsModal({
               }}>
                 <div style={{
                   width: 24, height: 24, borderRadius: "50%",
-                  background: "rgba(212,175,55,0.1)",
-                  border: "1px solid rgba(212,175,55,0.2)",
+                  background: iconRingBg,
+                  border: `1px solid ${iconRingBorder}`,
                   display: "flex", alignItems: "center", justifyContent: "center",
                   flexShrink: 0,
                 }}>
-                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 700 }}>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: numberColor, fontWeight: 700 }}>
                     {section.number}
                   </span>
                 </div>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 700, letterSpacing: 1 }}>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: sectionTitleColor, fontWeight: 700, letterSpacing: 1 }}>
                   {section.title}
                 </p>
               </div>
               <p style={{
-                fontFamily: "Inter", fontSize: 12, color: "#C0C0C0",
+                fontFamily: "Inter", fontSize: 12, color: bodyTextColor,
                 lineHeight: 1.75, whiteSpace: "pre-line",
                 paddingLeft: 34,
               }}>
@@ -199,17 +244,17 @@ export function TermsModal({
           {/* Privacy policy link */}
           {onOpenPrivacy && (
             <div style={{
-              background: "rgba(212,175,55,0.05)",
-              border: "1px solid rgba(212,175,55,0.15)",
+              background: privacyBannerBg,
+              border: `1px solid ${privacyBannerBorder}`,
               borderRadius: 12, padding: "12px 14px", marginTop: 8,
             }}>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>
                 By accepting these Terms, you also agree to our{" "}
                 <button
                   onClick={onOpenPrivacy}
                   style={{
                     background: "none", border: "none", padding: 0,
-                    fontFamily: "Inter", fontSize: 12, color: "#D4AF37",
+                    fontFamily: "Inter", fontSize: 12, color: theme.gold,
                     fontWeight: 600, cursor: "pointer", textDecoration: "underline",
                     textUnderlineOffset: 3,
                   }}
@@ -237,8 +282,8 @@ export function TermsModal({
               display: "flex", alignItems: "flex-start", gap: 10,
               cursor: "pointer", marginBottom: 14,
               padding: "10px 12px",
-              background: checked ? "rgba(212,175,55,0.06)" : "#1A1A1A",
-              border: checked ? "1px solid rgba(212,175,55,0.3)" : "1px solid #2A2A2A",
+              background: checked ? checkboxCheckedBg : checkboxUncheckedBg,
+              border: checked ? checkboxCheckedBorder : checkboxUncheckedBorder,
               borderRadius: 12,
               transition: "all 0.2s ease",
               touchAction: "manipulation",
@@ -248,19 +293,21 @@ export function TermsModal({
           >
             <span style={{
               width: 20, height: 20, flexShrink: 0, borderRadius: 6,
-              border: checked ? "1px solid #D4AF37" : "1px solid #3A3A3A",
-              background: checked ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent",
+              border: checked ? checkboxTickBorder : `1px solid ${checkboxTickUnchecked}`,
+              background: checked
+                ? (isDay ? "linear-gradient(135deg, #A8860C, #8B6914)" : "linear-gradient(135deg, #D4AF37, #A8860C)")
+                : "transparent",
               display: "flex", alignItems: "center", justifyContent: "center",
-              color: "#0A0A0A", fontSize: 12, fontWeight: 700, marginTop: 1,
+              color: isDay ? "#FFFFFF" : "#0A0A0A", fontSize: 12, fontWeight: 700, marginTop: 1,
               transition: "background 120ms ease, border-color 120ms ease",
             }}>
               {checked ? "✓" : ""}
             </span>
-            <span style={{ fontFamily: "Inter", fontSize: 12, color: "#FFFFFF", lineHeight: 1.5 }}>
+            <span style={{ fontFamily: "Inter", fontSize: 12, color: isDay ? theme.textPrimary : "#FFFFFF", lineHeight: 1.5 }}>
               I have read and agree to the{" "}
-              <span style={{ color: "#D4AF37", fontWeight: 600 }}>Terms of Service</span>
+              <span style={{ color: theme.gold, fontWeight: 600 }}>Terms of Service</span>
               {" "}and{" "}
-              <span style={{ color: "#D4AF37", fontWeight: 600 }}>Privacy Policy</span>
+              <span style={{ color: theme.gold, fontWeight: 600 }}>Privacy Policy</span>
             </span>
           </div>
 
@@ -273,15 +320,7 @@ export function TermsModal({
               onAccept();
             }}
             disabled={!checked}
-            style={{
-              width: "100%", height: 52, borderRadius: 14,
-              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-              color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 14,
-              border: "none", opacity: checked ? 1 : 0.35,
-              cursor: checked ? "pointer" : "not-allowed",
-              transition: "opacity 200ms ease",
-              touchAction: "manipulation",
-            }}
+            style={goldBtn}
           >
             Accept & Continue
           </button>
@@ -289,8 +328,8 @@ export function TermsModal({
             onClick={onDecline}
             style={{
               width: "100%", height: 44, borderRadius: 12,
-              background: "transparent", border: "1px solid #222222",
-              color: "#555555", fontFamily: "Inter", fontWeight: 600,
+              background: "transparent", border: declineBorder,
+              color: declineColor, fontFamily: "Inter", fontWeight: 600,
               fontSize: 13, marginTop: 8, cursor: "pointer",
               touchAction: "manipulation",
             }}
