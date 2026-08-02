@@ -14,9 +14,9 @@
  * ─────────────────────────────────────────────────────────────────
  */
 
-import { X, Target, Crown, Sparkles, ChevronRight } from "lucide-react";
+import { X, Crown, Sparkles, ChevronRight, TrendingUp } from "lucide-react";
 
-type UpgradeReason = "goal_limit" | "tx_limit";
+type UpgradeReason = "goal_limit" | "tx_limit" | "projection_limit";
 
 interface UpgradeModalProps {
   open: boolean;
@@ -31,28 +31,38 @@ interface TierInfo {
   name: string;
   goals: string;
   tx: string;
+  projection: string;
   color: string;
 }
 
 const TIERS: TierInfo[] = [
-  { name: "Starter",        goals: "2 goals",       tx: "20/mo",  color: "#888888" },
-  { name: "Wealth Builder", goals: "5 goals",       tx: "50/mo",  color: "#C09040" },
-  { name: "Financial Free", goals: "Unlimited",     tx: "Unlimited", color: "#D4AF37" },
+  { name: "Starter",        goals: "2 goals",   tx: "20/mo",      projection: "1 Year",    color: "#888888" },
+  { name: "Wealth Builder", goals: "5 goals",   tx: "50/mo",      projection: "5 Years",   color: "#C09040" },
+  { name: "Financial Free", goals: "Unlimited", tx: "Unlimited",  projection: "10 Years",  color: "#D4AF37" },
 ];
 
 const COPY: Record<UpgradeReason, {
   title: (nextTier: string) => string;
-  body: (used: number, nextGoals: string) => string;
+  body: (used: number, nextMetric: string) => string;
+  icon: React.ReactNode;
 }> = {
   goal_limit: {
     title: (next) => `You've earned ${next}.`,
     body: (used, nextGoals) =>
       `You've maxed out your active goal slots — a sign you're serious about building wealth. Unlock ${nextGoals} active goals and keep your momentum going.`,
+    icon: <Sparkles size={22} color="#0A0A0A" />,
   },
   tx_limit: {
     title: (next) => `You've earned ${next}.`,
-    body: (used, next) =>
+    body: (used, _) =>
       `You've logged ${used} transactions this month — your spending visibility is maxed out at your current plan. Unlock more and never lose sight of a shilling.`,
+    icon: <Sparkles size={22} color="#0A0A0A" />,
+  },
+  projection_limit: {
+    title: (_next) => "Unlock Your Full Financial Future.",
+    body: (_used, nextProjection) =>
+      `You've hit your Projection Horizon limit. See ${nextProjection} into the future by upgrading — because wealth is built by those who plan furthest ahead.`,
+    icon: <TrendingUp size={22} color="#0A0A0A" />,
   },
 };
 
@@ -61,11 +71,18 @@ export function UpgradeModal({
 }: UpgradeModalProps) {
   if (!open) return null;
 
-  const currentIdx  = currentPlan === "wealth_builder" ? 1 : 0;
-  const nextTier    = TIERS[currentIdx + 1] ?? TIERS[2];
+  // For projection_limit, always target Financial Free regardless of current plan
+  const currentIdx = reason === "projection_limit"
+    ? (currentPlan === "wealth_builder" ? 1 : 0)
+    : (currentPlan === "wealth_builder" ? 1 : 0);
+  const nextTierIdx = reason === "projection_limit" ? 2 : Math.min(currentIdx + 1, 2);
+  const nextTier    = TIERS[nextTierIdx];
   const copy        = COPY[reason];
   const title       = copy.title(nextTier.name);
-  const body        = copy.body(usedCount, nextTier.goals);
+  const body        = copy.body(
+    usedCount,
+    reason === "projection_limit" ? nextTier.projection : reason === "goal_limit" ? nextTier.goals : nextTier.tx
+  );
 
   return (
     <div
@@ -111,7 +128,7 @@ export function UpgradeModal({
           marginBottom: 16,
           boxShadow: "0 4px 20px rgba(212,175,55,0.3)",
         }}>
-          <Sparkles size={22} color="#0A0A0A" />
+          {copy.icon}
         </div>
 
         {/* Title */}
@@ -134,9 +151,12 @@ export function UpgradeModal({
           gap: 8, marginBottom: 20,
         }}>
           {TIERS.map((tier, i) => {
-            const isCurrent  = i === currentIdx;
-            const isNext     = i === currentIdx + 1;
-            const isLocked   = i > currentIdx + 1;
+            const isCurrent = i === currentIdx;
+            const isNext    = i === nextTierIdx;
+            const isLocked  = reason === "projection_limit" ? i > nextTierIdx : i > currentIdx + 1;
+            const metric    = reason === "goal_limit"       ? tier.goals
+                            : reason === "tx_limit"         ? tier.tx
+                            : tier.projection;
             return (
               <div
                 key={tier.name}
@@ -149,7 +169,7 @@ export function UpgradeModal({
                     : "rgba(255,255,255,0.02)",
                   border: isNext
                     ? "1px solid rgba(212,175,55,0.4)"
-                    : `1px solid rgba(255,255,255,0.06)`,
+                    : "1px solid rgba(255,255,255,0.06)",
                   opacity: isLocked ? 0.35 : 1,
                 }}
               >
@@ -163,7 +183,7 @@ export function UpgradeModal({
                   fontFamily: "Inter", fontSize: 11, fontWeight: 700,
                   color: isNext ? "#D4AF37" : "#FFFFFF", marginBottom: 2,
                 }}>
-                  {reason === "goal_limit" ? tier.goals : tier.tx}
+                  {metric}
                 </p>
                 {isCurrent && (
                   <span style={{
@@ -177,7 +197,7 @@ export function UpgradeModal({
                     fontFamily: "Inter", fontSize: 8, color: "#D4AF37",
                     background: "rgba(212,175,55,0.12)",
                     borderRadius: 999, padding: "1px 6px",
-                  }}>NEXT</span>
+                  }}>UNLOCK</span>
                 )}
               </div>
             );
