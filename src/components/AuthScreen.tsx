@@ -696,6 +696,49 @@ export function AuthScreen() {
                   </button>
                 </div>
               </div>
+
+              {/* Corporate trust footer */}
+              <div style={{
+                marginTop: 24,
+                marginBottom: 8,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 8,
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <img
+                    src="/miliki-icon-512.png"
+                    alt="MILIKI"
+                    style={{
+                      width: 28, height: 28,
+                      borderRadius: "50%",
+                      objectFit: "contain",
+                      opacity: 0.75,
+                    }}
+                  />
+                  <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+                  <img
+                    src="/vtec-icon-512.png"
+                    alt="VTEC Business Group"
+                    style={{
+                      width: 28, height: 28,
+                      borderRadius: "50%",
+                      objectFit: "contain",
+                      opacity: 0.75,
+                    }}
+                  />
+                </div>
+                <p style={{
+                  margin: 0,
+                  fontFamily: "Inter, sans-serif",
+                  fontSize: 11,
+                  color: "rgba(255,255,255,0.28)",
+                  letterSpacing: "0.04em",
+                }}>
+                  MILIKI by VTEC Business Group
+                </p>
+              </div>
             </div>
           )}
 
