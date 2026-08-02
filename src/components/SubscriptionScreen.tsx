@@ -31,6 +31,42 @@ export const PLAN_MAX_RANK: Record<string, string> = {
   financial_free: "Financial Free",
 };
 
+// ── MILIKI AI per-plan limits ────────────────────────────────────
+// Shared with chat.ts / send-report.ts — single source of truth.
+export const PLAN_AI_LIMITS: Record<string, {
+  milikiAiMessages: number | null;   // null = unlimited
+  goalLimit:        number | null;
+  txLimit:          number | null;
+  forecastYears:    number;
+  emailReports:     boolean;
+  portfolioTracking: boolean;
+}> = {
+  starter: {
+    milikiAiMessages:  10,
+    goalLimit:          2,
+    txLimit:           20,
+    forecastYears:      1,
+    emailReports:      false,
+    portfolioTracking: false,
+  },
+  wealth_builder: {
+    milikiAiMessages:  50,
+    goalLimit:          5,
+    txLimit:           50,
+    forecastYears:      5,
+    emailReports:      false,
+    portfolioTracking: false,
+  },
+  financial_free: {
+    milikiAiMessages:  null,   // unlimited
+    goalLimit:         null,
+    txLimit:           null,
+    forecastYears:     10,
+    emailReports:      true,
+    portfolioTracking: true,
+  },
+};
+
 // ── Tier accent colours ────────────────────────────────────────
 const TIER_COLORS: Record<string, string> = {
   starter:        "#888888",
@@ -271,18 +307,19 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
 
       <Feature ok text="Track up to 20 transactions/month" />
       <Feature ok text="2 active savings goals" />
-      <Feature ok text="Monthly budget tracker with category limits" />
-      <Feature ok text="MILIKI Wealth Score (view only)" />
-      <Feature ok text="Daily AI wealth tip" />
+      <Feature ok text="Monthly budget tracker (Food, Transport, etc.)" />
+      <Feature ok text="MILIKI Wealth Score — view only (no breakdown)" />
       <Feature ok text="7-day cash flow chart" />
-      <Feature ok text="Wealth Projector — 1-year horizon" />
-      <Feature ok text="Monthly PDF financial report (basic)" />
+      <Feature ok text="Wealth Projector — 1-year horizon only" />
+      <Feature ok text="Basic monthly PDF report" />
       <Feature ok text="MILIKI Rank: Starter" />
+      <Feature ok text="MILIKI AI — 10 messages/month (preview)" />
+      <Feature ok={false} text="MILIKI AI unlimited chat advisor" />
+      <Feature ok={false} text="Full Wealth Score breakdown (all 6 axes)" />
+      <Feature ok={false} text="5-year & 10-year wealth projections" />
+      <Feature ok={false} text="Budget category spending alerts" />
+      <Feature ok={false} text="AI-powered email wealth reports" />
       <Feature ok={false} text="Unlimited goals & transactions" />
-      <Feature ok={false} text="Full Wealth Score breakdown" />
-      <Feature ok={false} text="5 & 10-year projections" />
-      <Feature ok={false} text="MILIKI AI chat advisor" />
-      <Feature ok={false} text="Full monthly PDF report (all sections)" />
 
       <button
         disabled
@@ -359,10 +396,15 @@ function WealthBuilderCard({
       <Feature ok text="Wealth Projector — 5-year horizon"                        accent={accent} />
       <Feature ok text="Full Wealth Score breakdown (all 6 axes)"                 accent={accent} />
       <Feature ok text="Full monthly PDF report (all sections)"                   accent={accent} />
+      <Feature ok text="MILIKI AI — 50 messages/month + wealth context"           accent={accent} />
+      <Feature ok text="MILIKI AI transaction limit warnings & nudges"             accent={accent} />
+      <Feature ok text="Budget category over-spend alerts"                        accent={accent} />
       <Feature ok text="MILIKI Rank: Wealth Builder"                              accent={accent} />
       <Feature ok={false} text="Unlimited goals & transactions" />
-      <Feature ok={false} text="10-year projections" />
-      <Feature ok={false} text="MILIKI AI chat advisor" />
+      <Feature ok={false} text="10-year wealth projections" />
+      <Feature ok={false} text="MILIKI AI unlimited messages" />
+      <Feature ok={false} text="AI-powered email wealth reports" />
+      <Feature ok={false} text="Portfolio tracking via MILIKI AI" />
 
       <button
         onClick={() => !isCurrent && onSelect(price)}
@@ -464,22 +506,25 @@ function FinancialFreeCard({
           borderRadius: 10, padding: "10px 14px", marginTop: 14,
         }}>
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#E8C96A", lineHeight: 1.6, fontWeight: 500 }}>
-            Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — adds MILIKI AI, unlimited goals & transactions, 10-year projections, and the full report suite.
+            Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — unlocks unlimited MILIKI AI, 10-year projections, AI email reports, and zero caps on goals or transactions.
           </p>
         </div>
 
         <div style={{ height: 1, background: `${accent}35`, margin: "18px 0" }} />
 
         {/* All Feature rows pass onDark=true — text always white-spectrum */}
-        <Feature ok text="Everything in Wealth Builder"                            accent={accent} onDark />
-        <Feature ok text="Unlimited active goals — no caps, ever"                  accent={accent} onDark />
-        <Feature ok text="Unlimited transactions — full financial clarity"          accent={accent} onDark />
-        <Feature ok text="Wealth Projector — 10-year horizon"                      accent={accent} onDark />
-        <Feature ok text="MILIKI AI chat advisor — always on"                      accent={accent} onDark />
-        <Feature ok text="Full Wealth Score breakdown + improvement tips"           accent={accent} onDark />
-        <Feature ok text="Full monthly PDF report (all 5 sections)"                accent={accent} onDark />
-        <Feature ok text="Looming-loss trial alerts & upgrade nudges"              accent={accent} onDark />
-        <Feature ok text="MILIKI Rank: Financial Free (Elite)"                     accent={accent} onDark />
+        <Feature ok text="Everything in Wealth Builder"                                         accent={accent} onDark />
+        <Feature ok text="Unlimited active goals — no caps, ever"                               accent={accent} onDark />
+        <Feature ok text="Unlimited transactions — full financial clarity"                       accent={accent} onDark />
+        <Feature ok text="Wealth Projector — full 10-year horizon"                              accent={accent} onDark />
+        <Feature ok text="MILIKI AI — unlimited messages, always on"                            accent={accent} onDark />
+        <Feature ok text="MILIKI AI knows your plan, goals, budgets & wealth score"             accent={accent} onDark />
+        <Feature ok text="MILIKI AI portfolio tracking & NSE scenario planning"                 accent={accent} onDark />
+        <Feature ok text="AI-powered email wealth reports (reports@vtecgroup.co.ke)"            accent={accent} onDark />
+        <Feature ok text="Full Wealth Score breakdown + AI improvement roadmap"                 accent={accent} onDark />
+        <Feature ok text="Full monthly PDF report (all 5 sections)"                             accent={accent} onDark />
+        <Feature ok text="MILIKI AI proactive alerts — over-budget, low savings, goal drift"    accent={accent} onDark />
+        <Feature ok text="MILIKI Rank: Financial Free (Elite)"                                  accent={accent} onDark />
 
         <button
           onClick={() => !isCurrent && onSelect(price)}
@@ -530,7 +575,7 @@ function TrustSection() {
         color: subColor, lineHeight: 1.6,
         marginTop: 12, maxWidth: 280,
       }}>
-        Payments processed securely via M-Pesa. Cancel your subscription at any time.
+        Payments processed securely via M-Pesa. Cancel any time. MILIKI AI features activate the moment your plan is confirmed.
       </p>
     </div>
   );
@@ -778,7 +823,7 @@ function PremiumCheckoutModal({
         <div className="mt-4 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-start gap-2.5">
           <AlertCircle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
           <p className="text-[11px] text-gray-300 leading-relaxed">
-            We are continuing our rollout integration from the Google Play Store and secure merchant APIs. Live automated billing unlocks soon!
+            Secure billing via M-Pesa, Airtel Money, and cards is rolling out now. Once live, your plan upgrades instantly — unlocking MILIKI AI, extended projections, and email reports.
           </p>
         </div>
       </div>
