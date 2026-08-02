@@ -1,0 +1,609 @@
+import { Fragment, useState, useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
+  Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut,
+  Crown, Sun, Moon, Flame, Sparkles, Gift, Timer, Zap,
+} from "lucide-react";
+import { BottomNav } from "./BottomNav";
+import { supabase } from "@/integrations/supabase/client";
+import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { notify } from "@/lib/notify";
+import { EditProfileModal } from "./modals/EditProfileModal";
+import {
+  NotificationsModal, SecurityModal, ConnectedAccountsModal,
+  EducationModal, HelpModal, AboutModal,
+} from "./modals/SettingsModals";
+import { BiometricEnroll } from "./auth/BiometricEnroll";
+import { useTheme, useThemeControls } from "@/hooks/useTheme";
+import {
+  BRAND_GOLD, PLAN_RANK_MAP,
+  CelebrationModal, consumePendingCelebration,
+} from "./SubscriptionScreen";
+import { APP_VERSION } from "@/lib/version";
+import { useSubscription } from "@/hooks/useSubscription";
+
+// ── Rank ladder ────────────────────────────────────────────────────
+const ALL_RANKS = ["Starter", "Wealth Builder", "Financial Free"];
+
+const PLAN_LABEL: Record<string, string> = {
+  starter:        "Starter Plan",
+  wealth_builder: "Wealth Builder Plan",
+  financial_free: "Financial Free Plan",
+};
+
+const PLAN_COLOR: Record<string, string> = {
+  starter:        "#C0A868",
+  wealth_builder: "#C09040",
+  financial_free: "#D4AF37",
+};
+
+// ── Rank progress config ───────────────────────────────────────────
+// For Starter: progress is driven by plan usage (goals + tx), not a hard metric
+const RANK_REQUIREMENTS: Record<string, { label: string; metric: string; target: number }> = {
+  "Starter":       { label: "Progress to Wealth Builder", metric: "usage",   target: 100   },
+  "Wealth Builder":{ label: "Progress to Financial Free",  metric: "savings", target: 50000 },
+  "Financial Free":{ label: "Financial Free (Max Rank)",   metric: "none",    target: 1     },
+};
+
+const RANK_DESC: Record<string, string> = {
+  "Starter":        "Begin your wealth journey. Add your first goal to level up.",
+  "Wealth Builder": "You're building real momentum. Save KES 50,000 to reach Financial Free.",
+  "Financial Free": "You've reached the highest MILIKI rank. Keep compounding.",
+};
+
+const STATUS_COPY: Record<string, { tag: string; note: string; shimmer: boolean }> = {
+  starter:        { tag: "MEMBER",                   note: "Building your wealth foundation.",              shimmer: false },
+  wealth_builder: { tag: "WEALTH BUILDER MEMBER",    note: "Recognized for consistent, disciplined saving.", shimmer: false },
+  financial_free: { tag: "FINANCIAL FREE · ELITE",   note: "MILIKI's highest rank. Elite status, held.",    shimmer: true  },
+  trial:          { tag: "PREMIUM TRIAL",             note: "Explore every MILIKI feature for 14 days.",    shimmer: true  },
+};
+
+type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about";
+type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
+
+const SETTINGS: SettingItem[] = [
+  { icon: Crown,      label: "Subscription & Billing", to: "/subscription"      },
+  { icon: Bell,       label: "Notifications",          modal: "notifications"   },
+  { icon: Lock,       label: "Security & Privacy",     modal: "security"        },
+  { icon: Smartphone, label: "Connected Accounts",     modal: "connected"       },
+  { icon: BookOpen,   label: "Financial Education",    badge: "IMA", modal: "education" },
+  { icon: HelpCircle, label: "Help & Support",         modal: "help"            },
+  { icon: Info,       label: "About MILIKI",           modal: "about"           },
+];
+
+const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
+
+function formatJoinDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return "2025";
+  try { return new Date(dateStr).toLocaleString("en-US", { month: "long", year: "numeric" }); }
+  catch { return "2025"; }
+}
+
+// ── Theme toggle ───────────────────────────────────────────────────
+function ThemeToggleRow() {
+  const { theme, setMode } = useThemeControls();
+  const isDay = theme.mode === "day";
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid #1A1A1A", background: "transparent" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {isDay ? <Sun size={16} color="#D4AF37" /> : <Moon size={16} color="#D4AF37" />}
+        <div>
+          <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", display: "block" }}>Appearance</span>
+          <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 1, display: "block" }}>{isDay ? "Light theme active" : "Dark theme active"}</span>
+        </div>
+      </div>
+      <div style={{ display: "flex", background: "#1A1A1A", border: "1px solid #2A2A2A", borderRadius: 10, padding: 3, gap: 2 }}>
+        <button onClick={() => setMode("day")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: isDay ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent", cursor: "pointer" }}>
+          <Sun size={12} color={isDay ? "#0A0A0A" : "#555"} />
+          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#0A0A0A" : "#555" }}>Light</span>
+        </button>
+        <button onClick={() => setMode("night")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: !isDay ? "linear-gradient(135deg, #2A2A2A, #1A1A1A)" : "transparent", cursor: "pointer" }}>
+          <Moon size={12} color={!isDay ? "#D4AF37" : "#555"} />
+          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: !isDay ? "#D4AF37" : "#555" }}>Dark</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Streak calculator ──────────────────────────────────────────────
+function useStreak(transactions: any[]) {
+  const [streak, setStreak] = useState(0);
+  useEffect(() => {
+    if (transactions.length === 0) { setStreak(0); return; }
+    const days = [...new Set(transactions.map((t) => t.date?.slice(0, 10)).filter(Boolean))].sort().reverse();
+    if (days.length === 0) { setStreak(0); return; }
+    const today     = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    if (days[0] !== today && days[0] !== yesterday) { setStreak(0); return; }
+    let count = 1;
+    for (let i = 1; i < days.length; i++) {
+      const prev = new Date(days[i - 1]);
+      const curr = new Date(days[i]);
+      if (Math.round((prev.getTime() - curr.getTime()) / 86400000) === 1) count++;
+      else break;
+    }
+    setStreak(count);
+  }, [transactions]);
+  return streak;
+}
+
+// ── NEW: TrialStatusCard ───────────────────────────────────────────
+// Shown instead of the regular MILIKI Status card while trial is active
+function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
+  daysLeft: number; insightValue: string; joinDate: string; onUpgrade: () => void;
+}) {
+  const urgencyColor = daysLeft <= 2 ? "#EF4444" : daysLeft <= 5 ? "#F59E0B" : "#D4AF37";
+  const pct = Math.max(0, Math.round((daysLeft / 14) * 100));
+  return (
+    <div className="px-5" style={{ marginTop: 16 }}>
+      <style>{`@keyframes trial-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
+      <div style={{ position: "relative", overflow: "hidden", background: "linear-gradient(150deg, #1A1000, #0A0A0A)", border: `1px solid ${urgencyColor}55`, borderRadius: 18, padding: "18px 20px", boxShadow: `0 0 24px ${urgencyColor}18` }}>
+        {/* shimmer */}
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+          <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${urgencyColor}22, transparent)`, animation: "trial-card-shimmer 3.2s ease-in-out infinite" }} />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <Gift size={14} color={urgencyColor} />
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>MILIKI STATUS</span>
+          </div>
+          <span style={{ fontFamily: "Inter", fontSize: 9, color: urgencyColor, letterSpacing: 1 }}>{joinDate}</span>
+        </div>
+
+        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: urgencyColor, marginTop: 10, letterSpacing: 0.5 }}>
+          14-DAY PREMIUM TRIAL
+        </p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
+          You've unlocked <span style={{ color: "#22C55E", fontWeight: 700 }}>{insightValue}</span> in financial insights.
+        </p>
+
+        {/* Countdown bar */}
+        <div style={{ marginTop: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>
+              {daysLeft === 0 ? "Trial ended" : daysLeft === 1 ? "Last day" : `${daysLeft} days remaining`}
+            </span>
+            <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: urgencyColor }}>{pct}%</span>
+          </div>
+          <div style={{ height: 4, background: "#2A2A2A", borderRadius: 99, overflow: "hidden" }}>
+            <div style={{ width: `${pct}%`, height: "100%", background: `linear-gradient(90deg, ${urgencyColor}, ${urgencyColor}AA)`, borderRadius: 99, transition: "width 0.8s ease" }} />
+          </div>
+        </div>
+
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", marginTop: 10, lineHeight: 1.5 }}>
+          Expires in {daysLeft} day{daysLeft !== 1 ? "s" : ""}. No credit card was required to start.
+        </p>
+
+        <button
+          onClick={onUpgrade}
+          style={{ marginTop: 12, background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
+        >
+          <span style={{ fontFamily: "Inter", fontSize: 11, color: urgencyColor, fontWeight: 700 }}>Keep all features — Choose a plan</span>
+          <ChevronRight size={12} color={urgencyColor} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── MILIKI Status card (non-trial) ────────────────────────────────
+function MilikiStatusCard({ plan, planColor, joinDate }: { plan: string; planColor: string; joinDate: string }) {
+  const navigate = useNavigate();
+  const copy    = STATUS_COPY[plan] ?? STATUS_COPY.starter;
+  const isElite = plan === "financial_free";
+  return (
+    <div className="px-5" style={{ marginTop: 16 }}>
+      <style>{`@keyframes miliki-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
+      <div style={{
+        position: "relative", overflow: "hidden",
+        background: isElite ? "linear-gradient(150deg, #201C02, #0A0A0A 60%, #050500)" : "linear-gradient(150deg, #14120A, #0A0A0A)",
+        border: `1px solid ${planColor}66`, borderRadius: 18, padding: "18px 20px",
+        boxShadow: isElite ? `0 0 28px ${planColor}22` : "none",
+      }}>
+        {copy.shimmer && (
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+            <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${planColor}22, transparent)`, animation: "miliki-card-shimmer 3.2s ease-in-out infinite" }} />
+          </div>
+        )}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <Sparkles size={14} color={planColor} />
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>MILIKI STATUS</span>
+          </div>
+          <span style={{ fontFamily: "Inter", fontSize: 9, color: planColor, letterSpacing: 1 }}>{joinDate}</span>
+        </div>
+        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: planColor, marginTop: 10, letterSpacing: 0.5 }}>{copy.tag}</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>{copy.note}</p>
+        {plan !== "financial_free" && (
+          <button onClick={() => navigate({ to: "/subscription" })} style={{ marginTop: 12, background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: planColor, fontWeight: 700 }}>Elevate your status</span>
+            <ChevronRight size={12} color={planColor} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main screen ────────────────────────────────────────────────────
+export function ProfileScreen() {
+  useRequireAuth();
+  const navigate   = useNavigate();
+  const theme      = useTheme();
+  const { data: profile } = useProfile();
+  const { data: goals = [] } = useGoals();
+  const { data: txns  = [] } = useTransactions();
+  const [editOpen,   setEditOpen]   = useState(false);
+  const [openModal,  setOpenModal]  = useState<SettingKey | null>(null);
+
+  // ── Subscription state ─────────────────────────────────────────
+  const sub = useSubscription();
+
+  const fullName   = profile?.full_name || "Friend";
+  const initial    = fullName[0]?.toUpperCase() ?? "M";
+  // Use stored plan for label/color (not effective plan) so it's honest post-trial
+  const storedPlan = (profile?.plan ?? "starter") as string;
+  const joinDate   = formatJoinDate(profile?.created_at);
+  const planColor  = PLAN_COLOR[storedPlan] ?? BRAND_GOLD;
+  const planLabel  = PLAN_LABEL[storedPlan] ?? "Starter Plan";
+
+  const rank           = PLAN_RANK_MAP[storedPlan] ?? "Starter";
+  const currentRankIdx = ALL_RANKS.indexOf(rank);
+  const activeGoals    = goals.filter((g) => g.status === "active").length;
+  const totalSaved     = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
+  const income         = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+  const expense        = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+  const streak         = useStreak(txns);
+
+  // ── Dynamic rank progress for Starter: driven by plan usage ────
+  // Starter progress bar = composite of (goals used / goal limit) + (tx used / tx limit)
+  // averaged, so it genuinely reflects how close they are to the ceiling.
+  const req = RANK_REQUIREMENTS[rank] ?? RANK_REQUIREMENTS["Starter"];
+
+  let progressPct = 0;
+  let progressLabel = "";
+  let progressSub = "";
+
+  if (rank === "Starter") {
+    // Usage-based progress: how full is the Starter plan?
+    const goalPct = sub.goalLimit ? Math.min(100, Math.round((activeGoals / sub.goalLimit) * 100)) : 0;
+    const txPct   = sub.txLimit   ? Math.min(100, Math.round((sub.monthlyTxCount / sub.txLimit) * 100)) : 0;
+    progressPct   = Math.round((goalPct + txPct) / 2);
+    progressLabel = req.label;
+    progressSub   = `Goals: ${activeGoals}/${sub.goalLimit ?? 2} · Transactions: ${sub.monthlyTxCount}/${sub.txLimit ?? 20}`;
+  } else if (rank === "Wealth Builder") {
+    progressPct   = Math.min(100, Math.round((totalSaved / req.target) * 100));
+    progressLabel = req.label;
+    progressSub   = `${fmt(totalSaved)} / ${fmt(req.target)}`;
+  } else {
+    progressPct   = 100;
+    progressLabel = req.label;
+    progressSub   = "";
+  }
+
+  const nextRank         = ALL_RANKS[currentRankIdx + 1];
+  const qualifiesToClaim = progressPct >= 100 && !!nextRank;
+
+  const [celebratingPlan, setCelebratingPlan] = useState<string | null>(null);
+  useEffect(() => {
+    const pending = consumePendingCelebration();
+    if (pending) setCelebratingPlan(pending);
+  }, []);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    notify.info("Signed out successfully");
+    navigate({ to: "/auth" });
+  };
+
+  // Plan pill content: trial → golden pill with days; paid → actual plan; starter post-trial → "Starter"
+  const planPillLabel = sub.isTrialActive
+    ? `14-Day Premium Trial · ${sub.trialDaysLeft}d left`
+    : `✦ ${planLabel.toUpperCase()}`;
+  const planPillColor = sub.isTrialActive ? "#D4AF37" : BRAND_GOLD;
+
+  return (
+    <div
+      className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in"
+      style={{ paddingTop: 20, background: theme.pageBg, transition: "background 0.3s ease" }}
+    >
+      {/* ── Page title ──────────────────────────────────────────── */}
+      <div className="px-5 pt-2">
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 3 }}>YOUR ACCOUNT</p>
+        <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Profile</h1>
+      </div>
+
+      {/* ── Profile card ─────────────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 16 }}>
+        <div className="flex flex-col items-center text-center" style={{
+          background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
+          border: `1px solid ${BRAND_GOLD}55`,
+          borderRadius: 20, padding: 24,
+          boxShadow: `0 4px 24px ${BRAND_GOLD}15`,
+        }}>
+          {/* Avatar */}
+          <div style={{ position: "relative", width: 72, height: 72 }}>
+            <div className="flex items-center justify-center font-display text-white" style={{
+              width: 72, height: 72, borderRadius: "50%",
+              background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : `linear-gradient(135deg, ${BRAND_GOLD}, #A8860C)`,
+              fontSize: 28, fontWeight: 700,
+            }}>
+              {!profile?.avatar_url && initial}
+            </div>
+            <div className="flex items-center justify-center" style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: BRAND_GOLD, border: "2px solid #0A0A0A" }}>
+              <Camera size={10} color="#000000" />
+            </div>
+          </div>
+
+          <h2 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700, marginTop: 12 }}>{fullName}</h2>
+
+          {/* Plan badge — trial-aware */}
+          <span style={{
+            display: "inline-flex", alignItems: "center", gap: 5,
+            background: sub.isTrialActive ? "rgba(212,175,55,0.15)" : `${BRAND_GOLD}18`,
+            border: `1px solid ${planPillColor}55`,
+            borderRadius: 999, padding: "4px 12px",
+            fontFamily: "Inter", fontSize: 10,
+            color: planPillColor, letterSpacing: 1, marginTop: 6,
+          }}>
+            {sub.isTrialActive && <Gift size={10} color={planPillColor} />}
+            {planPillLabel}
+          </span>
+
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
+            {rank} · Member since {joinDate}
+          </p>
+
+          {/* Stats */}
+          <div className="flex items-center justify-between" style={{ width: "100%", marginTop: 20, gap: 8 }}>
+            {[
+              { label: "GOALS",  value: String(activeGoals) },
+              { label: "STREAK", value: streak > 0 ? `${streak} days` : "0 days", highlight: streak > 0 },
+              { label: "RANK",   value: sub.isTrialActive ? "Trial" : rank },
+            ].map((p, i, arr) => (
+              <Fragment key={p.label}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "#A0A0A0", letterSpacing: 2 }}>{p.label}</p>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 4 }}>
+                    {p.label === "STREAK" && streak > 0 && <Flame size={12} color="#F97316" />}
+                    <p style={{ fontFamily: "Inter", fontSize: p.label === "RANK" ? 11 : 14, fontWeight: 700, color: (p as any).highlight ? "#F97316" : sub.isTrialActive && p.label === "RANK" ? "#D4AF37" : "#FFFFFF" }}>
+                      {p.value}
+                    </p>
+                  </div>
+                </div>
+                {i < arr.length - 1 && <div style={{ width: 1, height: 32, background: "rgba(212,175,55,0.25)" }} />}
+              </Fragment>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setEditOpen(true)}
+            style={{ marginTop: 20, border: `1px solid ${BRAND_GOLD}`, color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8, padding: "8px 24px", background: "transparent", cursor: "pointer" }}
+          >
+            Edit Profile
+          </button>
+        </div>
+      </div>
+
+      {/* ── Status card — trial or regular ───────────────────────── */}
+      {sub.isTrialActive ? (
+        <TrialStatusCard
+          daysLeft={sub.trialDaysLeft}
+          insightValue={sub.trialInsightValue}
+          joinDate={joinDate}
+          onUpgrade={() => navigate({ to: "/subscription" })}
+        />
+      ) : (
+        <MilikiStatusCard plan={storedPlan} planColor={planColor} joinDate={joinDate} />
+      )}
+
+      {/* ── Rank card ─────────────────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 16 }}>
+        <div style={{ background: "#111111", border: `1px solid ${BRAND_GOLD}33`, borderRadius: 16, padding: 20 }}>
+          <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
+            <div className="flex items-center" style={{ gap: 8 }}>
+              <Shield size={18} color={BRAND_GOLD} />
+              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>YOUR MILIKI RANK</span>
+            </div>
+            {storedPlan !== "financial_free" && (
+              <button onClick={() => navigate({ to: "/subscription" })} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 3 }}>
+                <span style={{ fontFamily: "Inter", fontSize: 10, color: BRAND_GOLD }}>Upgrade</span>
+                <ChevronRight size={11} color={BRAND_GOLD} />
+              </button>
+            )}
+          </div>
+
+          <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: BRAND_GOLD, marginTop: 8 }}>{rank}</p>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.5, marginTop: 4 }}>
+            {RANK_DESC[rank]}
+          </p>
+
+          {/* Dynamic progress bar */}
+          {rank !== "Financial Free" && (
+            <>
+              <div className="flex items-center justify-between" style={{ marginTop: 16 }}>
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{progressLabel}</span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, color: BRAND_GOLD }}>{progressSub}</span>
+              </div>
+              <div style={{ height: 6, background: "#2A2A2A", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
+                <div style={{
+                  width: `${progressPct}%`, height: "100%",
+                  background: progressPct >= 100
+                    ? "linear-gradient(90deg, #22C55E, #16A34A)"
+                    : `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`,
+                  transition: "width 0.8s ease",
+                }} />
+              </div>
+            </>
+          )}
+
+          {/* Rank ladder */}
+          <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
+            {ALL_RANKS.map((r) => {
+              const isCurrent = r === rank;
+              const isLocked  = ALL_RANKS.indexOf(r) > currentRankIdx;
+              return (
+                <div key={r} className="flex items-center justify-between">
+                  <div className="flex items-center" style={{ gap: 10 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: isCurrent ? BRAND_GOLD : !isLocked ? `${BRAND_GOLD}88` : "transparent", border: isCurrent || !isLocked ? "none" : "1px solid #333333", display: "inline-block" }} />
+                    <span style={{ fontFamily: "Inter", fontSize: 12, color: isCurrent ? BRAND_GOLD : isLocked ? "#333333" : "#999999", fontWeight: isCurrent ? 700 : 400 }}>{r}</span>
+                  </div>
+                  {isLocked && (
+                    <span style={{ fontFamily: "Inter", fontSize: 9, color: "#444", background: "#1A1A1A", borderRadius: 999, padding: "2px 8px" }}>Upgrade to unlock</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* ── "You've earned Wealth Builder" — only when progress is 100% ── */}
+          {qualifiesToClaim && (
+            <button
+              onClick={() => navigate({ to: "/subscription" })}
+              style={{
+                width: "100%", marginTop: 16, height: 44, borderRadius: 10,
+                background: `linear-gradient(135deg, ${BRAND_GOLD}22, ${BRAND_GOLD}10)`,
+                border: `1px solid ${BRAND_GOLD}`,
+                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
+                fontWeight: 700, cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                animation: "milestone-pulse 2s ease-in-out infinite",
+              }}
+            >
+              <style>{`@keyframes milestone-pulse{0%,100%{box-shadow:0 0 0 0 ${BRAND_GOLD}40}50%{box-shadow:0 0 0 8px transparent}}`}</style>
+              <Sparkles size={13} color={BRAND_GOLD} />
+              You've earned {nextRank}. Upgrade to claim it
+            </button>
+          )}
+
+          {/* Standard upgrade CTA if not at top and not yet qualifying */}
+          {storedPlan !== "financial_free" && !qualifiesToClaim && (
+            <button
+              onClick={() => navigate({ to: "/subscription" })}
+              style={{
+                width: "100%", marginTop: 16, height: 40, borderRadius: 10,
+                background: `${BRAND_GOLD}15`, border: `1px solid ${BRAND_GOLD}40`,
+                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
+                fontWeight: 700, cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <Crown size={13} color={BRAND_GOLD} />
+              Upgrade Plan to Unlock More Ranks
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── Streak card ──────────────────────────────────────────── */}
+      {streak > 0 && (
+        <div className="px-5" style={{ marginTop: 16 }}>
+          <div style={{ background: "linear-gradient(135deg, #1A0A00, #111111)", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 14, padding: 16, display: "flex", alignItems: "center", gap: 14 }}>
+            <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(249,115,22,0.12)", border: "1px solid rgba(249,115,22,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Flame size={22} color="#F97316" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>ACTIVE STREAK</p>
+              <p className="font-display" style={{ fontSize: 22, color: "#F97316", fontWeight: 700 }}>{streak} day{streak !== 1 ? "s" : ""}</p>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>Keep recording daily to maintain your streak.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Financial snapshot ───────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 16 }}>
+        <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: 20 }}>
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <BarChart2 size={16} color="#D4AF37" />
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>FINANCIAL SNAPSHOT</span>
+          </div>
+          {[
+            { Icon: TrendingUp,   color: "#22C55E", label: "Total Income Logged",   value: fmt(income)   },
+            { Icon: TrendingDown, color: "#EF4444", label: "Total Expenses Logged", value: fmt(expense)  },
+            { Icon: Target,       color: "#D4AF37", label: "Active Goals",          value: String(activeGoals) },
+            { Icon: PiggyBank,    color: "#D4AF37", label: "Total Saved",           value: fmt(totalSaved) },
+          ].map((r, i, arr) => (
+            <div key={r.label} className="flex items-center justify-between" style={{ padding: "12px 0", borderBottom: i < arr.length - 1 ? "1px solid #1A1A1A" : "none" }}>
+              <div className="flex items-center" style={{ gap: 10 }}>
+                <r.Icon size={16} color={r.color} />
+                <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>{r.label}</span>
+              </div>
+              <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>{r.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Biometric ─────────────────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 16 }}>
+        <BiometricEnroll />
+      </div>
+
+      {/* ── Settings ──────────────────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 24 }}>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
+        <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
+          <ThemeToggleRow />
+          {SETTINGS.map((item, i) => (
+            <button
+              key={item.label}
+              onClick={() => item.to ? navigate({ to: item.to }) : item.modal ? setOpenModal(item.modal) : null}
+              className="flex items-center justify-between w-full"
+              style={{ padding: "16px 20px", borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none", background: "transparent", cursor: "pointer" }}
+            >
+              <div className="flex items-center" style={{ gap: 12 }}>
+                <item.icon size={16} color="#D4AF37" />
+                <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{item.label}</span>
+              </div>
+              {item.badge
+                ? <span style={{ background: "rgba(212,175,55,0.15)", color: "#D4AF37", fontFamily: "Inter", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "3px 8px", letterSpacing: 1 }}>{item.badge}</span>
+                : <ChevronRight size={14} color="#555555" />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Sign out ──────────────────────────────────────────────── */}
+      <div className="px-5" style={{ marginTop: 24 }}>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#EF4444", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
+        <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
+          <button onClick={handleSignOut} className="flex items-center w-full" style={{ padding: "16px 20px", gap: 12, background: "transparent", cursor: "pointer" }}>
+            <LogOut size={16} color="#EF4444" />
+            <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── Footer ───────────────────────────────────────────────── */}
+      <div className="flex flex-col items-center text-center" style={{ marginTop: 24, paddingBottom: 4 }}>
+        <div className="flex items-center justify-center" style={{ gap: 14 }}>
+          <div style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", flexShrink: 0, border: "1px solid rgba(212,175,55,0.3)" }}>
+            <img src="/miliki-icon-512.png" alt="MILIKI" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+          <div style={{ width: 1, height: 28, background: "rgba(212,175,55,0.25)" }} />
+          <div style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", flexShrink: 0, border: "1px solid rgba(212,175,55,0.3)" }}>
+            <img src="/vtec-icon-512.png" alt="VTEC Business Group" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+        </div>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 10 }}>MILIKI by VTEC Business Group</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
+      </div>
+
+      {/* ── Modals ───────────────────────────────────────────────── */}
+      <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
+      <NotificationsModal open={openModal === "notifications"} onClose={() => setOpenModal(null)} />
+      <SecurityModal      open={openModal === "security"}      onClose={() => setOpenModal(null)} />
+      <ConnectedAccountsModal open={openModal === "connected"} onClose={() => setOpenModal(null)} />
+      <EducationModal     open={openModal === "education"}     onClose={() => setOpenModal(null)} />
+      <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
+      <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
+      <CelebrationModal   planKey={celebratingPlan}            onDone={() => setCelebratingPlan(null)} />
+      <BottomNav />
+    </div>
+  );
+}
