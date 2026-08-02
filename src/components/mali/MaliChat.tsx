@@ -1,4 +1,5 @@
 // File location in your repo: src/components/mali/MaliChat.tsx
+// MILIKI AI v2.6 — Context-Aware Intelligence & Email Reporting
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from '@tanstack/react-router'
@@ -102,13 +103,14 @@ const CAPABILITIES = [
   { icon: ShieldCheck, label: 'Financial Health', desc: 'Institutional-grade score analysis' },
 ]
 
-export function MaliChat() {
+export function MilikiChat() {
   const router = useRouter()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [loadingHistory, setLoadingHistory] = useState(true)
   const [sending, setSending] = useState(false)
   const [dispatchingEmail, setDispatchingEmail] = useState(false)
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'sent' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -161,16 +163,42 @@ export function MaliChat() {
     }
   }
 
+  // ── EMAIL REPORT ─ wired to real backend endpoint ────────────
   async function requestEmailReport() {
     if (messages.length === 0) {
       alert("No conversation history to generate a report from.")
       return
     }
     setDispatchingEmail(true)
-    setTimeout(() => {
-      alert("Report dispatch registered for noreply@vtecgroup.co.ke. Backend hook pending.")
+    setEmailStatus('idle')
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) throw new Error('No active session')
+
+      const res = await fetch('/api/mali/send-report', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      })
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.error ?? `Server error (${res.status})`)
+      }
+
+      setEmailStatus('sent')
+      setTimeout(() => setEmailStatus('idle'), 4000)
+    } catch (err: any) {
+      setEmailStatus('error')
+      setError(`Report failed: ${err.message}`)
+      setTimeout(() => setEmailStatus('idle'), 4000)
+    } finally {
       setDispatchingEmail(false)
-    }, 1200)
+    }
   }
 
   async function sendMessage(text: string) {
@@ -213,6 +241,17 @@ export function MaliChat() {
     }
   }
 
+  // ── Email button state helpers ───────────────────────────────
+  const emailButtonTitle =
+    emailStatus === 'sent' ? 'Report sent!' :
+    emailStatus === 'error' ? 'Report failed — retry' :
+    'Send Wealth Report to Email'
+
+  const emailButtonColor =
+    emailStatus === 'sent' ? 'hover:text-[#10B981] text-[#10B981]' :
+    emailStatus === 'error' ? 'hover:text-[#F97316] text-[#F97316]' :
+    'hover:text-[#10B981] text-[#9A9A9F]'
+
   return (
     <div className="relative flex h-screen flex-col overflow-hidden bg-[#07080B] font-sans text-[#F1EEE6]">
       <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(212,175,106,0.12),rgba(255,255,255,0))]" />
@@ -236,20 +275,24 @@ export function MaliChat() {
               <span className="font-serif text-lg font-semibold tracking-wider text-[#D4AF6A]">
                 MILIKI AI{' '}
                 <span className="text-[10px] font-mono tracking-normal text-[#10B981] px-1.5 py-0.5 rounded bg-[#10B981]/10 border border-[#10B981]/20">
-                  v2.5
+                  v2.6
                 </span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-1">
+            {/* Email report button — now wired to /api/mali/send-report */}
             <button
               onClick={requestEmailReport}
               disabled={dispatchingEmail}
-              title="Send Report to Email"
-              className="flex size-9 items-center justify-center rounded-full text-[#9A9A9F] hover:bg-[#10B981]/10 hover:text-[#10B981] transition active:scale-90"
+              title={emailButtonTitle}
+              className={`flex size-9 items-center justify-center rounded-full hover:bg-[#10B981]/10 transition active:scale-90 ${emailButtonColor} ${dispatchingEmail ? 'opacity-40' : ''}`}
             >
-              <Mail className="size-4" />
+              {dispatchingEmail
+                ? <Sparkles className="size-4 animate-spin" />
+                : <Mail className="size-4" />
+              }
             </button>
             <button
               onClick={clearHistory}
@@ -260,6 +303,13 @@ export function MaliChat() {
             </button>
           </div>
         </header>
+
+        {/* ── EMAIL STATUS TOAST ──────────────────────── */}
+        {emailStatus === 'sent' && (
+          <div className="bg-[#10B981]/10 border-b border-[#10B981]/20 px-4 py-1.5 text-center text-[11px] font-mono text-[#10B981]">
+            ✓ Your MILIKI AI Wealth Report has been dispatched to your email.
+          </div>
+        )}
 
         {/* ── CHAT FEED ──────────────────────────────── */}
         <div ref={scrollRef} className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
@@ -371,7 +421,7 @@ export function MaliChat() {
 
         {/* ── INPUT BAR ──────────────────────────────── */}
         <form
-          onSubmit={(e) => { e.preventDefault(); sendMessage(input); }}
+          onSubmit={(e) => { e.preventDefault(); sendMessage(input) }}
           className="border-t border-[#1C1D24] bg-[#0B0C10] p-3"
         >
           <div className="flex items-center gap-2 rounded-full border border-[#262832] bg-[#12131A] pl-4 pr-1.5 py-1 focus-within:border-[#D4AF6A]/60 focus-within:ring-1 focus-within:ring-[#D4AF6A]/30 transition">
@@ -394,6 +444,9 @@ export function MaliChat() {
     </div>
   )
 }
+
+// ── Legacy export alias so existing imports don't break ─────────
+export { MilikiChat as MaliChat }
 
 function Avatar() {
   return (
@@ -603,4 +656,3 @@ function MessageBubble({ message }: { message: ChatMessage }) {
     </div>
   )
 }
-
