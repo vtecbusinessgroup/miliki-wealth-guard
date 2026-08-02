@@ -275,10 +275,12 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
       <Feature ok text="MILIKI Wealth Score (view only)" />
       <Feature ok text="Daily AI wealth tip" />
       <Feature ok text="7-day cash flow chart" />
+      <Feature ok text="Wealth Projector — 1-year horizon" />
       <Feature ok text="Monthly PDF financial report (basic)" />
       <Feature ok text="MILIKI Rank: Starter" />
       <Feature ok={false} text="Unlimited goals & transactions" />
       <Feature ok={false} text="Full Wealth Score breakdown" />
+      <Feature ok={false} text="5 & 10-year projections" />
       <Feature ok={false} text="MILIKI AI chat advisor" />
       <Feature ok={false} text="Full monthly PDF report (all sections)" />
 
@@ -354,10 +356,12 @@ function WealthBuilderCard({
       <Feature ok text="Everything in Starter"                                    accent={accent} />
       <Feature ok text="Track up to 50 transactions/month"                        accent={accent} />
       <Feature ok text="5 active savings goals"                                   accent={accent} />
+      <Feature ok text="Wealth Projector — 5-year horizon"                        accent={accent} />
       <Feature ok text="Full Wealth Score breakdown (all 6 axes)"                 accent={accent} />
       <Feature ok text="Full monthly PDF report (all sections)"                   accent={accent} />
       <Feature ok text="MILIKI Rank: Wealth Builder"                              accent={accent} />
       <Feature ok={false} text="Unlimited goals & transactions" />
+      <Feature ok={false} text="10-year projections" />
       <Feature ok={false} text="MILIKI AI chat advisor" />
 
       <button
@@ -460,7 +464,7 @@ function FinancialFreeCard({
           borderRadius: 10, padding: "10px 14px", marginTop: 14,
         }}>
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#E8C96A", lineHeight: 1.6, fontWeight: 500 }}>
-            Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — adds MILIKI AI, unlimited goals & transactions, and the full report suite.
+            Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — adds MILIKI AI, unlimited goals & transactions, 10-year projections, and the full report suite.
           </p>
         </div>
 
@@ -470,6 +474,7 @@ function FinancialFreeCard({
         <Feature ok text="Everything in Wealth Builder"                            accent={accent} onDark />
         <Feature ok text="Unlimited active goals — no caps, ever"                  accent={accent} onDark />
         <Feature ok text="Unlimited transactions — full financial clarity"          accent={accent} onDark />
+        <Feature ok text="Wealth Projector — 10-year horizon"                      accent={accent} onDark />
         <Feature ok text="MILIKI AI chat advisor — always on"                      accent={accent} onDark />
         <Feature ok text="Full Wealth Score breakdown + improvement tips"           accent={accent} onDark />
         <Feature ok text="Full monthly PDF report (all 5 sections)"                accent={accent} onDark />
