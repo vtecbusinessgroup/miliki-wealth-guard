@@ -269,16 +269,18 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
 
       <div style={{ height: 1, background: dividerColor, margin: "16px 0" }} />
 
-      <Feature ok text="Know where every shilling goes — 20 transactions/month" />
-      <Feature ok text="2 active savings goals to start building" />
-      <Feature ok text="Basic Wealth Projector — see your future" />
-      <Feature ok text="Financial Health Score (view only)" />
-      <Feature ok text="1 daily wealth tip to stay sharp" />
+      <Feature ok text="Track up to 20 transactions/month" />
+      <Feature ok text="2 active savings goals" />
+      <Feature ok text="Monthly budget tracker with category limits" />
+      <Feature ok text="MILIKI Wealth Score (view only)" />
+      <Feature ok text="Daily AI wealth tip" />
+      <Feature ok text="7-day cash flow chart" />
+      <Feature ok text="Monthly PDF financial report (basic)" />
       <Feature ok text="MILIKI Rank: Starter" />
       <Feature ok={false} text="Unlimited goals & transactions" />
-      <Feature ok={false} text="Goal Investing" />
-      <Feature ok={false} text="Full Portfolio Tracker" />
-      <Feature ok={false} text="MILIKI AI — your personal money advisor" />
+      <Feature ok={false} text="Full Wealth Score breakdown" />
+      <Feature ok={false} text="MILIKI AI chat advisor" />
+      <Feature ok={false} text="Full monthly PDF report (all sections)" />
 
       <button
         disabled
@@ -350,15 +352,13 @@ function WealthBuilderCard({
       <div style={{ height: 1, background: dividerCol, margin: "16px 0" }} />
 
       <Feature ok text="Everything in Starter"                                    accent={accent} />
-      <Feature ok text="Know where every shilling goes — 50 transactions/month"   accent={accent} />
-      <Feature ok text="5 active savings goals — build momentum"                  accent={accent} />
-      <Feature ok text="Advanced Wealth Projector — see 5 years ahead"            accent={accent} />
-      <Feature ok text="Goal Investing — put your savings to work"                accent={accent} />
-      <Feature ok text="WhatsApp reminders — stay on track effortlessly"          accent={accent} />
+      <Feature ok text="Track up to 50 transactions/month"                        accent={accent} />
+      <Feature ok text="5 active savings goals"                                   accent={accent} />
+      <Feature ok text="Full Wealth Score breakdown (all 6 axes)"                 accent={accent} />
+      <Feature ok text="Full monthly PDF report (all sections)"                   accent={accent} />
       <Feature ok text="MILIKI Rank: Wealth Builder"                              accent={accent} />
       <Feature ok={false} text="Unlimited goals & transactions" />
-      <Feature ok={false} text="Full Portfolio Tracker" />
-      <Feature ok={false} text="MILIKI AI — personal wealth advisor" />
+      <Feature ok={false} text="MILIKI AI chat advisor" />
 
       <button
         onClick={() => !isCurrent && onSelect(price)}
@@ -460,7 +460,7 @@ function FinancialFreeCard({
           borderRadius: 10, padding: "10px 14px", marginTop: 14,
         }}>
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#E8C96A", lineHeight: 1.6, fontWeight: 500 }}>
-            Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — includes MILIKI AI, unlimited everything, Family Account & quarterly IMA courses.
+            Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — adds MILIKI AI, unlimited goals & transactions, and the full report suite.
           </p>
         </div>
 
@@ -468,17 +468,12 @@ function FinancialFreeCard({
 
         {/* All Feature rows pass onDark=true — text always white-spectrum */}
         <Feature ok text="Everything in Wealth Builder"                            accent={accent} onDark />
-        <Feature ok text="Unlimited goals — no caps, ever"                         accent={accent} onDark />
+        <Feature ok text="Unlimited active goals — no caps, ever"                  accent={accent} onDark />
         <Feature ok text="Unlimited transactions — full financial clarity"          accent={accent} onDark />
-        <Feature ok text="Full Portfolio Tracker — know your net worth"             accent={accent} onDark />
-        <Feature ok text="MILIKI AI — your personal wealth advisor, always on"     accent={accent} onDark />
-        <Feature ok text="Multi-currency portfolio — global wealth management"     accent={accent} onDark />
-        <Feature ok text="Family Account — build wealth together"                  accent={accent} onDark />
-        <Feature ok text="Priority Support — dedicated, always"                    accent={accent} onDark />
-        <Feature ok text="Quarterly Investor Mind Academy course"                  accent={accent} onDark />
-        <Feature ok text="Annual Financial Review — full picture, once a year"     accent={accent} onDark />
-        <Feature ok text="Advanced Wealth Projector — see 10 years ahead"          accent={accent} onDark />
-        <Feature ok text="Monthly Financial Health Report"                         accent={accent} onDark />
+        <Feature ok text="MILIKI AI chat advisor — always on"                      accent={accent} onDark />
+        <Feature ok text="Full Wealth Score breakdown + improvement tips"           accent={accent} onDark />
+        <Feature ok text="Full monthly PDF report (all 5 sections)"                accent={accent} onDark />
+        <Feature ok text="Looming-loss trial alerts & upgrade nudges"              accent={accent} onDark />
         <Feature ok text="MILIKI Rank: Financial Free (Elite)"                     accent={accent} onDark />
 
         <button
