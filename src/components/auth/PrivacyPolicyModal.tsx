@@ -135,6 +135,7 @@ export function PrivacyPolicyModal({
         zIndex: 130,
         display: "flex", alignItems: "flex-end", justifyContent: "center",
         animation: "soft-fade-in 0.2s ease-out",
+        transition: "background 0.25s ease",
       }}
     >
       <div
@@ -190,13 +191,13 @@ export function PrivacyPolicyModal({
 
           {/* DPA compliance badge */}
           <div style={{
-            display: "flex", alignItems: "center", gap: 6,
+            display: "flex", alignItems: "center", gap: 8,
             marginTop: 10,
             background: badgeBg,
             border: `1px solid ${badgeBorder}`,
             borderRadius: 999, padding: "4px 12px",
           }}>
-            <Shield size={10} color="#22C55E" />
+            <Shield size={12} color="#22C55E" />
             <span style={{ fontFamily: "Inter", fontSize: 10, color: "#22C55E", fontWeight: 600, letterSpacing: 0.5 }}>
               Compliant with Kenya Data Protection Act, 2019
             </span>
@@ -209,8 +210,8 @@ export function PrivacyPolicyModal({
           padding: "16px 20px",
           WebkitOverflowScrolling: "touch",
         }}>
-          {PRIVACY_SECTIONS.map((section) => (
-            <div key={section.number} style={{ marginBottom: 22 }}>
+          {PRIVACY_SECTIONS.map((section, index) => (
+            <div key={section.number} style={{ marginBottom: 22, animation: `fadeSlideUp 0.4s ease ${0.05 * index}s both` }}>
               <div style={{
                 display: "flex", alignItems: "center", gap: 10, marginBottom: 8,
               }}>
@@ -277,4 +278,3 @@ export function PrivacyPolicyModal({
     </div>
   );
 }
-
