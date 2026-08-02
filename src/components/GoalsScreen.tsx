@@ -139,32 +139,6 @@ function RolloverToggle({
   );
 }
 
-// ── NEW: TxLimitPill — coloured transaction counter ───────────────
-function TxLimitPill({ used, limit, isUnlimited }: { used: number; limit: number | null; isUnlimited: boolean }) {
-  if (isUnlimited) {
-    return (
-      <div style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.2)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)" }}>
-        <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>TRANSACTIONS</p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#22C55E", lineHeight: 1.2 }}>∞</p>
-      </div>
-    );
-  }
-  const pct   = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const color = pct >= 90 ? "#EF4444" : pct >= 70 ? "#F59E0B" : "#22C55E";
-  return (
-    <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)" }}>
-      <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>TRANSACTIONS</p>
-      <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color, lineHeight: 1.2 }}>
-        {used}/{limit}
-      </p>
-      {/* micro progress bar */}
-      <div style={{ height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginTop: 4 }}>
-        <div style={{ height: "100%", width: `${pct}%`, background: color, borderRadius: 99, transition: "width 0.4s ease" }} />
-      </div>
-    </div>
-  );
-}
-
 // ═══════════════════════════════════════════════════════════════════
 // MAIN EXPORT
 // ═══════════════════════════════════════════════════════════════════
@@ -441,51 +415,115 @@ export function GoalsScreen() {
       {/* ════════════ BUDGETS TAB ════════════ */}
       {tab === "budgets" && (
         <>
-          {/* ── Monthly overview card — 4-column grid with Tx counter ── */}
+          {/* ── Monthly overview card — premium radial gradient ── */}
           <div className="px-5" style={{ marginTop: 16 }}>
             <div style={{
-              background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)",
+              background: "radial-gradient(ellipse at top left, #2A2500 0%, #0D0C00 70%)",
               border: "1px solid rgba(212,175,55,0.35)",
-              borderRadius: 22, padding: 22,
-              boxShadow: "0 4px 24px rgba(212,175,55,0.08)",
+              borderRadius: 22,
+              padding: 22,
+              boxShadow: "inset 0 1px 0 rgba(212,175,55,0.25), 0 8px 32px rgba(0,0,0,0.6)",
+              position: "relative",
+              overflow: "hidden",
             }}>
-              <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+              {/* Subtle shimmer strip */}
+              <style>{`@keyframes budget-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
+              <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+                <div style={{ position: "absolute", top: 0, bottom: 0, width: "30%", background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.06), transparent)", animation: "budget-card-shimmer 5s ease-in-out infinite" }} />
+              </div>
+
+              {/* ── Header row ── */}
+              <div className="flex items-center justify-between" style={{ marginBottom: 16, position: "relative", zIndex: 1 }}>
                 <div>
-                  <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(212,175,55,0.6)" }}>MONTHLY BUDGET</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#D4AF37", marginTop: 2 }}>{monthName} Overview</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(212,175,55,0.55)" }}>MONTHLY BUDGET</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#D4AF37", marginTop: 3, letterSpacing: 0.2 }}>
+                    {monthName} Overview
+                  </p>
                 </div>
-                <div style={{ background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.2)", borderRadius: 10, padding: "6px 12px" }}>
-                  <span style={{ fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600 }}>{budgetUsedPct}% used</span>
+                {/* Premium "X% used" pill */}
+                <div style={{
+                  background: "rgba(212,175,55,0.08)",
+                  border: "1px solid rgba(212,175,55,0.2)",
+                  borderRadius: 10, padding: "6px 14px",
+                  boxShadow: "0 2px 8px rgba(212,175,55,0.1)",
+                }}>
+                  <span style={{ fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 700, letterSpacing: 0.3 }}>
+                    {budgetUsedPct}% used
+                  </span>
                 </div>
               </div>
 
-              {/* ── 4-column grid: BUDGETED, SPENT, REMAINING, TRANSACTIONS ── */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
-                {[
-                  { label: "BUDGETED",  value: fmt(totalBudgeted),              color: "#D4AF37" },
-                  { label: "SPENT",     value: fmt(totalSpent),                 color: "#EF4444" },
-                  { label: "REMAINING", value: fmt(Math.max(0, totalRemaining)), color: totalRemaining >= 0 ? "#22C55E" : "#EF4444" },
-                ].map((item) => (
-                  <div key={item.label} style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>{item.label}</p>
-                    <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: item.color, lineHeight: 1.2 }}>{item.value}</p>
-                  </div>
-                ))}
-                {/* 4th column: transaction limit counter */}
-                <TxLimitPill
-                  used={currentMonthTxnCount}
-                  limit={sub.txLimit}
-                  isUnlimited={isUnlimitedTx}
-                />
+              {/* ── 4-metric grid container ── */}
+              <div style={{
+                display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8,
+                background: "rgba(0,0,0,0.4)", borderRadius: 14, padding: 12,
+                marginBottom: 16, position: "relative", zIndex: 1,
+              }}>
+                {/* BUDGETED */}
+                <div style={{
+                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
+                  padding: "12px 8px",
+                  borderLeft: "2px solid #D4AF37",
+                }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Budgeted</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: "#D4AF37", lineHeight: 1.2 }}>{fmt(totalBudgeted)}</p>
+                </div>
+
+                {/* SPENT */}
+                <div style={{
+                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
+                  padding: "12px 8px",
+                  borderLeft: "2px solid #EF4444",
+                }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Spent</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: "#EF4444", lineHeight: 1.2 }}>{fmt(totalSpent)}</p>
+                </div>
+
+                {/* REMAINING */}
+                <div style={{
+                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
+                  padding: "12px 8px",
+                  borderLeft: `2px solid ${totalRemaining >= 0 ? "#22C55E" : "#EF4444"}`,
+                }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Remaining</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: totalRemaining >= 0 ? "#22C55E" : "#EF4444", lineHeight: 1.2 }}>
+                    {fmt(Math.max(0, totalRemaining))}
+                  </p>
+                </div>
+
+                {/* TRANSACTIONS */}
+                {(() => {
+                  const txPct = sub.txLimit ? Math.min(100, Math.round((currentMonthTxnCount / sub.txLimit) * 100)) : 0;
+                  const txAccent = isUnlimitedTx ? "#22C55E" : txPct >= 90 ? "#EF4444" : txPct >= 70 ? "#F59E0B" : "#22C55E";
+                  return (
+                    <div style={{
+                      background: "rgba(255,255,255,0.02)", borderRadius: 8,
+                      padding: "12px 8px",
+                      borderLeft: `2px solid ${txAccent}`,
+                    }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Transactions</p>
+                      <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: txAccent, lineHeight: 1.2 }}>
+                        {isUnlimitedTx ? "∞" : `${currentMonthTxnCount}/${sub.txLimit}`}
+                      </p>
+                      {/* Micro progress bar — only for limited plans */}
+                      {!isUnlimitedTx && (
+                        <div style={{ height: 2, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginTop: 5 }}>
+                          <div style={{ height: "100%", width: `${txPct}%`, background: txAccent, borderRadius: 99, transition: "width 0.5s ease" }} />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
-              {/* Tx limit warning banner — only show when close/at limit */}
+              {/* Tx limit warning banner — only at 70%+ */}
               {!isUnlimitedTx && sub.txLimit !== null && currentMonthTxnCount >= Math.floor(sub.txLimit * 0.7) && (
                 <div style={{
                   background: txLimitHit ? "rgba(239,68,68,0.08)" : "rgba(245,158,11,0.06)",
                   border: `1px solid ${txLimitHit ? "rgba(239,68,68,0.3)" : "rgba(245,158,11,0.2)"}`,
-                  borderRadius: 10, padding: "8px 12px", marginBottom: 12,
+                  borderRadius: 10, padding: "8px 12px", marginBottom: 14,
                   display: "flex", alignItems: "center", justifyContent: "space-between",
+                  position: "relative", zIndex: 1,
                 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <AlertTriangle size={12} color={txLimitHit ? "#EF4444" : "#F59E0B"} />
@@ -504,20 +542,41 @@ export function GoalsScreen() {
                 </div>
               )}
 
-              <div style={{ height: 6, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
+              {/* ── Progress bar — 8px, glowing tip ── */}
+              <div style={{
+                height: 8,
+                background: "rgba(255,255,255,0.04)",
+                border: "1px solid rgba(255,255,255,0.1)",
+                borderRadius: 99, overflow: "hidden",
+                position: "relative", zIndex: 1,
+              }}>
                 <div style={{
-                  height: "100%", width: `${budgetUsedPct}%`, borderRadius: 99,
+                  height: "100%",
+                  width: `${budgetUsedPct}%`,
+                  borderRadius: 99,
                   background: budgetUsedPct >= 90
                     ? "linear-gradient(90deg, #EF4444, #DC2626)"
                     : budgetUsedPct >= 70
                     ? "linear-gradient(90deg, #F59E0B, #D97706)"
-                    : "linear-gradient(90deg, #D4AF37, #A8860C)",
-                  transition: "width 0.8s ease", boxShadow: "0 0 8px rgba(212,175,55,0.4)",
+                    : "linear-gradient(90deg, #D4AF37, #F0C040)",
+                  transition: "width 0.8s cubic-bezier(0.4,0,0.2,1)",
+                  boxShadow: budgetUsedPct > 0
+                    ? `0 0 12px ${budgetUsedPct >= 90 ? "rgba(239,68,68,0.6)" : budgetUsedPct >= 70 ? "rgba(245,158,11,0.6)" : "rgba(212,175,55,0.6)"}`
+                    : "none",
                 }} />
               </div>
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, marginTop: 10 }}>
-                Day {dayOfMonth} of {daysInMonth} — {Math.round((dayOfMonth / daysInMonth) * 100)}% through {monthName}
-              </p>
+
+              {/* ── Footer — motivating day counter ── */}
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12, position: "relative", zIndex: 1 }}>
+                <CalendarDays size={13} color="rgba(212,175,55,0.7)" />
+                <p style={{
+                  fontFamily: "Inter", fontSize: 10, fontWeight: 600,
+                  color: "rgba(212,175,55,0.8)",
+                  letterSpacing: 0.2,
+                }}>
+                  Day {dayOfMonth} of {daysInMonth} – {Math.round((dayOfMonth / daysInMonth) * 100)}% through {monthName}. Keep the momentum.
+                </p>
+              </div>
             </div>
           </div>
 
