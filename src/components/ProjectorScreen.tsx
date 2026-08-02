@@ -2,12 +2,14 @@ import { useState } from "react";
 import {
   Sparkles, Trophy, TrendingUp, Scissors, Target,
   CreditCard, ChevronRight, Calculator, ArrowLeft,
-  BarChart2, Zap, Shield, Brain, CheckCircle,
+  BarChart2, Zap, Shield, Brain, CheckCircle, Lock,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { useTransactions, useGoals } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useTheme } from "@/hooks/useTheme";
+import { useSubscription } from "@/hooks/useSubscription";
+import { UpgradeModal } from "./modals/UpgradeModal";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
 
@@ -59,6 +61,28 @@ export function ProjectorScreen() {
   const { data: transactions = [] } = useTransactions(200);
   const { data: goals = [] } = useGoals();
   const [activeTool, setActiveTool] = useState<Tool>("landing");
+
+  // ── Subscription gating ───────────────────────────────────────
+  const sub = useSubscription();
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean }>({ open: false });
+
+  // maxYears: how far ahead the user can project
+  // starter=1, wealth_builder=5, financial_free/trial=10
+  const maxYears: number =
+    sub.effectivePlan === "financial_free" || sub.effectivePlan === "trial" ? 10
+    : sub.effectivePlan === "wealth_builder" ? 5
+    : 1;
+
+  // Label for the Snapshot "PROJECTION" metric
+  const projectionLabel = maxYears === 10 ? "10 Yrs" : maxYears === 5 ? "5 Yrs" : "1 Yr";
+
+  // Helper: open upgrade modal and clamp year selection to the allowed max
+  const handleLockedPeriod = () => setUpgradeModal({ open: true });
+
+  // Ensure active year selections are always within the allowed range
+  // (guards against plan downgrade mid-session)
+  const safeYears = Math.min(years, maxYears);
+  const safeWhatifYears = Math.min(whatifYears, maxYears);
 
   // input styles — theme-aware
   const inputStyle: React.CSSProperties = {
@@ -129,10 +153,10 @@ export function ProjectorScreen() {
     const pmt = parseFloat(monthly) || 0;
     const r = parseFloat(rate) || 0;
     const pv = parseFloat(starting) || 0;
-    const fv = compound(pmt, r, years, pv);
-    const totalSaved = pmt * years * 12 + pv;
+    const fv = compound(pmt, r, safeYears, pv);
+    const totalSaved = pmt * safeYears * 12 + pv;
     const interest = fv - totalSaved;
-    setCompoundResult({ fv, totalSaved, interest, growthPct: totalSaved > 0 ? (interest / totalSaved) * 100 : 0, monthly: pmt, rate: r, years, isDemo: false });
+    setCompoundResult({ fv, totalSaved, interest, growthPct: totalSaved > 0 ? (interest / totalSaved) * 100 : 0, monthly: pmt, rate: r, years: safeYears, isDemo: false });
   };
 
   const barHeights = (() => {
@@ -146,7 +170,7 @@ export function ProjectorScreen() {
 
   const milestone = yearsToMillion(compoundResult.monthly, compoundResult.rate, 0);
   const cutAmount = parseFloat(whatifCut) || 0;
-  const whatifFv = compound(cutAmount, parseFloat(whatifRate) || 12, whatifYears, 0);
+  const whatifFv = compound(cutAmount, parseFloat(whatifRate) || 12, safeWhatifYears, 0);
   const currentCatSpend = spendByCat[whatifCat] || 0;
   const selectedGoal = goals.find((g) => g.id === selectedGoalId);
   const goalRemaining = selectedGoal ? Math.max(0, Number(selectedGoal.target_amount) - Number(selectedGoal.saved_amount)) : 0;
@@ -197,7 +221,7 @@ export function ProjectorScreen() {
 
   const TOOLS = [
     { key: "analyzer" as Tool, icon: TrendingUp, label: "Savings Analyzer", desc: "See your savings rate vs the 20% rule and close the gap.", color: "#22C55E", bg: "rgba(34,197,94,0.08)", border: "rgba(34,197,94,0.2)", insight: monthIncome > 0 ? `Your savings rate is ${savingsRate}% this month` : "Add income to see your savings rate", insightColor: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
-    { key: "whatif" as Tool, icon: Scissors, label: "What-If Modeler", desc: "Cut one expense. See how much wealth it creates over time.", color: "#D4AF37", bg: "rgba(212,175,55,0.08)", border: "rgba(212,175,55,0.2)", insight: currentCatSpend > 0 ? `You spent ${fmt(currentCatSpend)} on ${whatifCat} this month` : "Model spending cuts to grow wealth faster", insightColor: "#D4AF37" },
+    { key: "whatif" as Tool, icon: Scissors, label: "What-If Modeler", desc: "Cut one expense. See how much wealth it creates over time.", color: "#D4AF37", bg: "rgba(212,175,55,0.08)", border: "rgba(212,175,55,0.2)", insight: maxYears < 5 ? "Unlock 5 & 10-year simulations with Wealth Builder+" : currentCatSpend > 0 ? `You spent ${fmt(currentCatSpend)} on ${whatifCat} this month` : "Model spending cuts to grow wealth faster", insightColor: maxYears < 5 ? "#F59E0B" : "#D4AF37" },
     { key: "goalpath" as Tool, icon: Target, label: "Goal Path Calculator", desc: "Pick a goal. Get the exact monthly savings plan to hit it on time.", color: "#A884FF", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.2)", insight: goals.length > 0 ? `You have ${goals.filter((g) => g.status === "active").length} active goal${goals.filter((g) => g.status === "active").length !== 1 ? "s" : ""}` : "Create a goal to plan your path", insightColor: "#A884FF" },
     { key: "debt" as Tool, icon: CreditCard, label: "Debt Payoff Planner", desc: "Enter your debt. See the fastest, cheapest way to clear it.", color: "#EF4444", bg: "rgba(239,68,68,0.08)", border: "rgba(239,68,68,0.2)", insight: "M-Shwari, Fuliza, bank loans, credit cards", insightColor: "#EF4444" },
     { key: "compound" as Tool, icon: Calculator, label: "Compound Calculator", desc: "Set your monthly savings and see how wealth compounds over years.", color: "#F59E0B", bg: "rgba(245,158,11,0.08)", border: "rgba(245,158,11,0.2)", insight: "KES 5,000/month at 12% = KES 408,000 in 5 years", insightColor: "#F59E0B" },
@@ -218,26 +242,70 @@ export function ProjectorScreen() {
       {/* ── LANDING ── */}
       {activeTool === "landing" && (
         <div className="px-5" style={{ marginTop: 20 }}>
-          {/* Snapshot card — always dark gold */}
-          <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.3)", borderRadius: 20, padding: 20, marginBottom: 24, position: "relative", overflow: "hidden" }}>
+          {/* ── Snapshot card — premium 4-column grid ── */}
+          <div style={{
+            background: "radial-gradient(ellipse at top left, #2A2500 0%, #0D0C00 70%)",
+            border: "1px solid rgba(212,175,55,0.35)",
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 24,
+            position: "relative",
+            overflow: "hidden",
+            boxShadow: "inset 0 1px 0 rgba(212,175,55,0.25), 0 8px 32px rgba(0,0,0,0.6)",
+          }}>
+            <style>{`@keyframes snap-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
+            {/* Shimmer strip */}
+            <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+              <div style={{ position: "absolute", top: 0, bottom: 0, width: "30%", background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.05), transparent)", animation: "snap-shimmer 5s ease-in-out infinite" }} />
+            </div>
+            {/* Top edge bevel */}
             <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)" }} />
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+
+            {/* Header */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, position: "relative", zIndex: 1 }}>
               <div style={{ width: 32, height: 32, borderRadius: "50%", background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <Brain size={16} color="#D4AF37" />
               </div>
               <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 2 }}>YOUR SNAPSHOT</p>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-              {[
-                { label: "SAVINGS RATE", value: monthIncome > 0 ? `${savingsRate}%` : "—", color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
-                { label: "MONTHLY SAVED", value: monthIncome > 0 ? fmt(Math.max(0, monthlySavings)) : "—", color: "#D4AF37" },
-                { label: "ACTIVE GOALS", value: String(goals.filter((g) => g.status === "active").length), color: "#A884FF" },
-              ].map((item) => (
-                <div key={item.label} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)", textAlign: "center" }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 1.5, color: "rgba(255,255,255,0.3)", marginBottom: 5 }}>{item.label}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: item.color }}>{item.value}</p>
-                </div>
-              ))}
+
+            {/* 4-metric grid container */}
+            <div style={{
+              display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8,
+              background: "rgba(0,0,0,0.4)", borderRadius: 14, padding: 12,
+              position: "relative", zIndex: 1,
+            }}>
+              {/* SAVINGS RATE */}
+              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #22C55E" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Savings Rate</p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B", lineHeight: 1.2 }}>
+                  {monthIncome > 0 ? `${savingsRate}%` : "—"}
+                </p>
+              </div>
+
+              {/* MONTHLY SAVED */}
+              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #D4AF37" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Monthly Saved</p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#D4AF37", lineHeight: 1.2 }}>
+                  {monthIncome > 0 ? (monthlySavings > 0 ? `${Math.round(monthlySavings / 1000)}K` : "—") : "—"}
+                </p>
+              </div>
+
+              {/* ACTIVE GOALS */}
+              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #A884FF" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Active Goals</p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#A884FF", lineHeight: 1.2 }}>
+                  {goals.filter((g) => g.status === "active").length}
+                </p>
+              </div>
+
+              {/* PROJECTION — plan-locked horizon */}
+              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #F59E0B" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Projection</p>
+                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#F59E0B", lineHeight: 1.2 }}>
+                  {projectionLabel}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -365,20 +433,45 @@ export function ProjectorScreen() {
           <div>
             <label style={labelStyle}>Over how many years</label>
             <div style={{ display: "flex", gap: 8 }}>
-              {PERIODS.map((p) => (
-                <button key={p.label} onClick={() => setWhatifYears(p.years)} style={{ flex: 1, background: whatifYears === p.years ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A", border: whatifYears === p.years ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, color: whatifYears === p.years ? "#0A0A0A" : theme.textMuted, borderRadius: 999, padding: "10px 0", fontFamily: "Inter", fontSize: 12, fontWeight: whatifYears === p.years ? 700 : 500, cursor: "pointer" }}>{p.label}</button>
-              ))}
+              {PERIODS.map((p) => {
+                const isLocked  = p.years > maxYears;
+                const isActive  = safeWhatifYears === p.years && !isLocked;
+                return (
+                  <button
+                    key={p.label}
+                    onClick={() => {
+                      if (isLocked) { handleLockedPeriod(); return; }
+                      setWhatifYears(p.years);
+                    }}
+                    style={{
+                      flex: 1, position: "relative" as const,
+                      background: isActive ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A",
+                      border: isActive ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`,
+                      color: isActive ? "#0A0A0A" : theme.textMuted,
+                      borderRadius: 999, padding: "10px 0",
+                      fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500,
+                      cursor: isLocked ? "pointer" : "pointer",
+                      opacity: isLocked ? 0.4 : 1,
+                      filter: isLocked ? "grayscale(1)" : "none",
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 3,
+                    }}
+                  >
+                    {isLocked && <Lock size={9} color={theme.textMuted} />}
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           {cutAmount > 0 && (
             <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(34,197,94,0.25)", borderRadius: 18, padding: 20 }}>
               <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#22C55E", marginBottom: 12 }}>SCENARIO RESULT</p>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textMuted, marginBottom: 6 }}>Cutting <span style={{ color: theme.textPrimary, fontWeight: 600 }}>{fmt(cutAmount)}</span> from {whatifCat} monthly and investing at {whatifRate}% for {whatifYears} year{whatifYears > 1 ? "s" : ""}:</p>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textMuted, marginBottom: 6 }}>Cutting <span style={{ color: theme.textPrimary, fontWeight: 600 }}>{fmt(cutAmount)}</span> from {whatifCat} monthly and investing at {whatifRate}% for {safeWhatifYears} year{safeWhatifYears > 1 ? "s" : ""}:</p>
               <p className="font-display" style={{ fontSize: 32, fontWeight: 700, color: "#22C55E", marginBottom: 16 }}>{fmt(whatifFv)}</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 {[
-                  { label: "TOTAL INVESTED", value: fmt(cutAmount * whatifYears * 12) },
-                  { label: "INTEREST EARNED", value: fmt(Math.max(0, whatifFv - cutAmount * whatifYears * 12)) },
+                  { label: "TOTAL INVESTED", value: fmt(cutAmount * safeWhatifYears * 12) },
+                  { label: "INTEREST EARNED", value: fmt(Math.max(0, whatifFv - cutAmount * safeWhatifYears * 12)) },
                 ].map((item) => (
                   <div key={item.label} style={{ background: isDay ? "#F5F0E8" : "#1A1A1A", borderRadius: 10, padding: "10px 12px" }}>
                     <p style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 4 }}>{item.label}</p>
@@ -529,9 +622,34 @@ export function ProjectorScreen() {
             <div>
               <label style={labelStyle}>Investment Period</label>
               <div style={{ display: "flex", gap: 8 }}>
-                {PERIODS.map((p) => (
-                  <button key={p.label} onClick={() => setYears(p.years)} style={{ flex: 1, background: years === p.years ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A", border: years === p.years ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, color: years === p.years ? "#0A0A0A" : theme.textMuted, borderRadius: 999, padding: "10px 0", fontFamily: "Inter", fontSize: 12, fontWeight: years === p.years ? 700 : 500, cursor: "pointer" }}>{p.label}</button>
-                ))}
+                {PERIODS.map((p) => {
+                  const isLocked = p.years > maxYears;
+                  const isActive = safeYears === p.years && !isLocked;
+                  return (
+                    <button
+                      key={p.label}
+                      onClick={() => {
+                        if (isLocked) { handleLockedPeriod(); return; }
+                        setYears(p.years);
+                      }}
+                      style={{
+                        flex: 1, position: "relative" as const,
+                        background: isActive ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A",
+                        border: isActive ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`,
+                        color: isActive ? "#0A0A0A" : theme.textMuted,
+                        borderRadius: 999, padding: "10px 0",
+                        fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500,
+                        cursor: "pointer",
+                        opacity: isLocked ? 0.4 : 1,
+                        filter: isLocked ? "grayscale(1)" : "none",
+                        display: "flex", alignItems: "center", justifyContent: "center", gap: 3,
+                      }}
+                    >
+                      {isLocked && <Lock size={9} color={theme.textMuted} />}
+                      {p.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div>
@@ -591,6 +709,16 @@ export function ProjectorScreen() {
           </div>
         </div>
       )}
+
+      {/* ── Projection-limit upgrade modal ── */}
+      <UpgradeModal
+        open={upgradeModal.open}
+        onClose={() => setUpgradeModal({ open: false })}
+        onUpgrade={() => { setUpgradeModal({ open: false }); }}
+        reason="projection_limit"
+        currentPlan={sub.storedPlan}
+        usedCount={maxYears}
+      />
 
       <BottomNav />
     </div>
