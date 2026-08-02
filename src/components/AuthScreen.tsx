@@ -707,27 +707,47 @@ export function AuthScreen() {
                 gap: 8,
               }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                  <img
-                    src="/miliki-icon-512.png"
-                    alt="MILIKI"
-                    style={{
-                      width: 28, height: 28,
-                      borderRadius: "50%",
-                      objectFit: "contain",
-                      opacity: 0.75,
-                    }}
-                  />
-                  <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
-                  <img
-                    src="/vtec-icon-512.png"
-                    alt="VTEC Business Group"
-                    style={{
-                      width: 28, height: 28,
-                      borderRadius: "50%",
-                      objectFit: "contain",
-                      opacity: 0.75,
-                    }}
-                  />
+                  {/* MILIKI icon — white-tinted pill so transparent logo is visible */}
+                  <div style={{
+                    width: 36, height: 36,
+                    borderRadius: "50%",
+                    background: "rgba(255,255,255,0.12)",
+                    border: "1px solid rgba(255,255,255,0.15)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    flexShrink: 0,
+                  }}>
+                    <img
+                      src="/miliki-icon-512.png"
+                      alt="MILIKI"
+                      style={{
+                        width: 22, height: 22,
+                        borderRadius: "50%",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ width: 1, height: 22, background: "rgba(255,255,255,0.15)" }} />
+
+                  {/* VTEC icon — same pill wrapper for visual parity */}
+                  <div style={{
+                    width: 36, height: 36,
+                    borderRadius: "50%",
+                    background: "rgba(255,255,255,0.12)",
+                    border: "1px solid rgba(255,255,255,0.15)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    flexShrink: 0,
+                  }}>
+                    <img
+                      src="/vtec-icon-512.png"
+                      alt="VTEC Business Group"
+                      style={{
+                        width: 22, height: 22,
+                        borderRadius: "50%",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </div>
                 </div>
                 <p style={{
                   margin: 0,
