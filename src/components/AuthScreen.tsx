@@ -13,89 +13,73 @@ import { OtpVerification } from "./auth/OtpVerification";
 import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
 import { BiometricSignIn } from "./auth/BiometricSignIn";
+import { useTheme, Theme, NIGHT } from "@/hooks/useTheme";
 
 /* ─────────────────────────────────────────────
-   DESIGN TOKENS
+   STATIC BRAND COLORS (non-theme, intentional)
 ───────────────────────────────────────────── */
-const GOLD       = "#D4AF37";
-const GOLD_DIM   = "rgba(212,175,55,0.4)";
-const GOLD_GLOW  = "rgba(212,175,55,0.15)";
-const GOLD_GLOW2 = "rgba(212,175,55,0.20)";
-const GREEN      = "#22C55E";
-const BLUE       = "#3B82F6";
-const PURPLE     = "#A855F7";
-const BG_DEEP    = "radial-gradient(ellipse at top center, #1A1A00 0%, #0A0A05 60%, #050505 100%)";
+const GREEN  = "#22C55E";
+const BLUE   = "#3B82F6";
+const PURPLE = "#A855F7";
 
 /* ─────────────────────────────────────────────
-   EXPORTED SHARED STYLES (used by child screens)
+   DYNAMIC STYLE FACTORIES
+   Use these in any component that calls useTheme()
 ───────────────────────────────────────────── */
-export const labelStyle: CSSProperties = {
+export const makeLabelStyle = (theme: Theme): CSSProperties => ({
   display: "block",
   fontFamily: "Inter, sans-serif",
   fontSize: 11,
   fontWeight: 600,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
-  color: "#777",
+  color: theme.textMuted,
   marginBottom: 6,
-};
+});
 
-export const inputStyle: CSSProperties = {
+export const makeInputStyle = (isDay: boolean, theme: Theme): CSSProperties => ({
   width: "100%",
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.07)",
+  background: isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)",
+  border: `1px solid ${isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)"}`,
   borderRadius: 12,
   padding: "13px 16px 13px 44px",
-  color: "#FFFFFF",
+  color: theme.textPrimary,
   fontFamily: "Inter, sans-serif",
   fontSize: 14,
   outline: "none",
   boxSizing: "border-box",
   transition: "border 0.2s ease, box-shadow 0.2s ease",
-};
+});
 
-export const goldButton: CSSProperties = {
+export const makeGoldButton = (isDay: boolean, theme: Theme): CSSProperties => ({
   width: "100%",
-  background: "linear-gradient(135deg, #D4AF37 0%, #A8860C 100%)",
+  background: isDay
+    ? "linear-gradient(135deg, #A8860C 0%, #8B6914 100%)"
+    : "linear-gradient(135deg, #D4AF37 0%, #A8860C 100%)",
   border: "none",
   borderRadius: 14,
   padding: "15px 0",
-  color: "#0A0A05",
+  color: isDay ? "#FFFFFF" : "#0A0A05",
   fontFamily: "Inter, sans-serif",
   fontWeight: 700,
   fontSize: 15,
   cursor: "pointer",
   letterSpacing: "0.02em",
-  boxShadow: `0 4px 28px ${GOLD_GLOW2}`,
+  boxShadow: `0 4px ${isDay ? "20px" : "28px"} ${theme.goldGlow}`,
   transition: "opacity 0.2s ease, transform 0.15s ease",
-};
-
-const glassCard: CSSProperties = {
-  background: "rgba(255,255,255,0.03)",
-  backdropFilter: "blur(12px)",
-  WebkitBackdropFilter: "blur(12px)",
-  border: "1px solid rgba(212,175,55,0.12)",
-  borderRadius: 24,
-  padding: "24px 20px",
-};
-
-const outlineButton: CSSProperties = {
-  width: "100%",
-  background: "transparent",
-  border: `1px solid ${GOLD_DIM}`,
-  color: GOLD,
-  fontFamily: "Inter, sans-serif",
-  fontWeight: 700,
-  fontSize: 14,
-  borderRadius: 14,
-  padding: "14px 0",
-  cursor: "pointer",
-  letterSpacing: "0.02em",
-  transition: "background 0.2s ease, border-color 0.2s ease",
-};
+});
 
 /* ─────────────────────────────────────────────
-   KEYFRAMES
+   LEGACY EXPORTS — dark-mode defaults for backward
+   compat with OtpVerification, ForgotPassword, etc.
+   TODO: Update those child files to use the make* factories above.
+───────────────────────────────────────────── */
+export const labelStyle: CSSProperties = makeLabelStyle(NIGHT);
+export const inputStyle: CSSProperties = makeInputStyle(false, NIGHT);
+export const goldButton: CSSProperties = makeGoldButton(false, NIGHT);
+
+/* ─────────────────────────────────────────────
+   KEYFRAMES  (unchanged — color tokens not used here)
 ───────────────────────────────────────────── */
 const KEYFRAMES = `
 @keyframes fadeSlideUp {
@@ -155,23 +139,31 @@ function IconInput({
   icon: React.ReactNode; label: string; type?: string;
   placeholder: string; value: string; onChange: (v: string) => void; invalid?: boolean;
 }) {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
   const [focused, setFocused] = useState(false);
-  const borderColor = invalid ? "#EF4444" : focused ? GOLD : "rgba(255,255,255,0.07)";
-  const shadow = focused && !invalid ? `0 0 20px ${GOLD_GLOW}` : "none";
+
+  const defaultBorder = isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)";
+  const borderColor = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
+  const shadow = focused && !invalid ? `0 0 20px ${theme.goldGlow}` : "none";
+
+  const dynLabel = makeLabelStyle(theme);
+  const dynInput = makeInputStyle(isDay, theme);
 
   return (
     <div>
-      <label style={labelStyle}>{label}</label>
+      <label style={dynLabel}>{label}</label>
       <div style={{ position: "relative" }}>
         <span style={{
           position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
-          color: focused ? GOLD : "#555", display: "flex", alignItems: "center",
+          color: focused ? theme.gold : theme.textMuted,
+          display: "flex", alignItems: "center",
           pointerEvents: "none", transition: "color 0.2s ease",
         }}>
           {icon}
         </span>
         <input
-          style={{ ...inputStyle, border: `1px solid ${borderColor}`, boxShadow: shadow }}
+          style={{ ...dynInput, border: `1px solid ${borderColor}`, boxShadow: shadow }}
           type={type} placeholder={placeholder} value={value}
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -190,36 +182,47 @@ function PasswordField({
   label: string; placeholder: string; value: string;
   onChange: (v: string) => void; invalid?: boolean;
 }) {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
-  const borderColor = invalid ? "#EF4444" : focused ? GOLD : "rgba(255,255,255,0.07)";
-  const shadow = focused && !invalid ? `0 0 20px ${GOLD_GLOW}` : "none";
+
+  const defaultBorder = isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)";
+  const borderColor = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
+  const shadow = focused && !invalid ? `0 0 20px ${theme.goldGlow}` : "none";
+
+  const dynLabel = makeLabelStyle(theme);
+  const dynInput = makeInputStyle(isDay, theme);
 
   return (
     <div>
-      <label style={labelStyle}>{label}</label>
+      <label style={dynLabel}>{label}</label>
       <div style={{ position: "relative" }}>
         <span style={{
           position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
-          color: focused ? GOLD : "#555", display: "flex", alignItems: "center",
+          color: focused ? theme.gold : theme.textMuted,
+          display: "flex", alignItems: "center",
           pointerEvents: "none", transition: "color 0.2s ease",
         }}>
           <Lock size={16} />
         </span>
         <input
-          style={{ ...inputStyle, paddingRight: 48, border: `1px solid ${borderColor}`, boxShadow: shadow }}
+          style={{ ...dynInput, paddingRight: 48, border: `1px solid ${borderColor}`, boxShadow: shadow }}
           type={visible ? "text" : "password"} placeholder={placeholder} value={value}
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         />
-        <button type="button" onClick={() => setVisible((v) => !v)}
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
           style={{
             position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)",
             background: "transparent", border: "none", padding: 4,
-            cursor: "pointer", color: visible ? GOLD : "#555",
+            cursor: "pointer", color: visible ? theme.gold : theme.textMuted,
             display: "flex", alignItems: "center", transition: "color 0.2s ease",
-          }}>
+          }}
+        >
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
@@ -231,16 +234,19 @@ function PasswordField({
    SECURE BADGE (inside forms)
 ───────────────────────────────────────────── */
 function SecureBadge() {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   return (
     <div style={{
       display: "flex", alignItems: "center", justifyContent: "center",
       gap: 6, marginTop: 16, paddingTop: 14,
-      borderTop: "1px solid rgba(255,255,255,0.04)",
+      borderTop: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)"}`,
     }}>
-      <Lock size={11} color="#444" />
+      <Lock size={11} color={theme.textMuted} />
       <span style={{
         fontFamily: "Inter, sans-serif", fontSize: 10,
-        color: "#444", letterSpacing: "0.06em",
+        color: theme.textMuted, letterSpacing: "0.06em",
       }}>
         256-BIT ENCRYPTED · SECURE &amp; PRIVATE
       </span>
@@ -252,6 +258,9 @@ function SecureBadge() {
    SIGN UP FORM
 ───────────────────────────────────────────── */
 function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail]       = useState("");
   const [phone, setPhone]       = useState("");
@@ -261,12 +270,24 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const [tried, setTried]       = useState(false);
   const recordTerms = useRecordTermsAcceptance();
 
+  const glassBg     = isDay ? "rgba(0,0,0,0.03)"  : "rgba(255,255,255,0.03)";
+  const glassCard: CSSProperties = {
+    background: glassBg,
+    backdropFilter: "blur(12px)",
+    WebkitBackdropFilter: "blur(12px)",
+    border: `1px solid ${isDay ? "rgba(212,175,55,0.20)" : "rgba(212,175,55,0.12)"}`,
+    borderRadius: 24,
+    padding: "24px 20px",
+  };
+
+  const dynGoldButton = makeGoldButton(isDay, theme);
+
   const submit = async () => {
     setTried(true);
-    if (!fullName.trim())     return notify.warning("Enter your full name");
-    if (!email.trim())        return notify.warning("Enter your email");
-    if (password.length < 8)  return notify.warning("Password must be at least 8 characters");
-    if (password !== confirm)  return notify.warning("Passwords don't match");
+    if (!fullName.trim())    return notify.warning("Enter your full name");
+    if (!email.trim())       return notify.warning("Enter your email");
+    if (password.length < 8) return notify.warning("Password must be at least 8 characters");
+    if (password !== confirm) return notify.warning("Passwords don't match");
     setLoading(true);
     try {
       const { error } = await supabase.auth.signUp({
@@ -302,10 +323,12 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         <PasswordField label="Confirm Password" placeholder="Re-enter password"
           value={confirm} onChange={setConfirm} invalid={tried && confirm !== password} />
         <div style={{ marginTop: 4 }}>
-          <button onClick={submit} disabled={loading}
-            style={{ ...goldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+          <button
+            onClick={submit} disabled={loading}
+            style={{ ...dynGoldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
             onMouseEnter={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
-            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}>
+            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+          >
             {loading ? "Creating account…" : "Create My Account"}
           </button>
         </div>
@@ -319,9 +342,24 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
    SIGN IN FORM
 ───────────────────────────────────────────── */
 function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => void }) {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading]   = useState(false);
+
+  const glassBg = isDay ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.03)";
+  const glassCard: CSSProperties = {
+    background: glassBg,
+    backdropFilter: "blur(12px)",
+    WebkitBackdropFilter: "blur(12px)",
+    border: `1px solid ${isDay ? "rgba(212,175,55,0.20)" : "rgba(212,175,55,0.12)"}`,
+    borderRadius: 24,
+    padding: "24px 20px",
+  };
+
+  const dynGoldButton = makeGoldButton(isDay, theme);
 
   const submit = async () => {
     if (!email || !password) return notify.warning("Enter your email and password");
@@ -346,17 +384,19 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
         <PasswordField label="Password" placeholder="Your password"
           value={password} onChange={setPassword} />
         <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 10 }}>
-          <button onClick={submit} disabled={loading}
-            style={{ ...goldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+          <button
+            onClick={submit} disabled={loading}
+            style={{ ...dynGoldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
             onMouseEnter={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
-            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}>
+            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+          >
             {loading ? "Signing in…" : "Sign In"}
           </button>
           <div className="biometric-wrapper">
             <BiometricSignIn onDone={onDone} />
           </div>
           <button onClick={onForgot} style={{
-            background: "transparent", border: "none", color: GOLD,
+            background: "transparent", border: "none", color: theme.gold,
             fontFamily: "Inter, sans-serif", fontSize: 13, fontWeight: 500,
             cursor: "pointer", textAlign: "center", paddingTop: 2, paddingBottom: 2,
             letterSpacing: "0.01em",
@@ -374,10 +414,13 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
    TRUST BADGE ROW
 ───────────────────────────────────────────── */
 function TrustBadges() {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   const badges = [
-    { icon: <Shield size={18} color={GOLD} />,  title: "256-bit",   sub: "ENCRYPTION" },
-    { icon: <Lock size={18}  color={GREEN} />,  title: "Private",   sub: "YOUR DATA ONLY" },
-    { icon: <Zap  size={18}  color={BLUE}  />,  title: "Real-time", sub: "LIVE SYNC" },
+    { icon: <Shield size={18} color={theme.gold} />, title: "256-bit",   sub: "ENCRYPTION" },
+    { icon: <Lock   size={18} color={GREEN}       />, title: "Private",   sub: "YOUR DATA ONLY" },
+    { icon: <Zap    size={18} color={BLUE}        />, title: "Real-time", sub: "LIVE SYNC" },
   ];
 
   return (
@@ -385,8 +428,8 @@ function TrustBadges() {
       {badges.map((b, i) => (
         <div key={i} style={{
           flex: 1,
-          background: "rgba(255,255,255,0.03)",
-          border: "1px solid rgba(255,255,255,0.06)",
+          background: isDay ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.03)",
+          border: `1px solid ${isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.06)"}`,
           borderRadius: 16,
           padding: "14px 8px",
           textAlign: "center",
@@ -396,11 +439,11 @@ function TrustBadges() {
           {b.icon}
           <span style={{
             fontFamily: "Inter, sans-serif", fontSize: 12,
-            fontWeight: 700, color: "#E5E5E5", lineHeight: 1,
+            fontWeight: 700, color: theme.textPrimary, lineHeight: 1,
           }}>{b.title}</span>
           <span style={{
             fontFamily: "Inter, sans-serif", fontSize: 9,
-            fontWeight: 600, color: "#555",
+            fontWeight: 600, color: theme.textMuted,
             letterSpacing: "0.07em", textTransform: "uppercase",
           }}>{b.sub}</span>
         </div>
@@ -413,58 +456,55 @@ function TrustBadges() {
    VALUE PROPS LIST
 ───────────────────────────────────────────── */
 function ValueProps() {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   const props = [
     {
-      icon: <BarChart2 size={20} color={GREEN} />,
+      icon: <BarChart2   size={20} color={GREEN}      />,
       title: "Wealth Snapshot",
       desc: "Live income, spending & savings.",
-      anim: "stagger1",
-      delay: "0.18s",
+      anim: "stagger1", delay: "0.18s",
     },
     {
-      icon: <Target size={20} color={GOLD} />,
+      icon: <Target      size={20} color={theme.gold} />,
       title: "Savings Goals",
       desc: "Milestones, progress & wins.",
-      anim: "stagger2",
-      delay: "0.26s",
+      anim: "stagger2", delay: "0.26s",
     },
     {
-      icon: <Brain size={20} color={BLUE} />,
+      icon: <Brain       size={20} color={BLUE}       />,
       title: "MILIKI AI",
       desc: "Tailored wealth insights, always on.",
-      anim: "stagger3",
-      delay: "0.34s",
+      anim: "stagger3", delay: "0.34s",
     },
     {
-      icon: <TrendingUp size={20} color={PURPLE} />,
+      icon: <TrendingUp  size={20} color={PURPLE}     />,
       title: "Portfolio Tracker",
       desc: "Monitor every investment.",
-      anim: "stagger4",
-      delay: "0.42s",
+      anim: "stagger4", delay: "0.42s",
     },
   ];
 
   return (
     <div style={{ marginTop: 24 }}>
       {/* Section label */}
-      <div style={{
-        display: "flex", alignItems: "center", gap: 10, marginBottom: 14,
-      }}>
-        <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.05)" }} />
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+        <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
         <span style={{
           fontFamily: "Inter, sans-serif", fontSize: 9.5,
-          fontWeight: 700, color: "#444",
+          fontWeight: 700, color: theme.textMuted,
           letterSpacing: "0.12em", textTransform: "uppercase",
           whiteSpace: "nowrap",
         }}>WHAT YOU GET</span>
-        <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.05)" }} />
+        <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {props.map((p, i) => (
           <div key={i} style={{
-            background: "rgba(255,255,255,0.02)",
-            border: "1px solid rgba(255,255,255,0.04)",
+            background: isDay ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.02)",
+            border: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)"}`,
             borderRadius: 12,
             padding: "14px 16px",
             display: "flex", alignItems: "center", gap: 14,
@@ -472,7 +512,7 @@ function ValueProps() {
           }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10, flexShrink: 0,
-              background: "rgba(255,255,255,0.04)",
+              background: isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
               {p.icon}
@@ -480,11 +520,11 @@ function ValueProps() {
             <div>
               <div style={{
                 fontFamily: "Inter, sans-serif", fontSize: 13,
-                fontWeight: 700, color: "#E5E5E5", marginBottom: 2,
+                fontWeight: 700, color: theme.textPrimary, marginBottom: 2,
               }}>{p.title}</div>
               <div style={{
                 fontFamily: "Inter, sans-serif", fontSize: 11,
-                color: "#555", lineHeight: 1.4,
+                color: theme.textMuted, lineHeight: 1.4,
               }}>{p.desc}</div>
             </div>
           </div>
@@ -498,6 +538,8 @@ function ValueProps() {
    CROWN HERO
 ───────────────────────────────────────────── */
 function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
+  const theme = useTheme();
+
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28 }}>
       <div style={{ position: "relative", marginBottom: 16 }}>
@@ -506,12 +548,15 @@ function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
           background: "radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 70%)",
           animation: "crownPulse 3s ease-in-out infinite",
         }} />
-        <Crown style={{ width: 40, height: 40, color: GOLD, position: "relative", zIndex: 1 }} strokeWidth={1.5} />
+        <Crown
+          style={{ width: 40, height: 40, color: theme.gold, position: "relative", zIndex: 1 }}
+          strokeWidth={1.5}
+        />
       </div>
       <h1 style={{
         fontFamily: "'Georgia', 'Times New Roman', serif",
         fontWeight: 700, fontSize: 28,
-        color: "#FFFFFF", textAlign: "center",
+        color: theme.textPrimary, textAlign: "center",
         margin: 0, letterSpacing: "-0.01em", lineHeight: 1.15,
       }}>
         {title}
@@ -519,7 +564,7 @@ function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
       <p style={{
         marginTop: 10,
         fontFamily: "Inter, sans-serif", fontSize: 13,
-        color: "#666", textAlign: "center", lineHeight: 1.6,
+        color: theme.textSecondary, textAlign: "center", lineHeight: 1.6,
         maxWidth: 300,
       }}>
         {subtitle}
@@ -532,17 +577,26 @@ function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
    BACK BUTTON
 ───────────────────────────────────────────── */
 function BackButton({ onPress }: { onPress: () => void }) {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
+  const baseBg  = isDay ? "rgba(0,0,0,0.05)"  : "rgba(255,255,255,0.05)";
+  const hoverBg = isDay ? "rgba(0,0,0,0.09)"  : "rgba(255,255,255,0.09)";
+
   return (
-    <button onClick={onPress} aria-label="Back" style={{
-      background: "rgba(255,255,255,0.05)", border: "none",
-      borderRadius: "50%", width: 38, height: 38,
-      display: "flex", alignItems: "center", justifyContent: "center",
-      cursor: "pointer", marginBottom: 16, alignSelf: "flex-start",
-      transition: "background 0.2s ease",
-    }}
-      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.09)"; }}
-      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.05)"; }}>
-      <ArrowLeft size={18} color={GOLD} />
+    <button
+      onClick={onPress} aria-label="Back"
+      style={{
+        background: baseBg, border: "none",
+        borderRadius: "50%", width: 38, height: 38,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        cursor: "pointer", marginBottom: 16, alignSelf: "flex-start",
+        transition: "background 0.2s ease",
+      }}
+      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = hoverBg; }}
+      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = baseBg; }}
+    >
+      <ArrowLeft size={18} color={theme.gold} />
     </button>
   );
 }
@@ -551,11 +605,14 @@ function BackButton({ onPress }: { onPress: () => void }) {
    AUTH SCREEN — ROOT
 ───────────────────────────────────────────── */
 export function AuthScreen() {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   const navigate = useNavigate();
-  const [mode, setMode]     = useState<Mode>("landing");
-  const [termsOpen, setTermsOpen]   = useState(false);
+  const [mode, setMode]               = useState<Mode>("landing");
+  const [termsOpen, setTermsOpen]     = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [animKey, setAnimKey]       = useState(0);
+  const [animKey, setAnimKey]         = useState(0);
   const [pendingSignup, setPendingSignup] = useState<{ email: string; fullName: string } | null>(null);
 
   const changeMode = (next: Mode) => {
@@ -569,22 +626,40 @@ export function AuthScreen() {
       title:    "Own Your Wealth.",
       subtitle: "Kenya's most advanced personal finance platform — built for how Kenyans earn, save, and invest.",
     },
-    signup:  { title: "Create Your Account",   subtitle: "Start tracking your wealth in minutes." },
-    signin:  { title: "Welcome Back",          subtitle: "Sign in to continue your journey." },
+    signup: { title: "Create Your Account", subtitle: "Start tracking your wealth in minutes." },
+    signin: { title: "Welcome Back",        subtitle: "Sign in to continue your journey." },
   };
 
   const showHero = mode !== "otp" && mode !== "forgot";
   const showBack = mode !== "landing" && mode !== "otp" && mode !== "forgot";
+
+  /* ── Derived theme helpers for landing glass trust bar ── */
+  const dynGoldButton     = makeGoldButton(isDay, theme);
+  const glassTrustBarBg   = isDay ? "rgba(0,0,0,0.02)"         : "rgba(255,255,255,0.02)";
+  const glassTrustBarBord = isDay ? "rgba(0,0,0,0.06)"         : "rgba(255,255,255,0.04)";
+  const hairline          = isDay ? "rgba(0,0,0,0.08)"         : "rgba(255,255,255,0.05)";
+  const agreeColor        = isDay ? "rgba(0,0,0,0.35)"         : "rgba(255,255,255,0.35)";
+  const iconRingBg        = isDay ? "rgba(0,0,0,0.08)"         : "rgba(255,255,255,0.10)";
+  const iconRingBorder    = isDay ? "rgba(0,0,0,0.12)"         : "rgba(255,255,255,0.14)";
+  const goldDivider       = isDay ? "rgba(139,105,20,0.18)"    : "rgba(212,175,55,0.18)";
+  const vtecGlow          = isDay ? "rgba(0,0,0,0.06)"         : "rgba(255,255,255,0.08)";
+  const corporateBy       = isDay ? "rgba(0,0,0,0.35)"         : "rgba(255,255,255,0.30)";
+
+  /* ── Page background: keep rich radial gradient for night ── */
+  const pageBg = isDay
+    ? theme.pageBg   // "#EDE0C4" warm cream
+    : "radial-gradient(ellipse at top center, #1A1A00 0%, #0A0A05 60%, #050505 100%)";
 
   return (
     <>
       <style>{KEYFRAMES}</style>
 
       <div style={{
-        minHeight: "100vh", background: BG_DEEP,
+        minHeight: "100vh", background: pageBg,
         display: "flex", flexDirection: "column",
         overflowY: "auto", scrollBehavior: "smooth",
         padding: "64px 24px 48px", boxSizing: "border-box",
+        transition: "background 0.3s ease",
       }}>
         <div
           key={animKey}
@@ -606,6 +681,7 @@ export function AuthScreen() {
           {/* ── LANDING ── */}
           {mode === "landing" && (
             <div style={{ display: "flex", flexDirection: "column" }}>
+
               {/* Trust badges */}
               <TrustBadges />
 
@@ -617,7 +693,7 @@ export function AuthScreen() {
                   className="cta-primary"
                   onClick={() => setTermsOpen(true)}
                   style={{
-                    ...goldButton,
+                    ...dynGoldButton,
                     flex: 1,
                     height: 52,
                     fontSize: 13,
@@ -650,8 +726,8 @@ export function AuthScreen() {
                     fontFamily: "Inter, sans-serif",
                     letterSpacing: "0.02em",
                     background: "transparent",
-                    border: "1px solid rgba(212,175,55,0.4)",
-                    color: GOLD,
+                    border: `1px solid ${theme.goldDim}`,
+                    color: theme.gold,
                     borderRadius: 14,
                     cursor: "pointer",
                     transition: "background 0.2s ease",
@@ -670,11 +746,11 @@ export function AuthScreen() {
                 marginTop: 20,
                 marginBottom: 8,
                 padding: "16px 12px",
-                background: "rgba(255,255,255,0.02)",
+                background: glassTrustBarBg,
                 backdropFilter: "blur(4px)",
                 WebkitBackdropFilter: "blur(4px)",
                 borderRadius: 16,
-                border: "1px solid rgba(255,255,255,0.04)",
+                border: `1px solid ${glassTrustBarBord}`,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -685,7 +761,7 @@ export function AuthScreen() {
                 {/* Top hairline divider */}
                 <div style={{
                   width: "80%", height: 1,
-                  background: "rgba(255,255,255,0.05)",
+                  background: hairline,
                   marginBottom: 14,
                 }} />
 
@@ -694,7 +770,7 @@ export function AuthScreen() {
                   margin: "0 0 8px",
                   fontFamily: "Inter, sans-serif",
                   fontSize: 10,
-                  color: "rgba(255,255,255,0.35)",
+                  color: agreeColor,
                   letterSpacing: "0.02em",
                   textAlign: "center",
                 }}>
@@ -702,23 +778,16 @@ export function AuthScreen() {
                 </p>
 
                 {/* Legal pill buttons */}
-                <div style={{
-                  display: "flex", flexWrap: "wrap",
-                  justifyContent: "center", gap: 8,
-                }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
                   <button
                     onClick={() => setTermsOpen(true)}
                     style={{
                       background: "rgba(212,175,55,0.08)",
                       border: "1px solid rgba(212,175,55,0.18)",
-                      borderRadius: 8,
-                      padding: "4px 12px",
-                      color: GOLD,
-                      fontFamily: "Inter, sans-serif",
-                      fontWeight: 600,
-                      fontSize: 11,
-                      cursor: "pointer",
-                      letterSpacing: "0.01em",
+                      borderRadius: 8, padding: "4px 12px",
+                      color: theme.gold,
+                      fontFamily: "Inter, sans-serif", fontWeight: 600,
+                      fontSize: 11, cursor: "pointer", letterSpacing: "0.01em",
                       transition: "background 0.2s ease",
                     }}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(212,175,55,0.14)"; }}
@@ -731,14 +800,10 @@ export function AuthScreen() {
                     style={{
                       background: "rgba(34,197,94,0.08)",
                       border: "1px solid rgba(34,197,94,0.18)",
-                      borderRadius: 8,
-                      padding: "4px 12px",
+                      borderRadius: 8, padding: "4px 12px",
                       color: GREEN,
-                      fontFamily: "Inter, sans-serif",
-                      fontWeight: 600,
-                      fontSize: 11,
-                      cursor: "pointer",
-                      letterSpacing: "0.01em",
+                      fontFamily: "Inter, sans-serif", fontWeight: 600,
+                      fontSize: 11, cursor: "pointer", letterSpacing: "0.01em",
                       transition: "background 0.2s ease",
                     }}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(34,197,94,0.14)"; }}
@@ -749,44 +814,37 @@ export function AuthScreen() {
                 </div>
 
                 {/* Branded icon row */}
-                <div style={{
-                  display: "flex", alignItems: "center",
-                  gap: 16, marginTop: 18,
-                }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 18 }}>
+
                   {/* MILIKI icon */}
                   <div style={{
                     width: 40, height: 40, borderRadius: "50%",
-                    background: "rgba(255,255,255,0.10)",
-                    border: "1px solid rgba(255,255,255,0.14)",
+                    background: iconRingBg,
+                    border: `1px solid ${iconRingBorder}`,
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    boxShadow: "0 0 20px rgba(212,175,55,0.15)",
+                    boxShadow: `0 0 20px ${theme.goldGlow}`,
                     flexShrink: 0,
                   }}>
                     <img
-                      src="/miliki-icon-512.png"
-                      alt="MILIKI"
+                      src="/miliki-icon-512.png" alt="MILIKI"
                       style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }}
                     />
                   </div>
 
                   {/* Gold divider */}
-                  <div style={{
-                    width: 1, height: 24,
-                    background: "rgba(212,175,55,0.18)",
-                  }} />
+                  <div style={{ width: 1, height: 24, background: goldDivider }} />
 
                   {/* VTEC icon */}
                   <div style={{
                     width: 40, height: 40, borderRadius: "50%",
-                    background: "rgba(255,255,255,0.10)",
-                    border: "1px solid rgba(255,255,255,0.14)",
+                    background: iconRingBg,
+                    border: `1px solid ${iconRingBorder}`,
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    boxShadow: "0 0 20px rgba(255,255,255,0.08)",
+                    boxShadow: `0 0 20px ${vtecGlow}`,
                     flexShrink: 0,
                   }}>
                     <img
-                      src="/vtec-icon-512.png"
-                      alt="VTEC Business Group"
+                      src="/vtec-icon-512.png" alt="VTEC Business Group"
                       style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }}
                     />
                   </div>
@@ -794,8 +852,8 @@ export function AuthScreen() {
 
                 {/* Corporate name */}
                 <p style={{ margin: "10px 0 0", fontFamily: "Inter, sans-serif", fontSize: 10 }}>
-                  <span style={{ color: GOLD, fontWeight: 700, letterSpacing: "0.03em" }}>MILIKI</span>
-                  <span style={{ color: "rgba(255,255,255,0.3)", fontWeight: 400, letterSpacing: "0.04em" }}>
+                  <span style={{ color: theme.gold, fontWeight: 700, letterSpacing: "0.03em" }}>MILIKI</span>
+                  <span style={{ color: corporateBy, fontWeight: 400, letterSpacing: "0.04em" }}>
                     {" "}by VTEC Business Group
                   </span>
                 </p>
@@ -837,6 +895,7 @@ export function AuthScreen() {
           {mode === "forgot" && (
             <ForgotPassword onBack={() => changeMode("signin")} />
           )}
+
         </div>
       </div>
 
