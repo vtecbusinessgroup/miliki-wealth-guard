@@ -154,7 +154,7 @@ export function TermsModal({
 
   const goldBtn = {
     ...makeGoldButton(isDay, theme),
-    height: 52,
+    height: 50,
     fontSize: 14,
     opacity: checked ? 1 : 0.35,
     cursor: checked ? "pointer" : "not-allowed",
@@ -171,6 +171,7 @@ export function TermsModal({
         zIndex: 120,
         display: "flex", alignItems: "flex-end", justifyContent: "center",
         animation: "soft-fade-in 0.2s ease-out",
+        transition: "background 0.25s ease",
       }}
     >
       <div
@@ -231,8 +232,8 @@ export function TermsModal({
           padding: "16px 20px",
           WebkitOverflowScrolling: "touch",
         }}>
-          {TERMS_SECTIONS.map((section) => (
-            <div key={section.number} style={{ marginBottom: 20 }}>
+          {TERMS_SECTIONS.map((section, index) => (
+            <div key={section.number} style={{ marginBottom: 20, animation: `fadeSlideUp 0.4s ease ${0.05 * index}s both` }}>
               <div style={{
                 display: "flex", alignItems: "center", gap: 10, marginBottom: 8,
               }}>
@@ -347,7 +348,7 @@ export function TermsModal({
           <button
             onClick={onDecline}
             style={{
-              width: "100%", height: 44, borderRadius: 12,
+              width: "100%", height: 50, borderRadius: 12,
               background: "transparent", border: declineBorder,
               color: declineColor, fontFamily: "Inter", fontWeight: 600,
               fontSize: 13, marginTop: 8, cursor: "pointer",
