@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect, CSSProperties } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Crown, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import {
+  Crown, ArrowLeft, Eye, EyeOff,
+  Mail, Lock, User, Smartphone, Fingerprint,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
-import { inputStyle, labelStyle, goldButton } from "./modals/BottomSheet";
 import { TermsModal } from "./auth/TermsModal";
 import { PrivacyPolicyModal } from "./auth/PrivacyPolicyModal";
 import { OtpVerification } from "./auth/OtpVerification";
@@ -11,30 +13,219 @@ import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
 import { BiometricSignIn } from "./auth/BiometricSignIn";
 
+/* ─────────────────────────────────────────────
+   DESIGN TOKENS
+───────────────────────────────────────────── */
+const GOLD = "#D4AF37";
+const GOLD_DIM = "rgba(212,175,55,0.4)";
+const GOLD_GLOW = "rgba(212,175,55,0.15)";
+const GREEN = "#22C55E";
+const BG_DEEP = "radial-gradient(ellipse at top center, #1A1A00 0%, #0A0A05 60%, #050505 100%)";
+
+/* ─────────────────────────────────────────────
+   SHARED STYLES
+───────────────────────────────────────────── */
+export const labelStyle: CSSProperties = {
+  display: "block",
+  fontFamily: "Inter, sans-serif",
+  fontSize: 11,
+  fontWeight: 600,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  color: "#777",
+  marginBottom: 6,
+};
+
+export const inputStyle: CSSProperties = {
+  width: "100%",
+  background: "rgba(255,255,255,0.04)",
+  border: "1px solid rgba(255,255,255,0.06)",
+  borderRadius: 12,
+  padding: "13px 16px 13px 44px",
+  color: "#FFFFFF",
+  fontFamily: "Inter, sans-serif",
+  fontSize: 14,
+  outline: "none",
+  boxSizing: "border-box",
+  transition: "border 0.2s ease, box-shadow 0.2s ease",
+};
+
+export const goldButton: CSSProperties = {
+  width: "100%",
+  background: "linear-gradient(135deg, #D4AF37 0%, #A8892A 100%)",
+  border: "none",
+  borderRadius: 14,
+  padding: "15px 0",
+  color: "#0A0A05",
+  fontFamily: "Inter, sans-serif",
+  fontWeight: 700,
+  fontSize: 15,
+  cursor: "pointer",
+  letterSpacing: "0.02em",
+  boxShadow: `0 4px 24px ${GOLD_GLOW}`,
+  transition: "opacity 0.2s ease, transform 0.15s ease",
+};
+
+const glassCard: CSSProperties = {
+  background: "rgba(255,255,255,0.03)",
+  backdropFilter: "blur(12px)",
+  WebkitBackdropFilter: "blur(12px)",
+  border: "1px solid rgba(212,175,55,0.1)",
+  borderRadius: 24,
+  padding: "24px 20px",
+};
+
+const outlineButton: CSSProperties = {
+  width: "100%",
+  background: "transparent",
+  border: `1px solid ${GOLD_DIM}`,
+  color: GOLD,
+  fontFamily: "Inter, sans-serif",
+  fontWeight: 700,
+  fontSize: 14,
+  borderRadius: 14,
+  padding: "14px 0",
+  cursor: "pointer",
+  letterSpacing: "0.02em",
+  transition: "background 0.2s ease, border-color 0.2s ease",
+};
+
+/* keyframes injected once */
+const KEYFRAMES = `
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(22px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes crownPulse {
+  0%, 100% { opacity: 0.55; transform: scale(1);    }
+  50%       { opacity: 0.85; transform: scale(1.08); }
+}
+`;
+
+/* ─────────────────────────────────────────────
+   ICON INPUT WRAPPER
+───────────────────────────────────────────── */
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
+function IconInput({
+  icon,
+  label,
+  type = "text",
+  placeholder,
+  value,
+  onChange,
+  invalid = false,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  type?: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  invalid?: boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+
+  const borderColor = invalid
+    ? "#EF4444"
+    : focused
+    ? GOLD
+    : "rgba(255,255,255,0.06)";
+  const shadow = focused && !invalid ? `0 0 15px ${GOLD_GLOW}` : "none";
+
+  return (
+    <div>
+      <label style={labelStyle}>{label}</label>
+      <div style={{ position: "relative" }}>
+        <span
+          style={{
+            position: "absolute", left: 14, top: "50%",
+            transform: "translateY(-50%)",
+            color: focused ? GOLD : "#555",
+            display: "flex", alignItems: "center",
+            pointerEvents: "none",
+            transition: "color 0.2s ease",
+          }}
+        >
+          {icon}
+        </span>
+        <input
+          style={{
+            ...inputStyle,
+            border: `1px solid ${borderColor}`,
+            boxShadow: shadow,
+          }}
+          type={type}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   PASSWORD FIELD
+───────────────────────────────────────────── */
 function PasswordField({
   label,
   placeholder,
   value,
   onChange,
+  invalid = false,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
+  invalid?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
+
+  const borderColor = invalid
+    ? "#EF4444"
+    : focused
+    ? GOLD
+    : "rgba(255,255,255,0.06)";
+  const shadow = focused && !invalid ? `0 0 15px ${GOLD_GLOW}` : "none";
+
   return (
     <div>
       <label style={labelStyle}>{label}</label>
       <div style={{ position: "relative" }}>
+        <span
+          style={{
+            position: "absolute", left: 14, top: "50%",
+            transform: "translateY(-50%)",
+            color: focused ? GOLD : "#555",
+            display: "flex", alignItems: "center",
+            pointerEvents: "none",
+            transition: "color 0.2s ease",
+          }}
+        >
+          <Lock size={16} />
+        </span>
         <input
-          style={{ ...inputStyle, paddingRight: 48 }}
+          style={{
+            ...inputStyle,
+            paddingRight: 48,
+            border: `1px solid ${borderColor}`,
+            boxShadow: shadow,
+          }}
           type={visible ? "text" : "password"}
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
         <button
           type="button"
@@ -45,7 +236,7 @@ function PasswordField({
             transform: "translateY(-50%)",
             background: "transparent", border: "none", padding: 4,
             cursor: "pointer",
-            color: visible ? "#D4AF37" : "#555555",
+            color: visible ? GOLD : "#555",
             display: "flex", alignItems: "center",
             transition: "color 0.2s ease",
           }}
@@ -57,167 +248,23 @@ function PasswordField({
   );
 }
 
-export function AuthScreen() {
-  const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>("landing");
-  const [termsOpen, setTermsOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [pendingSignup, setPendingSignup] = useState<{
-    email: string; fullName: string;
-  } | null>(null);
-
-  return (
-    <div className="flex flex-col min-h-screen bg-background px-6 pt-16 pb-10 animate-soft-fade-in">
-      {mode !== "landing" && mode !== "otp" && mode !== "forgot" && (
-        <button
-          onClick={() => setMode("landing")}
-          aria-label="Back"
-          style={{
-            background: "transparent", border: "none",
-            marginBottom: 12, alignSelf: "flex-start", cursor: "pointer",
-          }}
-        >
-          <ArrowLeft size={22} color="#D4AF37" />
-        </button>
-      )}
-
-      {mode !== "otp" && mode !== "forgot" && (
-        <div className="flex flex-col items-center">
-          <Crown className="w-10 h-10 text-gold mb-4" strokeWidth={1.5} />
-          <h1 className="font-display font-bold text-white text-center" style={{ fontSize: 26 }}>
-            {mode === "landing" && "Welcome to MILIKI"}
-            {mode === "signup" && "Create Your Account"}
-            {mode === "signin" && "Welcome Back"}
-          </h1>
-          <p className="mt-2 text-text-secondary text-center" style={{ fontSize: 13 }}>
-            {mode === "landing" && "Your financial co-pilot is ready."}
-            {mode === "signup" && "Start tracking your wealth in minutes."}
-            {mode === "signin" && "Sign in to continue your journey."}
-          </p>
-        </div>
-      )}
-
-      <div style={{
-        flex: 1, width: "100%", maxWidth: 380,
-        alignSelf: "center", marginTop: 32,
-      }}>
-        {mode === "landing" && (
-          <div className="flex flex-col gap-3">
-            <button onClick={() => setTermsOpen(true)} style={goldButton}>
-              Create Account
-            </button>
-            <button
-              onClick={() => setMode("signin")}
-              style={{
-                width: "100%", background: "transparent",
-                border: "1px solid #D4AF37", color: "#D4AF37",
-                fontFamily: "Inter", fontWeight: 700, fontSize: 14,
-                borderRadius: 12, padding: "14px 0", cursor: "pointer",
-              }}
-            >
-              I Already Have an Account
-            </button>
-
-            {/* Legal links */}
-            <div style={{ textAlign: "center", marginTop: 8 }}>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", lineHeight: 1.6 }}>
-                By continuing, you agree to our
-              </p>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 4 }}>
-                <button
-                  onClick={() => setTermsOpen(true)}
-                  style={{
-                    background: "none", border: "none", padding: 0,
-                    fontFamily: "Inter", fontSize: 11, color: "#D4AF37",
-                    fontWeight: 600, cursor: "pointer",
-                    textDecoration: "underline", textUnderlineOffset: 3,
-                  }}
-                >
-                  Terms of Service
-                </button>
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: "#555555" }}>
-                  and
-                </span>
-                <button
-                  onClick={() => setPrivacyOpen(true)}
-                  style={{
-                    background: "none", border: "none", padding: 0,
-                    fontFamily: "Inter", fontSize: 11, color: "#22C55E",
-                    fontWeight: 600, cursor: "pointer",
-                    textDecoration: "underline", textUnderlineOffset: 3,
-                  }}
-                >
-                  Privacy Policy
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {mode === "signup" && (
-          <SignUpForm
-            onSubmitted={(email, fullName) => {
-              setPendingSignup({ email, fullName });
-              setMode("otp");
-            }}
-          />
-        )}
-        {mode === "signin" && (
-          <SignInForm
-            onDone={() => navigate({ to: "/home" })}
-            onForgot={() => setMode("forgot")}
-          />
-        )}
-        {mode === "otp" && pendingSignup && (
-          <OtpVerification
-            email={pendingSignup.email}
-            fullName={pendingSignup.fullName}
-            onBack={() => setMode("signup")}
-            onVerified={() => navigate({ to: "/home" })}
-          />
-        )}
-        {mode === "forgot" && (
-          <ForgotPassword onBack={() => setMode("signin")} />
-        )}
-      </div>
-
-      <TermsModal
-        open={termsOpen}
-        onDecline={() => setTermsOpen(false)}
-        onOpenPrivacy={() => {
-          setTermsOpen(false);
-          setPrivacyOpen(true);
-        }}
-        onAccept={() => {
-          setTermsOpen(false);
-          setMode("signup");
-        }}
-      />
-
-      <PrivacyPolicyModal
-        open={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
-      />
-    </div>
-  );
-}
-
-function SignUpForm({
-  onSubmitted,
-}: {
-  onSubmitted: (email: string, fullName: string) => void;
-}) {
+/* ─────────────────────────────────────────────
+   SIGN UP FORM
+───────────────────────────────────────────── */
+function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [email, setEmail]       = useState("");
+  const [phone, setPhone]       = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [confirm, setConfirm]   = useState("");
+  const [loading, setLoading]   = useState(false);
+  const [tried, setTried]       = useState(false);
   const recordTerms = useRecordTermsAcceptance();
 
   const submit = async () => {
-    if (!fullName.trim()) return notify.warning("Enter your full name");
-    if (!email.trim()) return notify.warning("Enter your email");
+    setTried(true);
+    if (!fullName.trim())    return notify.warning("Enter your full name");
+    if (!email.trim())       return notify.warning("Enter your email");
     if (password.length < 8) return notify.warning("Password must be at least 8 characters");
     if (password !== confirm) return notify.warning("Passwords don't match");
 
@@ -242,35 +289,71 @@ function SignUpForm({
   };
 
   return (
-    <div className="flex flex-col" style={{ gap: 12 }}>
-      <div>
-        <label style={labelStyle}>Full Name</label>
-        <input style={inputStyle} placeholder="e.g. John Doe" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+    <div style={glassCard}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <IconInput
+          icon={<User size={16} />}
+          label="Full Name"
+          placeholder="e.g. John Doe"
+          value={fullName}
+          onChange={setFullName}
+          invalid={tried && !fullName.trim()}
+        />
+        <IconInput
+          icon={<Mail size={16} />}
+          label="Email"
+          type="email"
+          placeholder="your@email.com"
+          value={email}
+          onChange={setEmail}
+          invalid={tried && !email.trim()}
+        />
+        <IconInput
+          icon={<Smartphone size={16} />}
+          label="Phone"
+          type="tel"
+          placeholder="+254 7XX XXX XXX"
+          value={phone}
+          onChange={setPhone}
+        />
+        <PasswordField
+          label="Password"
+          placeholder="Min 8 characters"
+          value={password}
+          onChange={setPassword}
+          invalid={tried && password.length < 8}
+        />
+        <PasswordField
+          label="Confirm Password"
+          placeholder="Re-enter password"
+          value={confirm}
+          onChange={setConfirm}
+          invalid={tried && confirm !== password}
+        />
+
+        <div style={{ marginTop: 4 }}>
+          <button
+            onClick={submit}
+            disabled={loading}
+            style={{ ...goldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+            onMouseEnter={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
+            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+          >
+            {loading ? "Creating account…" : "Create My Account"}
+          </button>
+        </div>
       </div>
-      <div>
-        <label style={labelStyle}>Email</label>
-        <input style={inputStyle} type="email" placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </div>
-      <div>
-        <label style={labelStyle}>Phone</label>
-        <input style={inputStyle} type="tel" placeholder="+254 7XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
-      </div>
-      <PasswordField label="Password" placeholder="Min 8 characters" value={password} onChange={setPassword} />
-      <PasswordField label="Confirm Password" placeholder="Re-enter password" value={confirm} onChange={setConfirm} />
-      <button
-        onClick={submit} disabled={loading}
-        style={{ ...goldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
-      >
-        {loading ? "Creating account..." : "Create My Account"}
-      </button>
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────
+   SIGN IN FORM
+───────────────────────────────────────────── */
 function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => void }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading]   = useState(false);
 
   const submit = async () => {
     if (!email || !password) return notify.warning("Enter your email and password");
@@ -288,25 +371,354 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
   };
 
   return (
-    <div className="flex flex-col" style={{ gap: 12 }}>
-      <div>
-        <label style={labelStyle}>Email</label>
-        <input style={inputStyle} type="email" placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+    <div style={glassCard}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <IconInput
+          icon={<Mail size={16} />}
+          label="Email"
+          type="email"
+          placeholder="your@email.com"
+          value={email}
+          onChange={setEmail}
+        />
+        <PasswordField
+          label="Password"
+          placeholder="Your password"
+          value={password}
+          onChange={setPassword}
+        />
+
+        <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 10 }}>
+          <button
+            onClick={submit}
+            disabled={loading}
+            style={{ ...goldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+            onMouseEnter={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
+            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+          >
+            {loading ? "Signing in…" : "Sign In"}
+          </button>
+
+          {/* Biometric — styled to match outline button */}
+          <BiometricSignInButton onDone={onDone} />
+
+          <button
+            onClick={onForgot}
+            style={{
+              background: "transparent", border: "none",
+              color: GOLD, fontFamily: "Inter, sans-serif",
+              fontSize: 13, fontWeight: 500,
+              cursor: "pointer", textAlign: "center",
+              paddingTop: 4, paddingBottom: 4,
+              letterSpacing: "0.01em",
+            }}
+          >
+            Forgot Password?
+          </button>
+        </div>
       </div>
-      <PasswordField label="Password" placeholder="Your password" value={password} onChange={setPassword} />
-      <button
-        onClick={submit} disabled={loading}
-        style={{ ...goldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
-      >
-        {loading ? "Signing in..." : "Sign In"}
-      </button>
-      <BiometricSignIn onDone={onDone} />
-      <button
-        onClick={onForgot}
-        style={{ background: "transparent", border: "none", color: "#D4AF37", fontFamily: "Inter", fontSize: 13, marginTop: 4, cursor: "pointer" }}
-      >
-        Forgot Password?
-      </button>
     </div>
+  );
+}
+
+/* Biometric wrapper with icon + outline styling */
+function BiometricSignInButton({ onDone }: { onDone: () => void }) {
+  return (
+    <div style={{ position: "relative" }}>
+      {/* We wrap BiometricSignIn but override its visual by overlaying our own button.
+          If BiometricSignIn renders a button element, we can pass a render prop or
+          simply restyle via the component. Below we use a styled div wrapper that
+          overrides child button appearance. */}
+      <style>{`
+        .biometric-wrapper button {
+          width: 100% !important;
+          background: rgba(212,175,55,0.05) !important;
+          border: 1px solid rgba(212,175,55,0.35) !important;
+          color: ${GOLD} !important;
+          font-family: Inter, sans-serif !important;
+          font-weight: 600 !important;
+          font-size: 14px !important;
+          border-radius: 14px !important;
+          padding: 12px 0 !important;
+          cursor: pointer !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 8px !important;
+          letter-spacing: 0.02em !important;
+          transition: background 0.2s ease !important;
+          box-sizing: border-box !important;
+        }
+      `}</style>
+      <div className="biometric-wrapper">
+        <BiometricSignIn onDone={onDone} />
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   CROWN HERO (with glow halo)
+───────────────────────────────────────────── */
+function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28 }}>
+      {/* Glow halo */}
+      <div style={{ position: "relative", marginBottom: 16 }}>
+        <div
+          style={{
+            position: "absolute",
+            inset: -20,
+            borderRadius: "50%",
+            background: "radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 70%)",
+            animation: "crownPulse 3s ease-in-out infinite",
+          }}
+        />
+        <Crown
+          style={{ width: 40, height: 40, color: GOLD, position: "relative", zIndex: 1 }}
+          strokeWidth={1.5}
+        />
+      </div>
+      <h1
+        style={{
+          fontFamily: "'Georgia', 'Times New Roman', serif",
+          fontWeight: 700,
+          fontSize: 26,
+          color: "#FFFFFF",
+          textAlign: "center",
+          margin: 0,
+          letterSpacing: "-0.01em",
+          lineHeight: 1.2,
+        }}
+      >
+        {title}
+      </h1>
+      <p
+        style={{
+          marginTop: 8,
+          fontFamily: "Inter, sans-serif",
+          fontSize: 13,
+          color: "#666",
+          textAlign: "center",
+          lineHeight: 1.5,
+        }}
+      >
+        {subtitle}
+      </p>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   BACK BUTTON
+───────────────────────────────────────────── */
+function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button
+      onClick={onPress}
+      aria-label="Back"
+      style={{
+        background: "rgba(255,255,255,0.05)",
+        border: "none",
+        borderRadius: "50%",
+        width: 38,
+        height: 38,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+        marginBottom: 16,
+        alignSelf: "flex-start",
+        transition: "background 0.2s ease",
+      }}
+      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.09)"; }}
+      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.05)"; }}
+    >
+      <ArrowLeft size={18} color={GOLD} />
+    </button>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   AUTH SCREEN
+───────────────────────────────────────────── */
+export function AuthScreen() {
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<Mode>("landing");
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [animKey, setAnimKey] = useState(0);
+  const [pendingSignup, setPendingSignup] = useState<{ email: string; fullName: string } | null>(null);
+
+  /* Re-trigger entrance animation on mode change */
+  const changeMode = (next: Mode) => {
+    setAnimKey((k) => k + 1);
+    setMode(next);
+  };
+
+  const heroData: Record<string, { title: string; subtitle: string }> = {
+    landing: { title: "Welcome to MILIKI",       subtitle: "Your financial co-pilot is ready." },
+    signup:  { title: "Create Your Account",     subtitle: "Start tracking your wealth in minutes." },
+    signin:  { title: "Welcome Back",            subtitle: "Sign in to continue your journey." },
+  };
+
+  const showHero = mode !== "otp" && mode !== "forgot";
+  const showBack = mode !== "landing" && mode !== "otp" && mode !== "forgot";
+
+  return (
+    <>
+      {/* Keyframe injection */}
+      <style>{KEYFRAMES}</style>
+
+      <div
+        style={{
+          minHeight: "100vh",
+          background: BG_DEEP,
+          display: "flex",
+          flexDirection: "column",
+          overflowY: "auto",
+          scrollBehavior: "smooth",
+          padding: "64px 24px 40px",
+          boxSizing: "border-box",
+        }}
+      >
+        {/* Animated content wrapper */}
+        <div
+          key={animKey}
+          style={{
+            flex: 1,
+            maxWidth: 420,
+            width: "100%",
+            alignSelf: "center",
+            display: "flex",
+            flexDirection: "column",
+            animation: "fadeSlideUp 0.45s cubic-bezier(0.22,1,0.36,1) both",
+          }}
+        >
+          {showBack && <BackButton onPress={() => changeMode("landing")} />}
+
+          {showHero && (
+            <CrownHero
+              title={heroData[mode]?.title ?? ""}
+              subtitle={heroData[mode]?.subtitle ?? ""}
+            />
+          )}
+
+          {/* ── LANDING ── */}
+          {mode === "landing" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <button
+                onClick={() => setTermsOpen(true)}
+                style={goldButton}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+              >
+                Create Account
+              </button>
+              <button
+                onClick={() => changeMode("signin")}
+                style={outlineButton}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(212,175,55,0.06)"; }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+              >
+                I Already Have an Account
+              </button>
+
+              {/* Legal footer */}
+              <div style={{ textAlign: "center", marginTop: 12 }}>
+                <p style={{
+                  fontFamily: "Inter, sans-serif",
+                  fontSize: 11, color: "#555",
+                  lineHeight: 1.6, margin: 0,
+                }}>
+                  By continuing, you agree to our
+                </p>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 4 }}>
+                  <button
+                    onClick={() => setTermsOpen(true)}
+                    style={{
+                      background: "none", border: "none", padding: 0,
+                      fontFamily: "Inter, sans-serif", fontSize: 11, color: GOLD,
+                      fontWeight: 600, cursor: "pointer",
+                      borderBottom: `1px solid ${GOLD}`,
+                      paddingBottom: 1,
+                    }}
+                  >
+                    Terms of Service
+                  </button>
+                  <span style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: "#555" }}>and</span>
+                  <button
+                    onClick={() => setPrivacyOpen(true)}
+                    style={{
+                      background: "none", border: "none", padding: 0,
+                      fontFamily: "Inter, sans-serif", fontSize: 11, color: GREEN,
+                      fontWeight: 600, cursor: "pointer",
+                      borderBottom: `1px solid ${GREEN}`,
+                      paddingBottom: 1,
+                    }}
+                  >
+                    Privacy Policy
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── SIGNUP ── */}
+          {mode === "signup" && (
+            <SignUpForm
+              onSubmitted={(email, fullName) => {
+                setPendingSignup({ email, fullName });
+                setAnimKey((k) => k + 1);
+                setMode("otp");
+              }}
+            />
+          )}
+
+          {/* ── SIGNIN ── */}
+          {mode === "signin" && (
+            <SignInForm
+              onDone={() => navigate({ to: "/home" })}
+              onForgot={() => changeMode("forgot")}
+            />
+          )}
+
+          {/* ── OTP ── */}
+          {mode === "otp" && pendingSignup && (
+            <OtpVerification
+              email={pendingSignup.email}
+              fullName={pendingSignup.fullName}
+              onBack={() => changeMode("signup")}
+              onVerified={() => navigate({ to: "/home" })}
+            />
+          )}
+
+          {/* ── FORGOT PASSWORD ── */}
+          {mode === "forgot" && (
+            <ForgotPassword onBack={() => changeMode("signin")} />
+          )}
+        </div>
+      </div>
+
+      {/* ── TERMS MODAL ── */}
+      <TermsModal
+        open={termsOpen}
+        onDecline={() => setTermsOpen(false)}
+        onOpenPrivacy={() => {
+          setTermsOpen(false);
+          setPrivacyOpen(true);
+        }}
+        onAccept={() => {
+          setTermsOpen(false);
+          changeMode("signup");
+        }}
+      />
+
+      {/* ── PRIVACY MODAL ── */}
+      <PrivacyPolicyModal
+        open={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+      />
+    </>
   );
 }
