@@ -197,7 +197,7 @@ export function PrivacyPolicyModal({
             border: `1px solid ${badgeBorder}`,
             borderRadius: 999, padding: "4px 12px",
           }}>
-            <Shield size={12} color="#22C55E" />
+            <Shield size={13} color="#22C55E" />
             <span style={{ fontFamily: "Inter", fontSize: 10, color: "#22C55E", fontWeight: 600, letterSpacing: 0.5 }}>
               Compliant with Kenya Data Protection Act, 2019
             </span>
@@ -207,7 +207,7 @@ export function PrivacyPolicyModal({
         {/* Scrollable content */}
         <div style={{
           flex: 1, overflowY: "auto",
-          padding: "16px 20px",
+          padding: "16px 20px 32px",
           WebkitOverflowScrolling: "touch",
         }}>
           {PRIVACY_SECTIONS.map((section, index) => (
@@ -216,7 +216,7 @@ export function PrivacyPolicyModal({
                 display: "flex", alignItems: "center", gap: 10, marginBottom: 8,
               }}>
                 <div style={{
-                  width: 26, height: 26, borderRadius: 8,
+                  width: 24, height: 24, borderRadius: 8,
                   background: iconRingBg,
                   border: `1px solid ${iconRingBorder}`,
                   display: "flex", alignItems: "center", justifyContent: "center",
@@ -264,11 +264,11 @@ export function PrivacyPolicyModal({
           <button
             onClick={onClose}
             style={{
-              width: "100%", height: 50, borderRadius: 14,
-              background: closeBtnBg,
-              border: `1px solid ${closeBtnBorder}`,
-              color: closeBtnColor, fontFamily: "Inter", fontWeight: 700,
-              fontSize: 14, cursor: "pointer",
+              width: "100%", height: 50, borderRadius: 12,
+              background: "transparent",
+              border: `1px solid ${isDay ? "rgba(0,0,0,0.08)" : "#222222"}`,
+              color: theme.textMuted, fontFamily: "Inter", fontWeight: 600,
+              fontSize: 13, cursor: "pointer",
             }}
           >
             Close
