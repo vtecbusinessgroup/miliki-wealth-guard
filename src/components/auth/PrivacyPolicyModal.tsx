@@ -1,4 +1,5 @@
 import { Shield, X, Lock, Eye, Database, UserCheck, Globe, Mail } from "lucide-react";
+import { useTheme } from "@/hooks/useTheme";
 
 const PRIVACY_SECTIONS = [
   {
@@ -11,7 +12,7 @@ const PRIVACY_SECTIONS = [
     number: "2",
     title: "PERSONAL DATA WE COLLECT",
     icon: Database,
-    content: `We collect the following categories of personal data:\n\nIdentity Data:\n• Full name\n• Date of birth (for age verification)\n• National ID number (optional, for enhanced verification)\n\nContact Data:\n• Email address\n• Mobile phone number\n\nFinancial Data:\n• Income records you enter manually\n• Expense and transaction records\n• Savings goals and progress\n• Asset values you record\n• M-Pesa SMS data (only if you use M-Pesa Sync feature)\n\nTechnical Data:\n• Device type and operating system\n• App usage patterns and session data\n• IP address and browser type\n• Crash reports and performance diagnostics\n\nWe do not collect:\n• Your actual bank account credentials\n• M-Pesa PIN or passwords\n• Biometric data stored on our servers (biometric authentication is processed locally on your device)`,
+    content: `We collect the following categories of personal data:\n\nIdentity Data:\n• Full name\n• Date of birth (for age verification)\n• National ID number (optional, for enhanced verification)\n\nContact Data:\n• Email address\n• Mobile phone number\n\nFinancial Data:\n• Income records you enter manually\n• Expense and transaction records\n• Savings goals and progress\n• Asset values you record\n• M-Pesa SMS data (only if you use the M-Pesa Sync feature). We parse the SMS locally on your device to auto-categorize expenses. We do NOT store the raw text of your M-Pesa messages; only the structured transaction data is recorded.\n\nMILIKI AI Data:\n• MILIKI AI Conversation History (your chats with MILIKI AI are processed and stored temporarily for up to 90 days)\n\nTechnical Data:\n• Device type and operating system\n• App usage patterns and session data\n• IP address and browser type\n• Crash reports and performance diagnostics\n\nWe do not collect:\n• Your actual bank account credentials\n• M-Pesa PIN or passwords\n• Biometric data stored on our servers (biometric authentication is processed locally on your device)`,
   },
   {
     number: "3",
@@ -29,19 +30,19 @@ const PRIVACY_SECTIONS = [
     number: "5",
     title: "M-PESA SMS DATA",
     icon: Lock,
-    content: `If you use the M-Pesa Sync feature (available on Premium and Pro plans), MILIKI may request permission to read M-Pesa confirmation SMS messages from your device.\n\n• This data is processed solely for the purpose of auto-importing your M-Pesa transactions\n• SMS content is parsed locally on your device where possible\n• We do not store the raw text of your SMS messages on our servers\n• M-Pesa Sync requires your explicit consent and can be revoked at any time in your device settings\n• We do not access any SMS messages other than M-Pesa transaction confirmations`,
+    content: `If you enable the M-Pesa Sync feature on Wealth Builder or Financial Free plans, MILIKI may request permission to read M-Pesa confirmation SMS messages from your device.\n\n• This data is processed solely for the purpose of auto-importing your M-Pesa transactions\n• SMS content is parsed locally on your device where possible\n• We do not store the raw text of your SMS messages on our servers\n• M-Pesa Sync requires your explicit consent and can be revoked at any time in your device settings\n• We do not access any SMS messages other than M-Pesa transaction confirmations`,
   },
   {
     number: "6",
     title: "DATA SHARING AND THIRD PARTIES",
     icon: Globe,
-    content: `We do not sell your personal data to third parties.\n\nWe may share your data with:\n\nService Providers:\n• Supabase (database and authentication infrastructure) — processes data under our instructions\n• Resend (transactional email delivery)\n• Google Gemini API (MILIKI AI — anonymized financial context only)\n• Cloudflare (hosting and security infrastructure)\n\nRegulated Investment Partners:\nIf you join the waitlist or create an investment account with partners such as Etica Capital, Old Mutual, or Vuka by Acorn, we will share only the information necessary to facilitate your account creation. Such sharing is subject to your explicit consent.\n\nLegal Authorities:\nWe may disclose your data to the Office of the Data Protection Commissioner (ODPC), courts, or other government authorities when required by law or a lawful court order.\n\nAll third-party service providers are bound by data processing agreements requiring them to protect your data in accordance with applicable laws.`,
+    content: `We do not sell your personal data to third parties.\n\nWe may share your data with:\n\nService Providers:\n• Supabase (database and authentication infrastructure) — processes data under our instructions\n• Resend (transactional email delivery)\n• Google Gemini API (MILIKI AI engine — anonymized financial context only)\n• Cloudflare (hosting and security infrastructure)\n\nRegulated Investment Partners:\nIf you join the waitlist or create an investment account with partners such as Etica Capital, Old Mutual, or Vuka by Acorn, we will share only the necessary data (Name, Email, Phone) to facilitate waitlist registration or account creation, subject to your explicit consent.\n\nLegal Authorities:\nWe may disclose your data to the Office of the Data Protection Commissioner (ODPC), courts, or other government authorities when required by law or a lawful court order.\n\nAll third-party service providers are bound by data processing agreements requiring them to protect your data in accordance with applicable laws.`,
   },
   {
     number: "7",
     title: "DATA RETENTION",
     icon: Database,
-    content: `We retain your personal data for as long as necessary to fulfill the purposes outlined in this Policy, subject to the following:\n\n• Account Data: Retained for the duration of your account and for 5 years after account deletion to meet legal and regulatory obligations\n• Transaction Records: Retained for 7 years in compliance with Kenya's tax and financial record-keeping requirements\n• MILIKI AI Conversation History: Retained for 90 days unless you delete it earlier through the App\n• Technical Logs: Retained for 12 months\n\nUpon expiry of the retention period, your data will be securely deleted or anonymized.`,
+    content: `We retain your personal data for as long as necessary to fulfill the purposes outlined in this Policy, subject to the following:\n\n• Account Data: Retained for the duration of your account and for 5 years after account deletion to meet legal and regulatory obligations\n• Transaction Records: Retained for 7 years in compliance with Kenya's tax and financial record-keeping requirements\n• MILIKI AI Conversation History: Retained for 90 days, unless you manually delete your entire conversation history via the MILIKI AI tab\n• Technical Logs: Retained for 12 months\n\nUpon expiry of the retention period, your data will be securely deleted or anonymized.`,
   },
   {
     number: "8",
@@ -59,7 +60,7 @@ const PRIVACY_SECTIONS = [
     number: "10",
     title: "CROSS-BORDER DATA TRANSFERS",
     icon: Globe,
-    content: `Some of our service providers (including Supabase and Cloudflare) may process your data outside Kenya. Where such transfers occur, we ensure adequate safeguards are in place in accordance with Section 48 of the Kenya Data Protection Act, 2019, including:\n\n• Standard Contractual Clauses approved by the ODPC\n• Data processing agreements with equivalent data protection standards\n\nWe do not transfer your data to countries without adequate data protection frameworks without implementing appropriate safeguards.`,
+    content: `Some of our service providers (including Supabase and Cloudflare) may process your data outside Kenya. Where such transfers occur, we ensure adequate safeguards are in place in accordance with Section 48 of the Kenya Data Protection Act, 2019, including:\n\n• Standard Contractual Clauses approved by the ODPC\n• Data processing agreements with equivalent data protection standards\n\nGoogle Gemini API processes anonymized user prompts in the US. We ensure Standard Contractual Clauses (SCCs) are in place with Google to protect your data.\n\nWe do not transfer your data to countries without adequate data protection frameworks without implementing appropriate safeguards.`,
   },
   {
     number: "11",
@@ -86,16 +87,6 @@ const PRIVACY_SECTIONS = [
   },
 ];
 
-const ICON_COLORS: Record<string, string> = {
-  Shield: "#22C55E",
-  Database: "#3B82F6",
-  UserCheck: "#A884FF",
-  Eye: "#D4AF37",
-  Lock: "#F59E0B",
-  Globe: "#06B6D4",
-  Mail: "#D4AF37",
-};
-
 export function PrivacyPolicyModal({
   open,
   onClose,
@@ -103,14 +94,44 @@ export function PrivacyPolicyModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+
   if (!open) return null;
+
+  // ── Derived tokens ────────────────────────────────────────────
+  const modalBg        = isDay ? "#FFFFFF" : "#0F0F0F";
+  const overlayBg      = isDay ? "rgba(0,0,0,0.65)" : "rgba(0,0,0,0.8)";
+  const headerDivider  = `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(34,197,94,0.1)"}`;
+
+  const closeBg        = isDay ? "rgba(0,0,0,0.05)" : "#1A1A1A";
+  const closeBorder    = isDay ? "1px solid rgba(0,0,0,0.08)" : "1px solid #2A2A2A";
+  const closeIconColor = isDay ? theme.textMuted : "#555555";
+
+  const badgeBg        = isDay ? "rgba(34,197,94,0.06)" : "rgba(34,197,94,0.08)";
+  const badgeBorder    = "rgba(34,197,94,0.2)";
+
+  const iconRingBg     = isDay ? "rgba(0,0,0,0.04)" : "rgba(34,197,94,0.08)";
+  const iconRingBorder = isDay ? "rgba(0,0,0,0.08)" : "rgba(34,197,94,0.15)";
+  const numberColor    = isDay ? theme.textMuted : "#22C55E";
+
+  const bodyTextColor  = theme.textSecondary;
+
+  const footerBg     = isDay ? "rgba(0,0,0,0.02)" : "rgba(34,197,94,0.04)";
+  const footerBorder = isDay ? "rgba(0,0,0,0.06)" : "rgba(34,197,94,0.12)";
+
+  const closeBtnBg     = isDay
+    ? "rgba(0,0,0,0.04)"
+    : "linear-gradient(135deg, rgba(34,197,94,0.15), rgba(34,197,94,0.08))";
+  const closeBtnBorder = isDay ? "rgba(0,0,0,0.08)" : "rgba(34,197,94,0.25)";
+  const closeBtnColor  = isDay ? theme.textPrimary : "#22C55E";
 
   return (
     <div
       onClick={onClose}
       style={{
         position: "fixed", inset: 0,
-        background: "rgba(0,0,0,0.8)",
+        background: overlayBg,
         zIndex: 130,
         display: "flex", alignItems: "flex-end", justifyContent: "center",
         animation: "soft-fade-in 0.2s ease-out",
@@ -120,9 +141,9 @@ export function PrivacyPolicyModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%", maxWidth: 430,
-          background: "#0F0F0F",
+          background: modalBg,
           borderTopLeftRadius: 24, borderTopRightRadius: 24,
-          borderTop: "1px solid rgba(34,197,94,0.25)",
+          borderTop: `1px solid ${isDay ? "rgba(34,197,94,0.2)" : "rgba(34,197,94,0.15)"}`,
           padding: "0 0 24px 0",
           maxHeight: "90vh",
           display: "flex", flexDirection: "column",
@@ -134,36 +155,36 @@ export function PrivacyPolicyModal({
         <div style={{
           display: "flex", flexDirection: "column", alignItems: "center",
           padding: "24px 20px 16px",
-          borderBottom: "1px solid rgba(34,197,94,0.1)",
+          borderBottom: headerDivider,
           position: "relative",
         }}>
           <button
             onClick={onClose}
             style={{
               position: "absolute", top: 16, right: 16,
-              background: "#1A1A1A", border: "1px solid #2A2A2A",
+              background: closeBg, border: closeBorder,
               borderRadius: "50%", width: 32, height: 32,
               display: "flex", alignItems: "center", justifyContent: "center",
               cursor: "pointer",
             }}
           >
-            <X size={16} color="#555555" />
+            <X size={16} color={closeIconColor} />
           </button>
 
           <div style={{
             width: 48, height: 48, borderRadius: "50%",
-            background: "linear-gradient(135deg, rgba(34,197,94,0.15), rgba(34,197,94,0.05))",
-            border: "1px solid rgba(34,197,94,0.25)",
+            background: isDay ? "rgba(34,197,94,0.08)" : "rgba(34,197,94,0.1)",
+            border: `1px solid ${isDay ? "rgba(34,197,94,0.2)" : "rgba(34,197,94,0.2)"}`,
             display: "flex", alignItems: "center", justifyContent: "center",
             marginBottom: 12,
           }}>
             <Shield size={22} color="#22C55E" strokeWidth={1.5} />
           </div>
 
-          <h2 className="font-display" style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 700 }}>
+          <h2 className="font-display" style={{ fontSize: 22, color: theme.textPrimary, fontWeight: 700 }}>
             Privacy Policy
           </h2>
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 4 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 4 }}>
             MILIKI by VTEC Business Group · Last updated June 2026
           </p>
 
@@ -171,8 +192,8 @@ export function PrivacyPolicyModal({
           <div style={{
             display: "flex", alignItems: "center", gap: 6,
             marginTop: 10,
-            background: "rgba(34,197,94,0.08)",
-            border: "1px solid rgba(34,197,94,0.2)",
+            background: badgeBg,
+            border: `1px solid ${badgeBorder}`,
             borderRadius: 999, padding: "4px 12px",
           }}>
             <Shield size={10} color="#22C55E" />
@@ -188,53 +209,46 @@ export function PrivacyPolicyModal({
           padding: "16px 20px",
           WebkitOverflowScrolling: "touch",
         }}>
-          {PRIVACY_SECTIONS.map((section) => {
-            const IconComponent = section.icon;
-            const iconColor = section.icon
-              ? ICON_COLORS[section.icon.displayName ?? "Shield"] ?? "#D4AF37"
-              : "#D4AF37";
-
-            return (
-              <div key={section.number} style={{ marginBottom: 22 }}>
+          {PRIVACY_SECTIONS.map((section) => (
+            <div key={section.number} style={{ marginBottom: 22 }}>
+              <div style={{
+                display: "flex", alignItems: "center", gap: 10, marginBottom: 8,
+              }}>
                 <div style={{
-                  display: "flex", alignItems: "center", gap: 10, marginBottom: 8,
+                  width: 26, height: 26, borderRadius: 8,
+                  background: iconRingBg,
+                  border: `1px solid ${iconRingBorder}`,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  flexShrink: 0,
                 }}>
-                  <div style={{
-                    width: 26, height: 26, borderRadius: 8,
-                    background: "rgba(34,197,94,0.08)",
-                    border: "1px solid rgba(34,197,94,0.15)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    flexShrink: 0,
-                  }}>
-                    <span style={{ fontFamily: "Inter", fontSize: 9, color: "#22C55E", fontWeight: 700 }}>
-                      {section.number}
-                    </span>
-                  </div>
-                  <p style={{
-                    fontFamily: "Inter", fontSize: 11,
-                    color: "#22C55E", fontWeight: 700, letterSpacing: 0.8,
-                  }}>
-                    {section.title}
-                  </p>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: numberColor, fontWeight: 700 }}>
+                    {section.number}
+                  </span>
                 </div>
                 <p style={{
-                  fontFamily: "Inter", fontSize: 12, color: "#C0C0C0",
-                  lineHeight: 1.75, whiteSpace: "pre-line",
-                  paddingLeft: 36,
+                  fontFamily: "Inter", fontSize: 11,
+                  color: "#22C55E", fontWeight: 700, letterSpacing: 0.8,
                 }}>
-                  {section.content}
+                  {section.title}
                 </p>
               </div>
-            );
-          })}
+              <p style={{
+                fontFamily: "Inter", fontSize: 12, color: bodyTextColor,
+                lineHeight: 1.75, whiteSpace: "pre-line",
+                paddingLeft: 36,
+              }}>
+                {section.content}
+              </p>
+            </div>
+          ))}
 
           {/* ODPC footer */}
           <div style={{
-            background: "rgba(34,197,94,0.04)",
-            border: "1px solid rgba(34,197,94,0.12)",
+            background: footerBg,
+            border: `1px solid ${footerBorder}`,
             borderRadius: 12, padding: "14px 16px", marginTop: 8,
           }}>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", lineHeight: 1.7 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, lineHeight: 1.7 }}>
               This Privacy Policy was drafted in accordance with the{" "}
               <span style={{ color: "#22C55E", fontWeight: 600 }}>
                 Kenya Data Protection Act, 2019 (Act No. 24 of 2019)
@@ -250,9 +264,9 @@ export function PrivacyPolicyModal({
             onClick={onClose}
             style={{
               width: "100%", height: 50, borderRadius: 14,
-              background: "linear-gradient(135deg, rgba(34,197,94,0.15), rgba(34,197,94,0.08))",
-              border: "1px solid rgba(34,197,94,0.25)",
-              color: "#22C55E", fontFamily: "Inter", fontWeight: 700,
+              background: closeBtnBg,
+              border: `1px solid ${closeBtnBorder}`,
+              color: closeBtnColor, fontFamily: "Inter", fontWeight: 700,
               fontSize: 14, cursor: "pointer",
             }}
           >
