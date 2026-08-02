@@ -8,9 +8,14 @@
  *   open         — controls visibility
  *   onClose      — dismiss handler
  *   onUpgrade    — navigate to /subscription
- *   reason       — "goal_limit" | "tx_limit"  (drives copy)
+ *   reason       — "goal_limit" | "tx_limit" | "projection_limit"
  *   currentPlan  — "starter" | "wealth_builder"
  *   usedCount    — e.g. 2 (goals used) or 20 (tx used)
+ *
+ * SSR NOTE: Never store JSX elements (<Component />) in module-level
+ * constants. Always store component references and render them in JSX
+ * inside the function body. TanStack Start's renderToReadableStream
+ * evaluates module-level code before React context is ready.
  * ─────────────────────────────────────────────────────────────────
  */
 
@@ -36,33 +41,38 @@ interface TierInfo {
 }
 
 const TIERS: TierInfo[] = [
-  { name: "Starter",        goals: "2 goals",   tx: "20/mo",      projection: "1 Year",    color: "#888888" },
-  { name: "Wealth Builder", goals: "5 goals",   tx: "50/mo",      projection: "5 Years",   color: "#C09040" },
-  { name: "Financial Free", goals: "Unlimited", tx: "Unlimited",  projection: "10 Years",  color: "#D4AF37" },
+  { name: "Starter",        goals: "2 goals",   tx: "20/mo",     projection: "1 Year",   color: "#888888" },
+  { name: "Wealth Builder", goals: "5 goals",   tx: "50/mo",     projection: "5 Years",  color: "#C09040" },
+  { name: "Financial Free", goals: "Unlimited", tx: "Unlimited", projection: "10 Years", color: "#D4AF37" },
 ];
+
+// ── Store component REFERENCES only — never JSX elements ──────────
+// Rendering JSX at module level (<Icon /> syntax) crashes SSR because
+// React.createElement is called before the rendering context exists.
+type IconComponent = React.ComponentType<{ size: number; color: string }>;
 
 const COPY: Record<UpgradeReason, {
   title: (nextTier: string) => string;
   body: (used: number, nextMetric: string) => string;
-  icon: React.ReactNode;
+  Icon: IconComponent;
 }> = {
   goal_limit: {
     title: (next) => `You've earned ${next}.`,
-    body: (used, nextGoals) =>
+    body: (_used, nextGoals) =>
       `You've maxed out your active goal slots — a sign you're serious about building wealth. Unlock ${nextGoals} active goals and keep your momentum going.`,
-    icon: <Sparkles size={22} color="#0A0A0A" />,
+    Icon: Sparkles,
   },
   tx_limit: {
     title: (next) => `You've earned ${next}.`,
     body: (used, _) =>
       `You've logged ${used} transactions this month — your spending visibility is maxed out at your current plan. Unlock more and never lose sight of a shilling.`,
-    icon: <Sparkles size={22} color="#0A0A0A" />,
+    Icon: Sparkles,
   },
   projection_limit: {
     title: (_next) => "Unlock Your Full Financial Future.",
     body: (_used, nextProjection) =>
       `You've hit your Projection Horizon limit. See ${nextProjection} into the future by upgrading — because wealth is built by those who plan furthest ahead.`,
-    icon: <TrendingUp size={22} color="#0A0A0A" />,
+    Icon: TrendingUp,
   },
 };
 
@@ -71,17 +81,19 @@ export function UpgradeModal({
 }: UpgradeModalProps) {
   if (!open) return null;
 
-  // For projection_limit, always target Financial Free regardless of current plan
-  const currentIdx = reason === "projection_limit"
-    ? (currentPlan === "wealth_builder" ? 1 : 0)
-    : (currentPlan === "wealth_builder" ? 1 : 0);
+  const currentIdx  = currentPlan === "wealth_builder" ? 1 : 0;
+  // projection_limit always targets Financial Free (index 2)
   const nextTierIdx = reason === "projection_limit" ? 2 : Math.min(currentIdx + 1, 2);
   const nextTier    = TIERS[nextTierIdx];
   const copy        = COPY[reason];
-  const title       = copy.title(nextTier.name);
-  const body        = copy.body(
+  const { Icon }    = copy;                          // component ref, not JSX
+
+  const title = copy.title(nextTier.name);
+  const body  = copy.body(
     usedCount,
-    reason === "projection_limit" ? nextTier.projection : reason === "goal_limit" ? nextTier.goals : nextTier.tx
+    reason === "projection_limit" ? nextTier.projection
+    : reason === "goal_limit"     ? nextTier.goals
+    :                               nextTier.tx,
   );
 
   return (
@@ -120,7 +132,7 @@ export function UpgradeModal({
           <X size={16} color="#777" />
         </button>
 
-        {/* Icon */}
+        {/* Icon — rendered here in JSX, not stored as JSX above */}
         <div style={{
           width: 52, height: 52, borderRadius: "50%",
           background: "linear-gradient(135deg, #D4AF37, #A8860C)",
@@ -128,7 +140,7 @@ export function UpgradeModal({
           marginBottom: 16,
           boxShadow: "0 4px 20px rgba(212,175,55,0.3)",
         }}>
-          {copy.icon}
+          <Icon size={22} color="#0A0A0A" />
         </div>
 
         {/* Title */}
@@ -154,9 +166,9 @@ export function UpgradeModal({
             const isCurrent = i === currentIdx;
             const isNext    = i === nextTierIdx;
             const isLocked  = reason === "projection_limit" ? i > nextTierIdx : i > currentIdx + 1;
-            const metric    = reason === "goal_limit"       ? tier.goals
-                            : reason === "tx_limit"         ? tier.tx
-                            : tier.projection;
+            const metric    = reason === "goal_limit"   ? tier.goals
+                            : reason === "tx_limit"     ? tier.tx
+                            :                             tier.projection;
             return (
               <div
                 key={tier.name}
