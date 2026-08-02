@@ -1,8 +1,28 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, CSSProperties } from "react";
 import { X, FileText } from "lucide-react";
 import { notify } from "@/lib/notify";
-import { useTheme } from "@/hooks/useTheme";
-import { makeGoldButton } from "@/screens/AuthScreen";
+import { useTheme, Theme } from "@/hooks/useTheme";
+
+// ── Inlined here to avoid circular import from AuthScreen ──────
+const makeGoldButton = (isDay: boolean, theme: Theme): CSSProperties => ({
+  width: "100%",
+  background: isDay
+    ? "linear-gradient(135deg, #A8860C 0%, #8B6914 100%)"
+    : "linear-gradient(135deg, #D4AF37 0%, #A8860C 100%)",
+  border: "none",
+  borderRadius: 14,
+  padding: "15px 0",
+  color: isDay ? "#FFFFFF" : "#0A0A05",
+  fontFamily: "Inter, sans-serif",
+  fontWeight: 700,
+  fontSize: 15,
+  cursor: "pointer",
+  letterSpacing: "0.02em",
+  boxShadow: isDay
+    ? "0 4px 16px rgba(139,105,20,0.25)"
+    : "0 4px 28px rgba(212,175,55,0.15)",
+  transition: "opacity 0.2s ease, transform 0.15s ease",
+});
 
 // ── Structured sections for premium rendering ─────────────────
 const TERMS_SECTIONS = [
