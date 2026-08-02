@@ -229,7 +229,7 @@ export function TermsModal({
         {/* Scrollable content */}
         <div style={{
           flex: 1, overflowY: "auto",
-          padding: "16px 20px",
+          padding: "16px 20px 32px",
           WebkitOverflowScrolling: "touch",
         }}>
           {TERMS_SECTIONS.map((section, index) => (
@@ -313,7 +313,7 @@ export function TermsModal({
             }}
           >
             <span style={{
-              width: 20, height: 20, flexShrink: 0, borderRadius: 6,
+              width: 20, height: 20, flexShrink: 0, borderRadius: 4,
               border: checked ? checkboxTickBorder : `1px solid ${checkboxTickUnchecked}`,
               background: checked
                 ? (isDay ? "linear-gradient(135deg, #A8860C, #8B6914)" : "linear-gradient(135deg, #D4AF37, #A8860C)")
