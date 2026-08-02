@@ -54,6 +54,31 @@ const EXPENSE_CATS = [
   "Entertainment", "Health", "Education", "Shopping", "Other",
 ];
 
+// ── ToolHeader — module-level to avoid SSR nested-component issues ──
+// Defining components inside a render function causes React to treat them
+// as new component types on every render, breaking SSR reconciliation.
+function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", isDay, textMuted }: {
+  title: string; subtitle: string; onBack: () => void;
+  accentColor?: string; isDay: boolean; textMuted: string;
+}) {
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", cursor: "pointer", padding: "4px 0", marginBottom: 16 }}>
+        <div style={{ width: 32, height: 32, borderRadius: "50%", background: isDay ? "#E8E0D0" : "#1A1A1A", border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "#2A2A2A"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <ArrowLeft size={15} color={textMuted} />
+        </div>
+        <span style={{ fontFamily: "Inter", fontSize: 12, color: textMuted }}>All Tools</span>
+      </button>
+      <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: `1px solid ${accentColor}55`, borderRadius: 20, padding: 20, position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${accentColor}80, transparent)` }} />
+        <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: `${accentColor}99` }}>WEALTH PROJECTOR</p>
+        <p style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: accentColor, marginTop: 4 }}>{title}</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6, lineHeight: 1.5 }}>{subtitle}</p>
+      </div>
+    </div>
+  );
+}
+
 export function ProjectorScreen() {
   useRequireAuth();
   const theme = useTheme();
@@ -76,13 +101,8 @@ export function ProjectorScreen() {
   // Label for the Snapshot "PROJECTION" metric
   const projectionLabel = maxYears === 10 ? "10 Yrs" : maxYears === 5 ? "5 Yrs" : "1 Yr";
 
-  // Helper: open upgrade modal and clamp year selection to the allowed max
+  // Helper: open upgrade modal
   const handleLockedPeriod = () => setUpgradeModal({ open: true });
-
-  // Ensure active year selections are always within the allowed range
-  // (guards against plan downgrade mid-session)
-  const safeYears = Math.min(years, maxYears);
-  const safeWhatifYears = Math.min(whatifYears, maxYears);
 
   // input styles — theme-aware
   const inputStyle: React.CSSProperties = {
@@ -135,6 +155,10 @@ export function ProjectorScreen() {
 
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  // ── Safe year clamps — must come AFTER useState declarations for years/whatifYears ──
+  const safeYears = Math.min(years, maxYears);
+  const safeWhatifYears = Math.min(whatifYears, maxYears);
   const monthTxs = transactions.filter((t) => t.date?.startsWith(currentMonth));
   const monthIncome = monthTxs.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
   const monthExpenses = monthTxs.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
@@ -196,28 +220,6 @@ export function ProjectorScreen() {
     background: isDay ? "#FFFFFF" : "#111111",
     border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)"}`,
   };
-
-  // ── ToolHeader (themed) ──────────────────────────────────
-  function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37" }: {
-    title: string; subtitle: string; onBack: () => void; accentColor?: string;
-  }) {
-    return (
-      <div style={{ marginBottom: 18 }}>
-        <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", cursor: "pointer", padding: "4px 0", marginBottom: 16 }}>
-          <div style={{ width: 32, height: 32, borderRadius: "50%", background: isDay ? "#E8E0D0" : "#1A1A1A", border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "#2A2A2A"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <ArrowLeft size={15} color={theme.textMuted} />
-          </div>
-          <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>All Tools</span>
-        </button>
-        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: `1px solid ${accentColor}55`, borderRadius: 20, padding: 20, position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${accentColor}80, transparent)` }} />
-          <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: `${accentColor}99` }}>WEALTH PROJECTOR</p>
-          <p style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: accentColor, marginTop: 4 }}>{title}</p>
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6, lineHeight: 1.5 }}>{subtitle}</p>
-        </div>
-      </div>
-    );
-  }
 
   const TOOLS = [
     { key: "analyzer" as Tool, icon: TrendingUp, label: "Savings Analyzer", desc: "See your savings rate vs the 20% rule and close the gap.", color: "#22C55E", bg: "rgba(34,197,94,0.08)", border: "rgba(34,197,94,0.2)", insight: monthIncome > 0 ? `Your savings rate is ${savingsRate}% this month` : "Add income to see your savings rate", insightColor: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
@@ -341,7 +343,7 @@ export function ProjectorScreen() {
       {/* ── TOOL 1: SAVINGS ANALYZER ── */}
       {activeTool === "analyzer" && (
         <div className="px-5" style={{ marginTop: 18 }}>
-          <ToolHeader title="Savings Rate Analyzer" subtitle="Your live savings rate vs the 20% rule — and what the gap costs you." onBack={goBack} accentColor="#22C55E" />
+          <ToolHeader title="Savings Rate Analyzer" subtitle="Your live savings rate vs the 20% rule — and what the gap costs you." onBack={goBack} accentColor="#22C55E" isDay={isDay} textMuted={theme.textMuted} />
           <div style={{ background: "linear-gradient(145deg, #071A07, #0A1A0A)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 20, padding: 22, marginBottom: 14 }}>
             <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(34,197,94,0.6)" }}>THIS MONTH</p>
             <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#22C55E", marginTop: 2, marginBottom: 16 }}>Savings Rate Analysis</p>
@@ -406,7 +408,7 @@ export function ProjectorScreen() {
       {/* ── TOOL 2: WHAT-IF ── */}
       {activeTool === "whatif" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="What-If Modeler" subtitle="Reduce one spending category. See how much wealth it builds over time." onBack={goBack} accentColor="#D4AF37" />
+          <ToolHeader title="What-If Modeler" subtitle="Reduce one spending category. See how much wealth it builds over time." onBack={goBack} accentColor="#D4AF37" isDay={isDay} textMuted={theme.textMuted} />
           <div>
             <label style={labelStyle}>Category to cut</label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -487,7 +489,7 @@ export function ProjectorScreen() {
       {/* ── TOOL 3: GOAL PATH ── */}
       {activeTool === "goalpath" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor="#A884FF" />
+          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor="#A884FF" isDay={isDay} textMuted={theme.textMuted} />
           {goals.length === 0 ? (
             <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 24, textAlign: "center" }}>
               <Target size={28} color="#D4AF37" style={{ opacity: 0.3, margin: "0 auto 10px" }} />
@@ -549,7 +551,7 @@ export function ProjectorScreen() {
       {/* ── TOOL 4: DEBT PAYOFF ── */}
       {activeTool === "debt" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="Debt Payoff Planner" subtitle="Enter your debt. See the fastest, cheapest path to financial freedom." onBack={goBack} accentColor="#EF4444" />
+          <ToolHeader title="Debt Payoff Planner" subtitle="Enter your debt. See the fastest, cheapest path to financial freedom." onBack={goBack} accentColor="#EF4444" isDay={isDay} textMuted={theme.textMuted} />
           <div>
             <label style={labelStyle}>Total debt amount (KES)</label>
             <div style={{ position: "relative" }}>
@@ -603,7 +605,7 @@ export function ProjectorScreen() {
       {/* ── TOOL 5: COMPOUND ── */}
       {activeTool === "compound" && (
         <div className="px-5" style={{ marginTop: 18 }}>
-          <ToolHeader title="Compound Calculator" subtitle="See how consistent saving builds extraordinary wealth over time." onBack={goBack} accentColor="#F59E0B" />
+          <ToolHeader title="Compound Calculator" subtitle="See how consistent saving builds extraordinary wealth over time." onBack={goBack} accentColor="#F59E0B" isDay={isDay} textMuted={theme.textMuted} />
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
               <label style={labelStyle}>Monthly Savings (KES)</label>
