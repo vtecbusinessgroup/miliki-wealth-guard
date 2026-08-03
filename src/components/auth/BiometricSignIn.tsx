@@ -6,7 +6,7 @@
 // already enrolled a passkey via BiometricEnroll (see that file for enrollment).
 //
 // Usage inside SignInForm:
-//   <BiometricSignIn onDone={onDone} />
+//   <BiometricSignIn onDone={onDone} isDay={isDay} />
 //
 // Requires: Passkeys enabled in Supabase dashboard (Authentication → Passkeys), and
 // `experimental: { passkey: true }` added to the auth options in
@@ -17,13 +17,35 @@ import { Fingerprint } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client'
 import { notify } from '../../lib/notify' // adjust path if your notify util lives elsewhere
 
-export function BiometricSignIn({ onDone }: { onDone: () => void }) {
+// Checks whether the current environment can support WebAuthn passkeys.
+// window.PublicKeyCredential alone returns false on plain HTTP (except localhost),
+// so we also allow localhost explicitly to keep web dev testing unblocked.
+function isPasskeyEnvironmentSupported(): boolean {
+  if (typeof window === 'undefined') return false
+  const isSecureContext =
+    window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  return isSecureContext && !!window.PublicKeyCredential
+}
+
+interface BiometricSignInProps {
+  onDone: () => void
+  /** Pass true when the auth screen is in Light/Cream Day mode so the button adapts its gold tone. */
+  isDay?: boolean
+}
+
+export function BiometricSignIn({ onDone, isDay = false }: BiometricSignInProps) {
   const [loading, setLoading] = useState(false)
-  const [supported, setSupported] = useState(
-    typeof window !== 'undefined' && !!window.PublicKeyCredential,
-  )
+  const [supported, setSupported] = useState(isPasskeyEnvironmentSupported)
 
   if (!supported) return null
+
+  // Gold border/text color adapts to the current theme mode.
+  // Day (light/cream): use a more muted gold-dim so it reads on the light card background.
+  // Night (dark):      use the standard semi-transparent gold.
+  const goldBorder = isDay ? 'rgba(166,124,0,0.5)' : 'rgba(212,175,55,0.4)'
+  const goldText   = isDay ? '#7A5C00'              : '#D4AF37'
 
   async function handleBiometricSignIn() {
     setLoading(true)
@@ -39,6 +61,7 @@ export function BiometricSignIn({ onDone }: { onDone: () => void }) {
         return
       }
       notify.warning(e?.message ?? 'Biometric sign-in failed. Use your password instead.')
+      // Hide the button if passkeys are genuinely unavailable on this device/browser.
       setSupported(false)
     } finally {
       setLoading(false)
@@ -55,8 +78,8 @@ export function BiometricSignIn({ onDone }: { onDone: () => void }) {
         height: 48,
         borderRadius: 12,
         background: 'transparent',
-        border: '1px solid rgba(212,175,55,0.4)',
-        color: '#D4AF37',
+        border: `1px solid ${goldBorder}`,
+        color: goldText,
         fontFamily: 'Inter',
         fontWeight: 600,
         fontSize: 13,
@@ -67,6 +90,7 @@ export function BiometricSignIn({ onDone }: { onDone: () => void }) {
         gap: 8,
         cursor: loading ? 'not-allowed' : 'pointer',
         opacity: loading ? 0.6 : 1,
+        transition: 'opacity 0.2s, border-color 0.2s',
       }}
     >
       <Fingerprint size={18} strokeWidth={1.75} />
