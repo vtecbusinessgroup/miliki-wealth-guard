@@ -451,6 +451,10 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
 /* ============================================================
    CONNECTED ACCOUNTS
    ============================================================ */
+// NOTE: The global Window declaration for MilikiNative now lives in
+// src/hooks/useMpesaSync.ts so it is shared across the whole app.
+// We keep a local ambient augmentation here as a safety fallback so
+// this modal compiles even if the hook file isn't imported yet.
 declare global {
   interface Window {
     MilikiNative?: { readMpesaSms?: () => Promise<void> };
@@ -463,7 +467,7 @@ function formatLastSync(iso: string | null | undefined): string {
     const d    = new Date(iso);
     const now  = Date.now();
     const diff = now - d.getTime();
-    if (diff < 60000)  return "Just now";
+    if (diff < 60000)   return "Just now";
     if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
     if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
     return d.toLocaleDateString();
@@ -482,17 +486,53 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   const lastSynced = (profile as any)?.mpesa_last_synced_at as string | null;
   const [syncing,    setSyncing]    = useState(false);
   const [justSynced, setJustSynced] = useState(false);
-  const hasNativeBridge = typeof window.MilikiNative?.readMpesaSms === "function";
 
+  // ── Native bridge detection ────────────────────────────────────────────────
+  // Re-evaluated each render so it reacts if the bridge becomes available
+  // mid-session (e.g. PWA install completing in the background).
+  const hasNativeBridge =
+    typeof window !== "undefined" &&
+    typeof window.MilikiNative?.readMpesaSms === "function";
+
+  // ── Native background listener lifecycle ──────────────────────────────────
+  // When auto-sync is enabled and we are on a native device, keep the
+  // CustomEvent listener alive for the lifetime of this modal.  On web this
+  // effect is a no-op (hasNativeBridge is false).
+  useEffect(() => {
+    if (!open || !enabled || !hasNativeBridge) return;
+
+    const handleIncoming = () => {
+      // Actual message parsing is handled by the useMpesaSync hook inside
+      // MpesaSyncModal.  This listener's only job in Settings is to update
+      // the "last synced" timestamp so the status row feels live.
+      update
+        .mutateAsync({ mpesa_last_synced_at: new Date().toISOString() } as any)
+        .catch(() => { /* non-critical */ });
+    };
+
+    window.addEventListener("onMpesaMessageReceived", handleIncoming);
+    return () => {
+      window.removeEventListener("onMpesaMessageReceived", handleIncoming);
+    };
+  }, [open, enabled, hasNativeBridge]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── runSync ────────────────────────────────────────────────────────────────
   const runSync = async () => {
     setSyncing(true);
     try {
       if (hasNativeBridge) {
+        // Triggers the native permission dialogue + starts background SMS scan.
         await window.MilikiNative!.readMpesaSms!();
       } else {
-        notify.info("Auto-read isn't available in the browser. Paste your M-Pesa messages from Home → Add Transaction instead.");
+        notify.info(
+          "Auto-read isn't available in the browser. " +
+          "Paste your M-Pesa messages from Home → Add Transaction instead."
+        );
       }
-      await update.mutateAsync({ mpesa_sync_enabled: true, mpesa_last_synced_at: new Date().toISOString() } as any);
+      await update.mutateAsync({
+        mpesa_sync_enabled: true,
+        mpesa_last_synced_at: new Date().toISOString(),
+      } as any);
       setJustSynced(true);
       setTimeout(() => setJustSynced(false), 2000);
     } catch (e: any) {
@@ -502,13 +542,33 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     }
   };
 
+  // ── toggleEnabled ──────────────────────────────────────────────────────────
   const toggleEnabled = async () => {
-    if (!enabled) { await runSync(); return; }
-    try {
-      await update.mutateAsync({ mpesa_sync_enabled: false } as any);
-      notify.info("M-Pesa auto-sync turned off");
-    } catch (e: any) {
-      notify.warning(e.message ?? "Could not update setting");
+    if (!enabled) {
+      // ── Turning ON ──────────────────────────────────────────────────────
+      await runSync();
+
+      if (hasNativeBridge) {
+        notify.success(
+          "M-Pesa Auto-Sync enabled. New messages will import automatically."
+        );
+      } else {
+        notify.success(
+          "M-Pesa Auto-Sync enabled. " +
+          "Auto-Sync is waiting for the native app installation. " +
+          "Use Manual Paste on Home for now."
+        );
+      }
+    } else {
+      // ── Turning OFF ─────────────────────────────────────────────────────
+      // Remove native listener (the useEffect above cleans up via its own
+      // dependency change; the DB write below flips enabled → false).
+      try {
+        await update.mutateAsync({ mpesa_sync_enabled: false } as any);
+        notify.info("M-Pesa Auto-Sync disabled. No new messages will be imported.");
+      } catch (e: any) {
+        notify.warning(e.message ?? "Could not update setting");
+      }
     }
   };
 
@@ -521,15 +581,18 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
         `}</style>
 
         <p style={{ fontFamily: "Inter", fontSize: 13, color: textMuted, marginBottom: 20, lineHeight: 1.5 }}>
-          Auto-import your M-Pesa messages so income and expenses land straight into your Home tab budget. No manual entry needed.
+          Auto-import your M-Pesa messages so income and expenses land straight
+          into your Home tab budget. No manual entry needed.
         </p>
 
+        {/* ── M-Pesa card ─────────────────────────────────────────────────── */}
         <div style={{
           position: "relative", overflow: "hidden",
           background: enabled ? "linear-gradient(150deg, #0E1A0E, #0A0A0A)" : "#111111",
           border: `1px solid ${enabled ? "rgba(34,197,94,0.4)" : "rgba(255,255,255,0.08)"}`,
           borderRadius: 16, padding: 20,
         }}>
+          {/* Animated sweep overlay when enabled */}
           {enabled && (
             <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
               <div style={{
@@ -540,6 +603,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             </div>
           )}
 
+          {/* Header row */}
           <div className="flex items-center justify-between">
             <div className="flex items-center" style={{ gap: 12 }}>
               <div className="flex items-center justify-center" style={{
@@ -557,7 +621,9 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
                 )}
               </div>
               <div>
-                <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>M-Pesa Auto-Sync</p>
+                <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>
+                  M-Pesa Auto-Sync
+                </p>
                 <div className="flex items-center" style={{ gap: 5, marginTop: 2 }}>
                   {syncing ? (
                     <>
@@ -577,9 +643,12 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
                 </div>
               </div>
             </div>
+
+            {/* Toggle — calls the enhanced toggleEnabled above */}
             <Toggle on={enabled} onClick={toggleEnabled} />
           </div>
 
+          {/* Sync Now button (only when enabled) */}
           {enabled && (
             <button
               onClick={runSync}
@@ -597,17 +666,22 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             </button>
           )}
 
+          {/* Browser fallback note */}
           {!hasNativeBridge && (
             <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "#666666", marginTop: 12, lineHeight: 1.5 }}>
-              Running in the browser: auto-read isn't available here, so we'll use your paste-and-parse flow on Home instead. This upgrades automatically once you're on the MILIKI app.
+              Running in the browser: auto-read isn't available here, so we'll
+              use your paste-and-parse flow on Home instead. This upgrades
+              automatically once you're on the MILIKI app.
             </p>
           )}
         </div>
 
+        {/* ── Security note ────────────────────────────────────────────────── */}
         <div className="flex items-center" style={{ gap: 8, marginTop: 20 }}>
           <ShieldCheck size={14} color={isDay ? "#7A6030" : "#555555"} />
           <span style={{ fontFamily: "Inter", fontSize: 11, color: textSub, lineHeight: 1.5 }}>
-            Bank-level encryption protects all connected account data. We never see your M-Pesa PIN.
+            Bank-level encryption protects all connected account data.
+            We never see your M-Pesa PIN.
           </span>
         </div>
       </div>
