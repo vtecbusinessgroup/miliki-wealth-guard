@@ -61,6 +61,7 @@ export type Profile = {
   deletion_requested_at: string | null;
   scheduled_deletion_at: string | null;
   created_at: string;
+  miliki_id: string | null;
 };
 
 export function useProfile() {
