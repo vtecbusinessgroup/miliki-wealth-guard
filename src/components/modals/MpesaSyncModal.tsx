@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Smartphone, MessageSquare, ClipboardPaste, Edit2,
   ArrowRight, CheckCircle, ChevronLeft, Trash2, Check,
@@ -30,15 +30,65 @@ const INCOME_KEYWORDS  = [
 
 function guessCategoryFromDescription(desc: string): string {
   const d = desc.toLowerCase();
-  if (/airtime|safaricom/i.test(d))       return "Utilities";
-  if (/java|kfc|pizza|food|restaurant|eat/i.test(d)) return "Food";
-  if (/uber|bolt|matatu|bus|fare|transport|fuel/i.test(d)) return "Transport";
-  if (/rent|landlord|house/i.test(d))     return "Rent";
-  if (/hospital|clinic|pharmacy|health/i.test(d)) return "Health";
-  if (/school|fee|tuition|college/i.test(d)) return "Education";
-  if (/salary|payroll|employer/i.test(d)) return "Salary";
-  if (/business/i.test(d))               return "Business";
-  if (/gift/i.test(d))                   return "Gift";
+
+  // ── Utilities ──────────────────────────────────────────────────
+  if (/kplc|kenya power|stima|nawasco|nairobi water|kisumu water|
+       nyewasco|mombasa water|faiba|zuku|starlink|safaricom home|
+       airtime|bundles|data bundle/ix.test(d)) return "Utilities";
+
+  // ── Food & Groceries ───────────────────────────────────────────
+  if (/naivas|quickmart|carrefour|uchumi|tuskys|cleanshelf|
+       java house|artcaffe|galito|kfc|pizza inn|chicken inn|pizza|
+       burger|cafeteria|restaurant|eatery|grocery|supermarket|
+       food court|cafe|canteen|subway|hardee|debonairs|steers|
+       nakumatt/ix.test(d)) return "Food";
+
+  // ── Transport ─────────────────────────────────────────────────
+  if (/uber|bolt|little cab|faras|matatu|bus fare|shuttle|
+       transport|fuel|petrol|diesel|shell|total energies|rubis|
+       kenol|hashi|galana|oil libya|bus|commuter/ix.test(d)) return "Transport";
+
+  // ── Shopping & E-commerce ─────────────────────────────────────
+  if (/jumia|kilimall|jiji|masoko|amazon|aliexpress|shein|
+       clothes|fashion|shoe|boutique|mall|plaza|market|
+       hardware|building materials/ix.test(d)) return "Shopping";
+
+  // ── Rent & Housing ────────────────────────────────────────────
+  if (/rent|landlord|bedsitter|apartment|estate|house|caretaker|
+       property management|airbnb/ix.test(d)) return "Rent";
+
+  // ── Health ────────────────────────────────────────────────────
+  if (/hospital|clinic|pharmacy|chemist|dawa|nhif|sha|
+       health insurance|medical|doctor|dentist|optical|
+       aga khan|kenyatta national|nairobi hospital|
+       karen hospital|mp shah|avenue hospital/ix.test(d)) return "Health";
+
+  // ── Education ────────────────────────────────────────────────
+  if (/school fee|tuition|college|university|strathmore|
+       kenyatta university|ku|uon|usiu|kcse|kcpe|
+       daystar|moi university|exam fee|library/ix.test(d)) return "Education";
+
+  // ── Entertainment ─────────────────────────────────────────────
+  if (/netflix|spotify|dstv|showmax|cinema|imax|
+       sky dome|prestige cinema|star wars|club|bar|lounge|
+       entertainment|concert|event|ticket/ix.test(d)) return "Entertainment";
+
+  // ── Salary / Income ───────────────────────────────────────────
+  if (/salary|payroll|employer|stipend|wages|bonus|commission/ix.test(d)) return "Salary";
+
+  // ── Business ─────────────────────────────────────────────────
+  if (/business|invoice|client|supplier|vendor|contractor/ix.test(d)) return "Business";
+
+  // ── Insurance ────────────────────────────────────────────────
+  if (/insurance|jubilee|britam|aaa|aar|cic|kenindia|nhif/ix.test(d)) return "Insurance";
+
+  // ── Savings & Investments ─────────────────────────────────────
+  if (/sacco|chama|mmf|coop|ksh.*save|savings|investment|
+       t.bill|treasury|cytonn|nse|britam asset|old mutual/ix.test(d)) return "Savings";
+
+  // ── Gift / Personal ───────────────────────────────────────────
+  if (/gift|birthday|present|donation|harambee|tithe|offering/ix.test(d)) return "Gift";
+
   return "Other";
 }
 
@@ -144,6 +194,40 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
   const textPrimary   = th.textPrimary;
   const textMuted     = th.textMuted;
   const iconCircleBg  = isDay ? "rgba(168,134,12,0.12)" : "rgba(212,175,55,0.12)";
+
+  // ── Auto-detect: silently read clipboard when modal first opens ──
+  // If the user had already copied an M-Pesa SMS before opening,
+  // we jump straight to review — no tap needed.
+  useEffect(() => {
+    if (!open || step !== "choose") return;
+    let cancelled = false;
+
+    const tryAutoDetect = async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (cancelled || !text) return;
+        if (!/ksh/i.test(text)) return; // not an M-Pesa message
+
+        const chunks = text.split(/\n{2,}|---+/).map(s => s.trim()).filter(s => s.length > 10);
+        const results: ParsedTx[] = [];
+        for (const chunk of chunks) { const tx = parseMpesaSMS(chunk); if (tx) results.push(tx); }
+        if (results.length === 0) { const tx = parseMpesaSMS(text); if (tx) results.push(tx); }
+
+        if (results.length > 0 && !cancelled) {
+          setParsed(results);
+          setStep("review");
+          notify.success(`Auto-detected ${results.length} M-Pesa transaction${results.length > 1 ? "s" : ""} from clipboard`);
+        }
+      } catch {
+        // Clipboard permission denied or API unavailable — silently ignore.
+        // User will pick a manual method from the choose step.
+      }
+    };
+
+    // Short delay so the modal animation completes before we read the clipboard.
+    const timer = setTimeout(tryAutoDetect, 650);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [open, step]);
 
   const handleAutoDetect = () => {
     window.open("sms:MPESA", "_blank");
