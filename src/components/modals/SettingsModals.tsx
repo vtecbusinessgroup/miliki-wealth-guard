@@ -2,7 +2,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Bell, TrendingUp, Activity, Star, Landmark,
-  ShieldCheck, Lock, Eye, Trash2,
+  ShieldCheck, Lock, Eye, EyeOff, Trash2,
   Smartphone, BookOpen, Users, GraduationCap,
   MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
   Loader2, Sparkles, Crown, Wallet, AlertTriangle, X,
@@ -204,6 +204,12 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving]   = useState(false);
 
+  /* ── password-visibility toggles ── */
+  const [showCur,     setShowCur]     = useState(false);
+  const [showNext,    setShowNext]    = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [focusedPw,   setFocusedPw]  = useState<"cur" | "next" | "confirm" | null>(null);
+
   type DeleteStep = "idle" | "warning" | "code" | "done";
   const [deleteStep,    setDeleteStep]    = useState<DeleteStep>("idle");
   const [sendingCode,   setSendingCode]   = useState(false);
@@ -259,18 +265,87 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
       <div style={{ paddingBottom: 40 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>CHANGE PASSWORD</p>
         <div className="flex flex-col" style={{ gap: 12 }}>
-          <div>
-            <label style={labelStyle}>Current Password</label>
-            <input style={inputStyle} type="password" value={cur} onChange={(e) => setCur(e.target.value)} />
-          </div>
-          <div>
-            <label style={labelStyle}>New Password</label>
-            <input style={inputStyle} type="password" value={next} onChange={(e) => setNext(e.target.value)} />
-          </div>
-          <div>
-            <label style={labelStyle}>Confirm New Password</label>
-            <input style={inputStyle} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          </div>
+          {/* ── helper: renders one themed password field ── */}
+          {(
+            [
+              { key: "cur"     as const, label: "Current Password",     value: cur,     setValue: setCur,     show: showCur,     setShow: setShowCur     },
+              { key: "next"    as const, label: "New Password",          value: next,    setValue: setNext,    show: showNext,    setShow: setShowNext    },
+              { key: "confirm" as const, label: "Confirm New Password",  value: confirm, setValue: setConfirm, show: showConfirm, setShow: setShowConfirm },
+            ] as const
+          ).map(({ key, label, value, setValue, show, setShow }) => {
+            const isFocused = focusedPw === key;
+            const borderColor = isFocused
+              ? BRAND_GOLD
+              : isDay ? "rgba(139,105,20,0.25)" : "rgba(255,255,255,0.08)";
+            return (
+              <div key={key}>
+                <label style={labelStyle}>{label}</label>
+                {/* wrapper — position:relative so icons can sit inside */}
+                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                  {/* Left: lock icon */}
+                  <Lock
+                    size={15}
+                    color={isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555")}
+                    style={{
+                      position: "absolute",
+                      left: 14,
+                      pointerEvents: "none",
+                      transition: "color 0.2s",
+                      flexShrink: 0,
+                    }}
+                  />
+                  {/* The actual input */}
+                  <input
+                    type={show ? "text" : "password"}
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                    onFocus={() => setFocusedPw(key)}
+                    onBlur={() => setFocusedPw(null)}
+                    style={{
+                      width: "100%",
+                      height: 52,
+                      borderRadius: 12,
+                      border: `1.5px solid ${borderColor}`,
+                      background: isDay ? "rgba(139,105,20,0.06)" : "#111111",
+                      color: textPrimary,
+                      fontFamily: "Inter",
+                      fontSize: 14,
+                      paddingLeft: 42,
+                      paddingRight: 48,
+                      outline: "none",
+                      transition: "border-color 0.2s",
+                      boxSizing: "border-box",
+                    }}
+                  />
+                  {/* Right: eye toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setShow(!show)}
+                    style={{
+                      position: "absolute",
+                      right: 14,
+                      background: "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                      padding: 4,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555"),
+                      transition: "color 0.2s",
+                    }}
+                    aria-label={show ? "Hide password" : "Show password"}
+                  >
+                    {show
+                      ? <EyeOff size={16} />
+                      : <Eye    size={16} />
+                    }
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
           <button onClick={updatePassword} disabled={saving} style={{ ...goldButton, height: 48 }}>
             {saving ? "Updating..." : "Update Password"}
           </button>
