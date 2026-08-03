@@ -2,114 +2,20 @@ import { useState, useEffect } from "react";
 import {
   Smartphone, MessageSquare, ClipboardPaste, Edit2,
   ArrowRight, CheckCircle, ChevronLeft, Trash2, Check,
+  Radio,
 } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
 import { useAddTransaction } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
-
-// ── Inlined M-Pesa SMS parser ─────────────────────────────────
-// Keeps this modal self-contained — no external lib dependency.
-export interface ParsedTx {
-  id: string;
-  type: "income" | "expense";
-  amount: number;
-  category: string;
-  description: string;
-  date: string;
-}
-
-const EXPENSE_KEYWORDS = [
-  "paid to","sent to","buy goods","payment to","business payment",
-  "withdrew","cash out","airtime","merchant",
-];
-const INCOME_KEYWORDS  = [
-  "received","you have received","deposited","salary","credit",
-  "transferred to you",
-];
-
-function guessCategoryFromDescription(desc: string): string {
-  const d = desc.toLowerCase();
-
-  // Utilities — power, water, internet, airtime
-  if (/kplc|kenya power|stima|nawasco|nairobi water|kisumu water|nyewasco|mombasa water|faiba|zuku|starlink|safaricom home|airtime|bundles|data bundle/.test(d)) return "Utilities";
-
-  // Food & Groceries
-  if (/naivas|quickmart|carrefour|uchumi|tuskys|cleanshelf|java house|artcaffe|galito|kfc|pizza inn|chicken inn|pizza|burger|cafeteria|restaurant|eatery|grocery|supermarket|food court|cafe|canteen|subway|debonairs|steers|nakumatt/.test(d)) return "Food";
-
-  // Transport
-  if (/uber|bolt|little cab|faras|matatu|bus fare|shuttle|transport|fuel|petrol|diesel|shell|total energies|rubis|kenol|hashi|galana|oil libya|commuter/.test(d)) return "Transport";
-
-  // Shopping & E-commerce
-  if (/jumia|kilimall|jiji|masoko|amazon|aliexpress|shein|clothes|fashion|shoe|boutique|mall|plaza|hardware|building materials/.test(d)) return "Shopping";
-
-  // Rent & Housing
-  if (/rent|landlord|bedsitter|apartment|estate|caretaker|property management|airbnb/.test(d)) return "Rent";
-
-  // Health
-  if (/hospital|clinic|pharmacy|chemist|dawa|nhif|sha|health insurance|medical|doctor|dentist|optical|aga khan|kenyatta national|nairobi hospital|karen hospital|mp shah|avenue hospital/.test(d)) return "Health";
-
-  // Education
-  if (/school fee|tuition|college|university|strathmore|kenyatta university|uon|usiu|kcse|kcpe|daystar|moi university|exam fee|library/.test(d)) return "Education";
-
-  // Entertainment
-  if (/netflix|spotify|dstv|showmax|cinema|imax|sky dome|prestige cinema|club|bar|lounge|entertainment|concert|event|ticket/.test(d)) return "Entertainment";
-
-  // Salary / Income
-  if (/salary|payroll|employer|stipend|wages|bonus|commission/.test(d)) return "Salary";
-
-  // Business
-  if (/business|invoice|client|supplier|vendor|contractor/.test(d)) return "Business";
-
-  // Insurance
-  if (/insurance|jubilee|britam|aar|cic|kenindia/.test(d)) return "Insurance";
-
-  // Savings & Investments
-  if (/sacco|chama|mmf|savings|investment|treasury|cytonn|old mutual/.test(d)) return "Savings";
-
-  // Gift / Personal
-  if (/gift|birthday|present|donation|harambee|tithe|offering/.test(d)) return "Gift";
-
-  return "Other";
-}
-
-export function parseMpesaSMS(sms: string): ParsedTx | null {
-  if (!sms || !/ksh/i.test(sms)) return null;
-
-  // Amount: Ksh1,234.00 or KSh1234
-  const amtMatch = sms.match(/[Kk][Ss][Hh]\.?\s*([\d,]+\.?\d*)/);
-  if (!amtMatch) return null;
-  const amount = parseFloat(amtMatch[1].replace(/,/g, ""));
-  if (!amount || amount <= 0) return null;
-
-  // Date: e.g. "29/7/26" or "29/07/2026"
-  const dateMatch = sms.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-  let date = new Date().toISOString().slice(0, 10);
-  if (dateMatch) {
-    const [, d, m, y] = dateMatch;
-    const year = y.length === 2 ? `20${y}` : y;
-    date = `${year}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;
-  }
-
-  // Type detection
-  const lower = sms.toLowerCase();
-  const isIncome  = INCOME_KEYWORDS.some(k  => lower.includes(k));
-  const isExpense = EXPENSE_KEYWORDS.some(k => lower.includes(k));
-  const type: "income" | "expense" = isIncome && !isExpense ? "income" : "expense";
-
-  // Description — grab merchant / sender name
-  const toMatch   = sms.match(/(?:paid to|sent to|payment to|business payment to)\s+([A-Z][A-Za-z0-9 &.'-]+?)(?:\s+on|\s+Ref|\s+New|\.|,|$)/i);
-  const fromMatch = sms.match(/(?:received from|from)\s+([A-Z][A-Za-z0-9 ]+?)(?:\s+on|\s+Ref|\s+New|\.|,|$)/i);
-  const description = (toMatch?.[1] ?? fromMatch?.[1] ?? "M-Pesa Transaction").trim();
-
-  return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
-    type, amount,
-    category: guessCategoryFromDescription(description),
-    description,
-    date,
-  };
-}
+// ── Shared parser (Task 1) ────────────────────────────────────
+// All parsing logic now lives in a single source of truth so both this
+// modal and the native bridge hook can import from the same place.
+export type { ParsedTx } from "@/utils/mpesaParser";
+export { parseMpesaSMS, guessCategoryFromDescription } from "@/utils/mpesaParser";
+import { type ParsedTx, parseMpesaSMS, parseMpesaBlob } from "@/utils/mpesaParser";
+// ── Hybrid sync hook (Task 2) ─────────────────────────────────
+import { useMpesaSync } from "@/hooks/useMpesaSync";
 
 const MPESA_CSS = `
   @keyframes ms-fade-up {
@@ -129,6 +35,20 @@ const MPESA_CSS = `
     0%,100% { opacity:0.3; transform:scale(0.8); }
     50%      { opacity:1;   transform:scale(1); }
   }
+  @keyframes ms-scan-ring {
+    0%   { transform:scale(1);   opacity:0.7; }
+    50%  { transform:scale(1.35); opacity:0.25; }
+    100% { transform:scale(1);   opacity:0.7; }
+  }
+  @keyframes ms-scan-ring-2 {
+    0%   { transform:scale(1);   opacity:0.5; }
+    50%  { transform:scale(1.6); opacity:0.1; }
+    100% { transform:scale(1);   opacity:0.5; }
+  }
+  @keyframes ms-blink {
+    0%,100% { opacity:1; }
+    50%      { opacity:0.4; }
+  }
   .ms-option { transition:all 0.15s ease; }
   .ms-option:hover { transform:translateY(-1px); }
   .ms-option:active { transform:scale(0.98); }
@@ -136,7 +56,7 @@ const MPESA_CSS = `
   .ms-icon-pop { animation: ms-icon-pop 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
 `;
 
-type Step = "choose" | "guide" | "paste" | "review";
+type Step = "choose" | "autoscan" | "guide" | "paste" | "review";
 
 function StepDots({ current, total, isDay, gold }: { current:number; total:number; isDay:boolean; gold:string }) {
   return (
@@ -153,19 +73,45 @@ function StepDots({ current, total, isDay, gold }: { current:number; total:numbe
   );
 }
 
-export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function MpesaSyncModal({
+  open,
+  onClose,
+  autoSyncEnabled = false,
+  isNativeDevice  = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Pass true when profile.mpesa_sync_enabled is true */
+  autoSyncEnabled?: boolean;
+  /** Pass true when window.MilikiNative?.readMpesaSms is a function */
+  isNativeDevice?: boolean;
+}) {
   const th = useTheme();
   const isDay = th.mode === "day";
   const gold = th.gold;
 
-  const [step, setStep]                   = useState<Step>("choose");
+  // ── Hybrid sync hook wires up native listener + clipboard helper ──
+  const {
+    parsedTxs: hookParsed,
+    isLoading: hookLoading,
+    readClipboard,
+    startNativeListener,
+    clearParsed: clearHookParsed,
+    setParsedTxs: setHookParsed,
+  } = useMpesaSync();
+
+  // Determine initial step based on autoSyncEnabled + isNativeDevice
+  const initialStep: Step =
+    autoSyncEnabled && isNativeDevice ? "autoscan" : "choose";
+
+  const [step, setStep]                   = useState<Step>(initialStep);
   const [smsText, setSmsText]             = useState("");
   const [parsed, setParsed]               = useState<ParsedTx[]>([]);
   const [saving, setSaving]               = useState(false);
   const [clipboardLoading, setClipboardLoading] = useState(false);
 
   const add = useAddTransaction();
-  const stepIndex = { choose:0, guide:1, paste:2, review:3 }[step];
+  const stepIndex = { autoscan:0, choose:0, guide:1, paste:2, review:3 }[step];
 
   // Theme tokens
   const surfaceBg     = isDay ? "#E8DEC8" : "#1A1A1A";
@@ -176,9 +122,34 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
   const textMuted     = th.textMuted;
   const iconCircleBg  = isDay ? "rgba(168,134,12,0.12)" : "rgba(212,175,55,0.12)";
 
-  // ── Auto-detect: silently read clipboard when modal first opens ──
+  // ── Reset step when modal opens ───────────────────────────────────
+  useEffect(() => {
+    if (!open) return;
+    setStep(autoSyncEnabled && isNativeDevice ? "autoscan" : "choose");
+    setSmsText("");
+    setParsed([]);
+    clearHookParsed();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Auto-scan: start native listener when in autoscan step ────────
+  useEffect(() => {
+    if (!open || step !== "autoscan" || !isNativeDevice) return;
+    startNativeListener();
+  }, [open, step, isNativeDevice]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Promote hook-parsed txs to review when native messages arrive ──
+  useEffect(() => {
+    if (step !== "autoscan" || hookParsed.length === 0) return;
+    setParsed(hookParsed);
+    setStep("review");
+    notify.success(
+      `${hookParsed.length} M-Pesa transaction${hookParsed.length > 1 ? "s" : ""} detected automatically`
+    );
+  }, [hookParsed, step]);
+
+  // ── Auto-detect: silently read clipboard when modal first opens ───
   // If the user had already copied an M-Pesa SMS before opening,
-  // we jump straight to review — no tap needed.
+  // we jump straight to review — no tap needed. (Web path only.)
   useEffect(() => {
     if (!open || step !== "choose") return;
     let cancelled = false;
@@ -189,10 +160,7 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
         if (cancelled || !text) return;
         if (!/ksh/i.test(text)) return; // not an M-Pesa message
 
-        const chunks = text.split(/\n{2,}|---+/).map(s => s.trim()).filter(s => s.length > 10);
-        const results: ParsedTx[] = [];
-        for (const chunk of chunks) { const tx = parseMpesaSMS(chunk); if (tx) results.push(tx); }
-        if (results.length === 0) { const tx = parseMpesaSMS(text); if (tx) results.push(tx); }
+        const results = parseMpesaBlob(text);
 
         if (results.length > 0 && !cancelled) {
           setParsed(results);
@@ -220,10 +188,7 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
     try {
       const text = await navigator.clipboard.readText();
       if (/ksh/i.test(text)) {
-        const chunks = text.split(/\n{2,}|---+/).map(s => s.trim()).filter(s => s.length > 10);
-        const results: ParsedTx[] = [];
-        for (const chunk of chunks) { const tx = parseMpesaSMS(chunk); if (tx) results.push(tx); }
-        if (results.length === 0) { const tx = parseMpesaSMS(text); if (tx) results.push(tx); }
+        const results = parseMpesaBlob(text);
         if (results.length > 0) {
           setParsed(results); setStep("review");
           notify.success(`${results.length} M-Pesa transaction${results.length>1?"s":""} detected`);
@@ -236,10 +201,7 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
   };
 
   const handleParse = () => {
-    const chunks = smsText.split(/\n{2,}|---+/).map(s => s.trim()).filter(s => s.length > 10);
-    const results: ParsedTx[] = [];
-    for (const chunk of chunks) { const tx = parseMpesaSMS(chunk); if (tx) results.push(tx); }
-    if (results.length === 0) { const tx = parseMpesaSMS(smsText); if (tx) results.push(tx); }
+    const results = parseMpesaBlob(smsText);
     if (results.length === 0) { notify.warning("No M-Pesa transactions detected. Check the format."); return; }
     setParsed(results); setStep("review");
   };
@@ -260,7 +222,11 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
     finally { setSaving(false); }
   };
 
-  const handleClose = () => { setSmsText(""); setParsed([]); setStep("choose"); onClose(); };
+  const handleClose = () => {
+    setSmsText(""); setParsed([]); clearHookParsed();
+    setStep(autoSyncEnabled && isNativeDevice ? "autoscan" : "choose");
+    onClose();
+  };
 
   const optionStyle = (highlight=false): React.CSSProperties => ({
     width:"100%", borderRadius:16, marginBottom:12, cursor:"pointer",
@@ -278,7 +244,77 @@ export function MpesaSyncModal({ open, onClose }: { open: boolean; onClose: () =
       <style>{MPESA_CSS}</style>
       <StepDots current={stepIndex} total={4} isDay={isDay} gold={gold} />
 
-      {/* ══ STEP 1 — Choose ══ */}
+      {/* ══ STEP 0 — Auto-Scan (native + autoSyncEnabled) ══ */}
+      {step === "autoscan" && (
+        <div className="ms-step" style={{ paddingBottom: 32, textAlign: "center" }}>
+          {/* Pulsating green scanner rings */}
+          <div style={{ position: "relative", width: 100, height: 100, margin: "0 auto 24px" }}>
+            {/* Outer ring */}
+            <span style={{
+              position: "absolute", inset: 0, borderRadius: "50%",
+              border: "2px solid #22C55E",
+              animation: "ms-scan-ring-2 2.4s ease-in-out infinite",
+            }} />
+            {/* Middle ring */}
+            <span style={{
+              position: "absolute", inset: 10, borderRadius: "50%",
+              border: "2px solid #22C55E",
+              animation: "ms-scan-ring 2s ease-in-out infinite",
+            }} />
+            {/* Icon circle */}
+            <div style={{
+              position: "absolute", inset: 22,
+              borderRadius: "50%",
+              background: "rgba(34,197,94,0.15)", border: "1.5px solid rgba(34,197,94,0.5)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <Radio size={22} color="#22C55E" strokeWidth={1.5} />
+            </div>
+          </div>
+
+          <p style={{
+            fontFamily: "Inter", fontSize: 11, fontWeight: 800, color: "#22C55E",
+            letterSpacing: 2, textTransform: "uppercase", marginBottom: 8,
+            animation: "ms-blink 2s ease-in-out infinite",
+          }}>
+            Live Scan Active
+          </p>
+          <p style={{ fontFamily: "Inter", fontSize: 15, color: textPrimary, fontWeight: 700, marginBottom: 8 }}>
+            MILIKI is monitoring your device
+          </p>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, lineHeight: 1.7, maxWidth: 280, margin: "0 auto 28px" }}>
+            MILIKI is monitoring your device for new M-Pesa confirmations. Any incoming transaction will be imported automatically — no tapping required.
+          </p>
+
+          {/* Fallback: let user switch to manual paste while waiting */}
+          <button
+            onClick={() => setStep("choose")}
+            style={{
+              background: "none", border: `1px solid ${isDay ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.12)"}`,
+              borderRadius: 10, padding: "10px 20px",
+              fontFamily: "Inter", fontSize: 12, color: textMuted, cursor: "pointer",
+            }}
+          >
+            Import manually instead
+          </button>
+        </div>
+      )}
+
+      {/* ══ STEP 1 — Choose (web or manual override) ══ */}
+      {/* Web fallback note when autoSyncEnabled but not native */}
+      {step === "choose" && autoSyncEnabled && !isNativeDevice && (
+        <div style={{
+          display: "flex", gap: 10, alignItems: "flex-start",
+          background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.2)",
+          borderRadius: 12, padding: "12px 14px", marginBottom: 16,
+        }}>
+          <Radio size={14} color="#22C55E" style={{ marginTop: 2, flexShrink: 0 }} />
+          <p style={{ fontFamily: "Inter", fontSize: 11.5, color: textMuted, lineHeight: 1.5 }}>
+            <span style={{ color: "#22C55E", fontWeight: 700 }}>Auto-Sync is on</span> — waiting for the native app installation. Use Manual Paste for now.
+          </p>
+        </div>
+      )}
+
       {step === "choose" && (
         <div className="ms-step" style={{ paddingBottom:32 }}>
           <div style={{ display:"flex", justifyContent:"center", marginBottom:16 }}>
