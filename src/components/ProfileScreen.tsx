@@ -341,6 +341,32 @@ export function ProfileScreen() {
 
           <h2 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700, marginTop: 12 }}>{fullName}</h2>
 
+          {/* MILIKI ID pill */}
+          {profile?.miliki_id && (
+            <div style={{
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(212,175,55,0.2)",
+              borderRadius: 999,
+              padding: "4px 14px",
+              display: "inline-block",
+              marginTop: 8,
+              marginBottom: 2,
+            }}>
+              <p style={{
+                fontFamily: "Inter, sans-serif",
+                fontSize: 11,
+                color: "rgba(255,255,255,0.7)",
+                fontWeight: 500,
+                letterSpacing: 0.5,
+                userSelect: "all",
+                WebkitUserSelect: "all",
+                margin: 0,
+              }}>
+                Account #: {profile.miliki_id}
+              </p>
+            </div>
+          )}
+
           {/* Plan badge — trial-aware */}
           <span style={{
             display: "inline-flex", alignItems: "center", gap: 5,
