@@ -21,6 +21,19 @@ function createSupabaseClient() {
       storage: typeof window !== 'undefined' ? localStorage : undefined,
       persistSession: true,
       autoRefreshToken: true,
+      experimental: {
+        // Enables WebAuthn/Passkey API support.
+        // Required for BiometricSignIn and BiometricEnroll components.
+        // Also enable passkeys in your Supabase Dashboard:
+        //   Authentication → Settings → Passkeys → Enable
+        // Then add your dev/prod origins to URL Configuration → Site URL + Redirect URLs.
+        //
+        // For native Android (Capacitor): upload your app's SHA-256 fingerprint
+        // to Supabase Dashboard → Authentication → Settings → Passkeys → Android Origins.
+        // Capacitor can generate assetlinks.json automatically. Also add to capacitor.config.ts:
+        //   android: { allowMixedContent: true }
+        passkey: true,
+      },
     }
   });
 }
