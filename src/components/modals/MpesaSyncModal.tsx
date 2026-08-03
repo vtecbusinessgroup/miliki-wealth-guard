@@ -147,36 +147,6 @@ export function MpesaSyncModal({
     );
   }, [hookParsed, step]);
 
-  // ── Auto-detect: silently read clipboard when modal first opens ───
-  // If the user had already copied an M-Pesa SMS before opening,
-  // we jump straight to review — no tap needed. (Web path only.)
-  useEffect(() => {
-    if (!open || step !== "choose") return;
-    let cancelled = false;
-
-    const tryAutoDetect = async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (cancelled || !text) return;
-        if (!/ksh/i.test(text)) return; // not an M-Pesa message
-
-        const results = parseMpesaBlob(text);
-
-        if (results.length > 0 && !cancelled) {
-          setParsed(results);
-          setStep("review");
-          notify.success(`Auto-detected ${results.length} M-Pesa transaction${results.length > 1 ? "s" : ""} from clipboard`);
-        }
-      } catch {
-        // Clipboard permission denied or API unavailable — silently ignore.
-        // User will pick a manual method from the choose step.
-      }
-    };
-
-    // Short delay so the modal animation completes before we read the clipboard.
-    const timer = setTimeout(tryAutoDetect, 650);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [open, step]);
 
   const handleAutoDetect = () => {
     window.open("sms:MPESA", "_blank");
