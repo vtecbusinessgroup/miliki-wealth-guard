@@ -3,6 +3,7 @@ import { CheckCircle } from "lucide-react";
 import { BottomSheet, inputStyle, goldButton } from "./BottomSheet";
 import { useAddWaitlist } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
+import { useTheme } from "@/hooks/useTheme";
 
 export type PartnerInfo = {
   name: string;
@@ -21,7 +22,13 @@ export type PartnerInfo = {
   websiteBtnLabel: string;
 };
 
+// ── PartnerHeader ─────────────────────────────────────────────────────────────
+// Theme-aware: reads its own theme so it renders correctly in both
+// light (cream) and dark modes without any extra props.
+
 function PartnerHeader({ p }: { p: PartnerInfo }) {
+  const { textPrimary, textMuted } = useTheme();
+
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
       <div
@@ -41,8 +48,18 @@ function PartnerHeader({ p }: { p: PartnerInfo }) {
       >
         {p.avatarText}
       </div>
-      <p style={{ fontFamily: "Inter", fontSize: 16, color: "#FFFFFF", fontWeight: 700, marginTop: 10 }}>{p.name}</p>
-      <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 2 }}>{p.subtitle}</p>
+
+      {/* Partner name — was hardcoded #FFFFFF */}
+      <p style={{ fontFamily: "Inter", fontSize: 16, color: textPrimary, fontWeight: 700, marginTop: 10 }}>
+        {p.name}
+      </p>
+
+      {/* Subtitle — was hardcoded #A0A0A0 */}
+      <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, marginTop: 2 }}>
+        {p.subtitle}
+      </p>
+
+      {/* Badge — uses partner brand color, no change needed */}
       <span
         style={{
           marginTop: 8,
@@ -62,6 +79,35 @@ function PartnerHeader({ p }: { p: PartnerInfo }) {
   );
 }
 
+// ── SectionLabel ──────────────────────────────────────────────────────────────
+// Accepts textMuted as a prop so each modal can pass its own theme value.
+
+function SectionLabel({
+  children,
+  color,
+  style,
+}: {
+  children: React.ReactNode;
+  color: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <p
+      style={{
+        fontFamily: "Inter",
+        fontSize: 10,
+        color,               // was hardcoded #A0A0A0
+        letterSpacing: 2,
+        ...style,
+      }}
+    >
+      {children}
+    </p>
+  );
+}
+
+// ── WaitlistModal ─────────────────────────────────────────────────────────────
+
 export function WaitlistModal({
   open,
   onClose,
@@ -75,6 +121,9 @@ export function WaitlistModal({
 }) {
   const [email, setEmail] = useState("");
   const add = useAddWaitlist();
+  const { textPrimary, textMuted, mode } = useTheme();
+  const isDay = mode === "day";
+
   if (!partner) return null;
 
   const isCreate = interestType === "create_account";
@@ -96,15 +145,28 @@ export function WaitlistModal({
     }
   };
 
+  // Themed input style: inherit colour tokens so it's readable in both modes.
+  const themedInputStyle: React.CSSProperties = {
+    ...inputStyle,
+    color: textPrimary,
+    // Keep existing inputStyle background / border but let placeholder render
+    // at the muted colour via the CSS variable below.
+  };
+
   return (
     <BottomSheet open={open} onClose={onClose} title={title}>
+      <style>{`
+        .miliki-waitlist-input::placeholder { color: ${textMuted}; opacity: 1; }
+      `}</style>
       <div style={{ paddingBottom: 16 }}>
         <PartnerHeader p={partner} />
+
+        {/* Primary copy — was hardcoded #FFFFFF */}
         <p
           style={{
             fontFamily: "Inter",
             fontSize: 14,
-            color: "#FFFFFF",
+            color: textPrimary,
             textAlign: "center",
             marginTop: 16,
             lineHeight: 1.5,
@@ -114,11 +176,13 @@ export function WaitlistModal({
             ? `Direct account creation with ${partner.name} is coming to MILIKI soon.`
             : "Direct investing from MILIKI is coming in Version 2."}
         </p>
+
+        {/* Secondary copy — was hardcoded #A0A0A0 */}
         <p
           style={{
             fontFamily: "Inter",
             fontSize: 12,
-            color: "#A0A0A0",
+            color: textMuted,
             textAlign: "center",
             marginTop: 6,
             lineHeight: 1.6,
@@ -129,12 +193,14 @@ export function WaitlistModal({
             ? "Join our waitlist to be the first to invest directly without leaving the app."
             : `You will be able to invest directly into ${partner.name} without leaving the MILIKI app. No paperwork, no branches.`}
         </p>
+
         <input
           type="email"
           placeholder="your@email.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          style={inputStyle}
+          className="miliki-waitlist-input"
+          style={themedInputStyle}
         />
         <button onClick={submit} disabled={add.isPending} style={{ ...goldButton, height: 48, marginTop: 12 }}>
           {add.isPending ? "Saving..." : isCreate ? "Join Waitlist" : "Notify Me"}
@@ -143,6 +209,8 @@ export function WaitlistModal({
     </BottomSheet>
   );
 }
+
+// ── PartnerDetailModal ────────────────────────────────────────────────────────
 
 export function PartnerDetailModal({
   open,
@@ -155,24 +223,42 @@ export function PartnerDetailModal({
   partner: PartnerInfo | null;
   onJoinWaitlist: () => void;
 }) {
+  const { textPrimary, textSecondary, textMuted, mode } = useTheme();
+  const isDay = mode === "day";
+
   if (!partner) return null;
+
+  // Stats divider: subtle in dark, slightly more visible in light
+  const statsDivider = isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)";
+
+  // MIN. INVEST value: was hardcoded #FFFFFF — use textPrimary so it's
+  // readable on light cream background too. Each partner defines its own
+  // valueColor for the return / risk columns; we only override the white one.
+  const themedStats = partner.stats.map((s) => ({
+    ...s,
+    valueColor: s.valueColor === "#FFFFFF" ? textPrimary : s.valueColor,
+  }));
 
   return (
     <BottomSheet open={open} onClose={onClose} title={partner.name}>
       <div style={{ paddingBottom: 40 }}>
         <PartnerHeader p={partner} />
 
+        {/* ── Stats row ──────────────────────────────────────────────── */}
         <div style={{ display: "flex", marginTop: 20 }}>
-          {partner.stats.map((s, i) => (
+          {themedStats.map((s, i) => (
             <div
               key={s.label}
               style={{
                 flex: 1,
                 textAlign: "center",
-                borderLeft: i > 0 ? "1px solid rgba(255,255,255,0.05)" : "none",
+                borderLeft: i > 0 ? `1px solid ${statsDivider}` : "none",
               }}
             >
-              <p style={{ fontFamily: "Inter", fontSize: 9, color: "#555555", letterSpacing: 1 }}>{s.label}</p>
+              {/* Label — was hardcoded #555555 */}
+              <p style={{ fontFamily: "Inter", fontSize: 9, color: textMuted, letterSpacing: 1 }}>
+                {s.label}
+              </p>
               <p style={{ fontFamily: "Inter", fontSize: 14, color: s.valueColor, fontWeight: 700, marginTop: 4 }}>
                 {s.value}
               </p>
@@ -182,15 +268,19 @@ export function PartnerDetailModal({
 
         <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "16px 0" }} />
 
-        <SectionLabel>ABOUT THIS FUND</SectionLabel>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#D0D0D0", lineHeight: 1.7, marginTop: 8 }}>
+        {/* ── About ──────────────────────────────────────────────────── */}
+        <SectionLabel color={textMuted}>ABOUT THIS FUND</SectionLabel>
+        {/* About text — was hardcoded #D0D0D0 */}
+        <p style={{ fontFamily: "Inter", fontSize: 13, color: textSecondary, lineHeight: 1.7, marginTop: 8 }}>
           {partner.about}
         </p>
 
-        <SectionLabel style={{ marginTop: 16 }}>HOW IT WORKS</SectionLabel>
+        {/* ── How it works ───────────────────────────────────────────── */}
+        <SectionLabel color={textMuted} style={{ marginTop: 16 }}>HOW IT WORKS</SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
           {partner.steps.map((s, i) => (
             <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+              {/* Gold numbered circle — brand color, unchanged */}
               <div
                 style={{
                   width: 24,
@@ -209,28 +299,39 @@ export function PartnerDetailModal({
               >
                 {i + 1}
               </div>
-              <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{s}</span>
+              {/* Step text — was hardcoded #FFFFFF */}
+              <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, lineHeight: 1.5 }}>{s}</span>
             </div>
           ))}
         </div>
 
-        <SectionLabel style={{ marginTop: 16 }}>WHY {partner.name.toUpperCase()}</SectionLabel>
+        {/* ── Why this partner ───────────────────────────────────────── */}
+        <SectionLabel color={textMuted} style={{ marginTop: 16 }}>
+          WHY {partner.name.toUpperCase()}
+        </SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
           {partner.features.map((f) => (
             <div key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+              {/* Accent checkmark — partner brand color, unchanged */}
               <CheckCircle size={14} color={partner.accent} style={{ flexShrink: 0, marginTop: 3 }} />
-              <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.5 }}>{f}</span>
+              {/* Feature text — was hardcoded #FFFFFF */}
+              <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, lineHeight: 1.5 }}>{f}</span>
             </div>
           ))}
         </div>
 
         <div style={{ height: 1, background: "rgba(212,175,55,0.2)", margin: "16px 0" }} />
 
-        <SectionLabel>RISK DISCLOSURE</SectionLabel>
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", lineHeight: 1.6, marginTop: 8 }}>
-          Investments carry risk. Returns are not guaranteed and may vary based on market conditions. Past performance is not indicative of future results.
+        {/* ── Risk disclosure ────────────────────────────────────────── */}
+        <SectionLabel color={textMuted}>RISK DISCLOSURE</SectionLabel>
+        {/* Disclosure body — was hardcoded #555555 */}
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: textSecondary, lineHeight: 1.6, marginTop: 8 }}>
+          Investments carry risk. Returns are not guaranteed and may vary based on market conditions.
+          Past performance is not indicative of future results.
         </p>
 
+        {/* ── CTA buttons ────────────────────────────────────────────── */}
+        {/* Gold filled button — brand colors, unchanged */}
         <button
           onClick={() => window.open(partner.website, "_blank")}
           style={{
@@ -249,6 +350,8 @@ export function PartnerDetailModal({
         >
           {partner.websiteBtnLabel}
         </button>
+
+        {/* Gold outline button — gold accent, unchanged */}
         <button
           onClick={() => {
             onClose();
@@ -275,21 +378,8 @@ export function PartnerDetailModal({
   );
 }
 
-function SectionLabel({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
-  return (
-    <p
-      style={{
-        fontFamily: "Inter",
-        fontSize: 10,
-        color: "#A0A0A0",
-        letterSpacing: 2,
-        ...style,
-      }}
-    >
-      {children}
-    </p>
-  );
-}
+// ── PARTNERS data ─────────────────────────────────────────────────────────────
+// No changes to data — all brand colors remain exactly as defined.
 
 export const PARTNERS: Record<string, PartnerInfo> = {
   etica: {
@@ -303,8 +393,8 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     accent: "#22C55E",
     stats: [
       { label: "ANNUAL RETURN", value: "10 - 12%", valueColor: "#22C55E" },
-      { label: "MIN. INVEST", value: "KES 100", valueColor: "#FFFFFF" },
-      { label: "RISK LEVEL", value: "Low", valueColor: "#22C55E" },
+      { label: "MIN. INVEST",   value: "KES 100",  valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL",    value: "Low",       valueColor: "#22C55E" },
     ],
     about:
       "Etica Capital MMF is a CMA-licensed money market fund that invests in low-risk instruments including Treasury Bills, Treasury Bonds, and bank deposits. It offers competitive returns on idle cash while maintaining high liquidity — you can access your funds within 2-3 business days.",
@@ -332,9 +422,9 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     badgeColor: "#3B82F6",
     accent: "#3B82F6",
     stats: [
-      { label: "ANNUAL RETURN", value: "9 - 11%", valueColor: "#3B82F6" },
-      { label: "MIN. INVEST", value: "KES 1,000", valueColor: "#FFFFFF" },
-      { label: "RISK LEVEL", value: "Low", valueColor: "#3B82F6" },
+      { label: "ANNUAL RETURN", value: "9 - 11%",   valueColor: "#3B82F6" },
+      { label: "MIN. INVEST",   value: "KES 1,000", valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL",    value: "Low",        valueColor: "#3B82F6" },
     ],
     about:
       "Old Mutual is one of Africa's largest financial services groups with over 175 years of experience. Their Money Market Fund invests in short-term, high-quality debt instruments to deliver stable returns with capital preservation.",
@@ -362,9 +452,9 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     badgeColor: "#A884FF",
     accent: "#A884FF",
     stats: [
-      { label: "ANNUAL RETURN", value: "8 - 10%", valueColor: "#A884FF" },
-      { label: "MIN. INVEST", value: "KES 2,500", valueColor: "#FFFFFF" },
-      { label: "RISK LEVEL", value: "Medium", valueColor: "#F59E0B" },
+      { label: "ANNUAL RETURN", value: "8 - 10%",   valueColor: "#A884FF" },
+      { label: "MIN. INVEST",   value: "KES 2,500", valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL",    value: "Medium",     valueColor: "#F59E0B" },
     ],
     about:
       "Vuka is an Income REIT by Acorn Holdings that allows retail investors to own a share of purpose-built student accommodation across Nairobi. Properties include Qwetu and Qejani residences — home to thousands of university students.",
@@ -393,8 +483,8 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     accent: "#D4AF37",
     stats: [
       { label: "MARKET TYPE", value: "Equities", valueColor: "#D4AF37" },
-      { label: "LISTED COS", value: "60+", valueColor: "#FFFFFF" },
-      { label: "RISK LEVEL", value: "Variable", valueColor: "#F59E0B" },
+      { label: "LISTED COS",  value: "60+",      valueColor: "#FFFFFF" },
+      { label: "RISK LEVEL",  value: "Variable", valueColor: "#F59E0B" },
     ],
     about:
       "The Nairobi Securities Exchange is Kenya's premier stock exchange, listing over 60 companies across banking, telecoms, energy, manufacturing and more. Through MILIKI, you will soon be able to buy and sell shares in companies like Safaricom, KCB, Equity Bank, EABL and Stanbic.",
