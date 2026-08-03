@@ -31,63 +31,44 @@ const INCOME_KEYWORDS  = [
 function guessCategoryFromDescription(desc: string): string {
   const d = desc.toLowerCase();
 
-  // ── Utilities ──────────────────────────────────────────────────
-  if (/kplc|kenya power|stima|nawasco|nairobi water|kisumu water|
-       nyewasco|mombasa water|faiba|zuku|starlink|safaricom home|
-       airtime|bundles|data bundle/ix.test(d)) return "Utilities";
+  // Utilities — power, water, internet, airtime
+  if (/kplc|kenya power|stima|nawasco|nairobi water|kisumu water|nyewasco|mombasa water|faiba|zuku|starlink|safaricom home|airtime|bundles|data bundle/.test(d)) return "Utilities";
 
-  // ── Food & Groceries ───────────────────────────────────────────
-  if (/naivas|quickmart|carrefour|uchumi|tuskys|cleanshelf|
-       java house|artcaffe|galito|kfc|pizza inn|chicken inn|pizza|
-       burger|cafeteria|restaurant|eatery|grocery|supermarket|
-       food court|cafe|canteen|subway|hardee|debonairs|steers|
-       nakumatt/ix.test(d)) return "Food";
+  // Food & Groceries
+  if (/naivas|quickmart|carrefour|uchumi|tuskys|cleanshelf|java house|artcaffe|galito|kfc|pizza inn|chicken inn|pizza|burger|cafeteria|restaurant|eatery|grocery|supermarket|food court|cafe|canteen|subway|debonairs|steers|nakumatt/.test(d)) return "Food";
 
-  // ── Transport ─────────────────────────────────────────────────
-  if (/uber|bolt|little cab|faras|matatu|bus fare|shuttle|
-       transport|fuel|petrol|diesel|shell|total energies|rubis|
-       kenol|hashi|galana|oil libya|bus|commuter/ix.test(d)) return "Transport";
+  // Transport
+  if (/uber|bolt|little cab|faras|matatu|bus fare|shuttle|transport|fuel|petrol|diesel|shell|total energies|rubis|kenol|hashi|galana|oil libya|commuter/.test(d)) return "Transport";
 
-  // ── Shopping & E-commerce ─────────────────────────────────────
-  if (/jumia|kilimall|jiji|masoko|amazon|aliexpress|shein|
-       clothes|fashion|shoe|boutique|mall|plaza|market|
-       hardware|building materials/ix.test(d)) return "Shopping";
+  // Shopping & E-commerce
+  if (/jumia|kilimall|jiji|masoko|amazon|aliexpress|shein|clothes|fashion|shoe|boutique|mall|plaza|hardware|building materials/.test(d)) return "Shopping";
 
-  // ── Rent & Housing ────────────────────────────────────────────
-  if (/rent|landlord|bedsitter|apartment|estate|house|caretaker|
-       property management|airbnb/ix.test(d)) return "Rent";
+  // Rent & Housing
+  if (/rent|landlord|bedsitter|apartment|estate|caretaker|property management|airbnb/.test(d)) return "Rent";
 
-  // ── Health ────────────────────────────────────────────────────
-  if (/hospital|clinic|pharmacy|chemist|dawa|nhif|sha|
-       health insurance|medical|doctor|dentist|optical|
-       aga khan|kenyatta national|nairobi hospital|
-       karen hospital|mp shah|avenue hospital/ix.test(d)) return "Health";
+  // Health
+  if (/hospital|clinic|pharmacy|chemist|dawa|nhif|sha|health insurance|medical|doctor|dentist|optical|aga khan|kenyatta national|nairobi hospital|karen hospital|mp shah|avenue hospital/.test(d)) return "Health";
 
-  // ── Education ────────────────────────────────────────────────
-  if (/school fee|tuition|college|university|strathmore|
-       kenyatta university|ku|uon|usiu|kcse|kcpe|
-       daystar|moi university|exam fee|library/ix.test(d)) return "Education";
+  // Education
+  if (/school fee|tuition|college|university|strathmore|kenyatta university|uon|usiu|kcse|kcpe|daystar|moi university|exam fee|library/.test(d)) return "Education";
 
-  // ── Entertainment ─────────────────────────────────────────────
-  if (/netflix|spotify|dstv|showmax|cinema|imax|
-       sky dome|prestige cinema|star wars|club|bar|lounge|
-       entertainment|concert|event|ticket/ix.test(d)) return "Entertainment";
+  // Entertainment
+  if (/netflix|spotify|dstv|showmax|cinema|imax|sky dome|prestige cinema|club|bar|lounge|entertainment|concert|event|ticket/.test(d)) return "Entertainment";
 
-  // ── Salary / Income ───────────────────────────────────────────
-  if (/salary|payroll|employer|stipend|wages|bonus|commission/ix.test(d)) return "Salary";
+  // Salary / Income
+  if (/salary|payroll|employer|stipend|wages|bonus|commission/.test(d)) return "Salary";
 
-  // ── Business ─────────────────────────────────────────────────
-  if (/business|invoice|client|supplier|vendor|contractor/ix.test(d)) return "Business";
+  // Business
+  if (/business|invoice|client|supplier|vendor|contractor/.test(d)) return "Business";
 
-  // ── Insurance ────────────────────────────────────────────────
-  if (/insurance|jubilee|britam|aaa|aar|cic|kenindia|nhif/ix.test(d)) return "Insurance";
+  // Insurance
+  if (/insurance|jubilee|britam|aar|cic|kenindia/.test(d)) return "Insurance";
 
-  // ── Savings & Investments ─────────────────────────────────────
-  if (/sacco|chama|mmf|coop|ksh.*save|savings|investment|
-       t.bill|treasury|cytonn|nse|britam asset|old mutual/ix.test(d)) return "Savings";
+  // Savings & Investments
+  if (/sacco|chama|mmf|savings|investment|treasury|cytonn|old mutual/.test(d)) return "Savings";
 
-  // ── Gift / Personal ───────────────────────────────────────────
-  if (/gift|birthday|present|donation|harambee|tithe|offering/ix.test(d)) return "Gift";
+  // Gift / Personal
+  if (/gift|birthday|present|donation|harambee|tithe|offering/.test(d)) return "Gift";
 
   return "Other";
 }
