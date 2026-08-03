@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
+import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 
 function NotFoundComponent() {
   return (
@@ -138,6 +139,7 @@ function RootComponent() {
       {/* ThemeProvider wraps everything so all 6 tabs share one theme state */}
       <ThemeProvider>
         <Outlet />
+        <SupportChatButton />
         <Toaster
           position="bottom-center"
           offset={90}
