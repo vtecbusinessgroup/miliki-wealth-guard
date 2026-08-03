@@ -108,7 +108,6 @@ export function MpesaSyncModal({
   const [smsText, setSmsText]             = useState("");
   const [parsed, setParsed]               = useState<ParsedTx[]>([]);
   const [saving, setSaving]               = useState(false);
-  const [clipboardLoading, setClipboardLoading] = useState(false);
 
   const add = useAddTransaction();
   const stepIndex = { autoscan:0, choose:0, guide:1, paste:2, review:3 }[step];
@@ -153,21 +152,10 @@ export function MpesaSyncModal({
     setTimeout(() => setStep("guide"), 800);
   };
 
-  const handleClipboardPaste = async () => {
-    setClipboardLoading(true);
-    try {
-      const text = await navigator.clipboard.readText();
-      if (/ksh/i.test(text)) {
-        const results = parseMpesaBlob(text);
-        if (results.length > 0) {
-          setParsed(results); setStep("review");
-          notify.success(`${results.length} M-Pesa transaction${results.length>1?"s":""} detected`);
-          return;
-        }
-      }
-      setStep("paste");
-    } catch { notify.info("Paste your M-Pesa SMS below."); setStep("paste"); }
-    finally { setClipboardLoading(false); }
+  const handleClipboardPaste = () => {
+    // Navigate directly to the manual paste textarea.
+    // No silent clipboard reads — the user pastes deliberately.
+    setStep("paste");
   };
 
   const handleParse = () => {
@@ -311,13 +299,13 @@ export function MpesaSyncModal({
             <ArrowRight size={16} color={gold} />
           </button>
 
-          <button onClick={handleClipboardPaste} disabled={clipboardLoading} className="ms-option" style={optionStyle()}>
+          <button onClick={handleClipboardPaste} className="ms-option" style={optionStyle()}>
             <div style={{ width:40, height:40, borderRadius:"50%", flexShrink:0, background:iconCircleBg, display:"flex", alignItems:"center", justifyContent:"center" }}>
               <ClipboardPaste size={18} color={gold} strokeWidth={1.75} />
             </div>
             <div style={{ flex:1 }}>
-              <p style={{ fontFamily:"Inter", fontSize:14, color:textPrimary, fontWeight:700, marginBottom:3 }}>{clipboardLoading ? "Reading clipboard…" : "Paste from Clipboard"}</p>
-              <p style={{ fontFamily:"Inter", fontSize:11, color:textMuted, lineHeight:1.5 }}>Already copied an M-Pesa SMS? Tap to auto-import instantly.</p>
+              <p style={{ fontFamily:"Inter", fontSize:14, color:textPrimary, fontWeight:700, marginBottom:3 }}>Paste from Clipboard</p>
+              <p style={{ fontFamily:"Inter", fontSize:11, color:textMuted, lineHeight:1.5 }}>Already copied an M-Pesa SMS? Tap to paste it here.</p>
             </div>
             <ArrowRight size={16} color={gold} />
           </button>
