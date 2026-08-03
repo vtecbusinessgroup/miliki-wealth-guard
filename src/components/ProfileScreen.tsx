@@ -317,101 +317,216 @@ export function ProfileScreen() {
         <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Profile</h1>
       </div>
 
-      {/* ── Profile card ─────────────────────────────────────────── */}
+      {/* ── Profile card — premium redesign ──────────────────────── */}
+      <style>{`
+        @keyframes card-shimmer {
+          0%   { transform: translateX(-120%) skewX(-15deg); }
+          100% { transform: translateX(220%)  skewX(-15deg); }
+        }
+        @keyframes avatar-ring-pulse {
+          0%, 100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 4px rgba(212,175,55,0.12); }
+          50%       { box-shadow: 0 0 0 5px rgba(212,175,55,0.18), 0 0 0 10px rgba(212,175,55,0.05); }
+        }
+        @keyframes id-glow {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); }
+          50%       { box-shadow: 0 0 12px 2px rgba(212,175,55,0.18); }
+        }
+        @keyframes fade-up {
+          from { opacity: 0; transform: translateY(10px); }
+          to   { opacity: 1; transform: translateY(0);    }
+        }
+        .profile-stat-col:hover .profile-stat-value {
+          color: #D4AF37 !important;
+          transition: color 0.2s ease;
+        }
+      `}</style>
+
       <div className="px-5" style={{ marginTop: 16 }}>
-        <div className="flex flex-col items-center text-center" style={{
-          background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
-          border: `1px solid ${BRAND_GOLD}55`,
-          borderRadius: 20, padding: 24,
-          boxShadow: `0 4px 24px ${BRAND_GOLD}15`,
+        <div style={{
+          position: "relative", overflow: "hidden",
+          background: "linear-gradient(160deg, #1C1900 0%, #111108 45%, #0A0A0A 100%)",
+          border: "1px solid rgba(212,175,55,0.35)",
+          borderRadius: 24,
+          boxShadow: "0 8px 40px rgba(212,175,55,0.10), 0 2px 8px rgba(0,0,0,0.6)",
+          animation: "fade-up 0.5s ease both",
         }}>
-          {/* Avatar */}
-          <div style={{ position: "relative", width: 72, height: 72 }}>
-            <div className="flex items-center justify-center font-display text-white" style={{
-              width: 72, height: 72, borderRadius: "50%",
-              background: profile?.avatar_url ? `url(${profile.avatar_url}) center/cover` : `linear-gradient(135deg, ${BRAND_GOLD}, #A8860C)`,
-              fontSize: 28, fontWeight: 700,
-            }}>
-              {!profile?.avatar_url && initial}
-            </div>
-            <div className="flex items-center justify-center" style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: BRAND_GOLD, border: "2px solid #0A0A0A" }}>
-              <Camera size={10} color="#000000" />
-            </div>
+
+          {/* Shimmer sweep */}
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 0 }}>
+            <div style={{
+              position: "absolute", top: 0, bottom: 0, width: "30%",
+              background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.07), transparent)",
+              animation: "card-shimmer 4s ease-in-out infinite",
+            }} />
           </div>
 
-          <h2 className="font-display text-white" style={{ fontSize: 20, fontWeight: 700, marginTop: 12 }}>{fullName}</h2>
+          {/* Top accent line */}
+          <div style={{
+            position: "absolute", top: 0, left: "15%", right: "15%", height: 1,
+            background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)",
+          }} />
 
-          {/* MILIKI ID pill */}
-          {profile?.miliki_id && (
-            <div style={{
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(212,175,55,0.2)",
-              borderRadius: 999,
-              padding: "4px 14px",
-              display: "inline-block",
-              marginTop: 8,
-              marginBottom: 2,
-            }}>
-              <p style={{
-                fontFamily: "Inter, sans-serif",
-                fontSize: 11,
-                color: "rgba(255,255,255,0.7)",
-                fontWeight: 500,
-                letterSpacing: 0.5,
-                userSelect: "all",
-                WebkitUserSelect: "all",
-                margin: 0,
-              }}>
-                Account #: {profile.miliki_id}
-              </p>
-            </div>
-          )}
+          <div style={{ position: "relative", zIndex: 1, padding: "28px 24px 24px" }}>
 
-          {/* Plan badge — trial-aware */}
-          <span style={{
-            display: "inline-flex", alignItems: "center", gap: 5,
-            background: sub.isTrialActive ? "rgba(212,175,55,0.15)" : `${BRAND_GOLD}18`,
-            border: `1px solid ${planPillColor}55`,
-            borderRadius: 999, padding: "4px 12px",
-            fontFamily: "Inter", fontSize: 10,
-            color: planPillColor, letterSpacing: 1, marginTop: 6,
-          }}>
-            {sub.isTrialActive && <Gift size={10} color={planPillColor} />}
-            {planPillLabel}
-          </span>
+            {/* ── Top row: avatar left, plan + member info right ── */}
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 18 }}>
 
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
-            {rank} · Member since {joinDate}
-          </p>
-
-          {/* Stats */}
-          <div className="flex items-center justify-between" style={{ width: "100%", marginTop: 20, gap: 8 }}>
-            {[
-              { label: "GOALS",  value: String(activeGoals) },
-              { label: "STREAK", value: streak > 0 ? `${streak} days` : "0 days", highlight: streak > 0 },
-              { label: "RANK",   value: sub.isTrialActive ? "Trial" : rank },
-            ].map((p, i, arr) => (
-              <Fragment key={p.label}>
-                <div style={{ flex: 1 }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 9, color: "#A0A0A0", letterSpacing: 2 }}>{p.label}</p>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 4 }}>
-                    {p.label === "STREAK" && streak > 0 && <Flame size={12} color="#F97316" />}
-                    <p style={{ fontFamily: "Inter", fontSize: p.label === "RANK" ? 11 : 14, fontWeight: 700, color: (p as any).highlight ? "#F97316" : sub.isTrialActive && p.label === "RANK" ? "#D4AF37" : "#FFFFFF" }}>
-                      {p.value}
-                    </p>
+              {/* Avatar */}
+              <button
+                onClick={() => setEditOpen(true)}
+                style={{ position: "relative", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer" }}
+              >
+                <div style={{
+                  width: 76, height: 76, borderRadius: "50%",
+                  animation: "avatar-ring-pulse 3s ease-in-out infinite",
+                }}>
+                  <div className="flex items-center justify-center font-display text-white" style={{
+                    width: 76, height: 76, borderRadius: "50%",
+                    background: profile?.avatar_url
+                      ? `url(${profile.avatar_url}) center/cover`
+                      : `linear-gradient(145deg, #D4AF37 0%, #A8860C 60%, #6B5200 100%)`,
+                    fontSize: 28, fontWeight: 700,
+                    border: "2px solid rgba(212,175,55,0.5)",
+                  }}>
+                    {!profile?.avatar_url && initial}
                   </div>
                 </div>
-                {i < arr.length - 1 && <div style={{ width: 1, height: 32, background: "rgba(212,175,55,0.25)" }} />}
-              </Fragment>
-            ))}
-          </div>
+                {/* Camera badge */}
+                <div className="flex items-center justify-center" style={{
+                  position: "absolute", bottom: 1, right: 1,
+                  width: 22, height: 22, borderRadius: "50%",
+                  background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                  border: "2px solid #0A0A0A",
+                }}>
+                  <Camera size={10} color="#000" />
+                </div>
+              </button>
 
-          <button
-            onClick={() => setEditOpen(true)}
-            style={{ marginTop: 20, border: `1px solid ${BRAND_GOLD}`, color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12, fontWeight: 700, borderRadius: 8, padding: "8px 24px", background: "transparent", cursor: "pointer" }}
-          >
-            Edit Profile
-          </button>
+              {/* Name + plan + member since */}
+              <div style={{ flex: 1, paddingTop: 4 }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 2.5, fontWeight: 600, marginBottom: 4 }}>
+                  YOUR ACCOUNT
+                </p>
+                <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.15, margin: 0 }}>
+                  {fullName}
+                </h2>
+                {/* Plan badge */}
+                <span style={{
+                  display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8,
+                  background: sub.isTrialActive ? "rgba(212,175,55,0.12)" : "rgba(212,175,55,0.1)",
+                  border: `1px solid ${planPillColor}50`,
+                  borderRadius: 999, padding: "3px 10px",
+                  fontFamily: "Inter", fontSize: 9, fontWeight: 700,
+                  color: planPillColor, letterSpacing: 1.2,
+                }}>
+                  {sub.isTrialActive ? <Gift size={8} color={planPillColor} /> : <Sparkles size={8} color={planPillColor} />}
+                  {planPillLabel}
+                </span>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.35)", marginTop: 5, letterSpacing: 0.2 }}>
+                  Member since {joinDate}
+                </p>
+              </div>
+            </div>
+
+            {/* ── Account ID block ── */}
+            {profile?.miliki_id && (
+              <div style={{
+                marginTop: 20,
+                background: "rgba(212,175,55,0.05)",
+                border: "1px solid rgba(212,175,55,0.22)",
+                borderRadius: 14,
+                padding: "12px 16px",
+                animation: "id-glow 4s ease-in-out infinite",
+              }}>
+                <p style={{
+                  fontFamily: "Inter", fontSize: 9, color: "rgba(212,175,55,0.55)",
+                  letterSpacing: 2.5, fontWeight: 700, marginBottom: 6,
+                }}>
+                  ACCOUNT ID
+                </p>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <p style={{
+                    fontFamily: "'Courier New', monospace",
+                    fontSize: 17, fontWeight: 700, letterSpacing: 3,
+                    color: "#FFFFFF",
+                    userSelect: "all", WebkitUserSelect: "all",
+                    margin: 0,
+                  }}>
+                    {profile.miliki_id}
+                  </p>
+                  <div style={{
+                    background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.25)",
+                    borderRadius: 8, padding: "4px 8px",
+                    fontFamily: "Inter", fontSize: 8, fontWeight: 700,
+                    color: "rgba(212,175,55,0.7)", letterSpacing: 1,
+                  }}>
+                    HOLD TO COPY
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── Stats row ── */}
+            <div style={{
+              display: "flex", alignItems: "stretch",
+              marginTop: 20,
+              background: "rgba(255,255,255,0.03)",
+              border: "1px solid rgba(255,255,255,0.07)",
+              borderRadius: 14, overflow: "hidden",
+            }}>
+              {[
+                { label: "GOALS",  value: String(activeGoals), sub: "active",          icon: null,                        color: "#FFFFFF" },
+                { label: "STREAK", value: streak > 0 ? `${streak}d` : "—", sub: "day streak", icon: streak > 0 ? "flame" : null, color: streak > 0 ? "#F97316" : "#FFFFFF" },
+                { label: "RANK",   value: sub.isTrialActive ? "Trial" : rank,  sub: "current",         icon: null,                        color: sub.isTrialActive ? "#D4AF37" : "#FFFFFF" },
+              ].map((p, i, arr) => (
+                <Fragment key={p.label}>
+                  <div className="profile-stat-col" style={{ flex: 1, padding: "14px 8px", textAlign: "center" }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.35)", letterSpacing: 2, fontWeight: 600, marginBottom: 6 }}>
+                      {p.label}
+                    </p>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
+                      {p.icon === "flame" && <Flame size={13} color="#F97316" />}
+                      <p className="profile-stat-value" style={{
+                        fontFamily: p.label === "RANK" ? "Inter" : "Inter",
+                        fontSize: p.label === "RANK" ? 11 : 16,
+                        fontWeight: 700,
+                        color: p.color,
+                        margin: 0, lineHeight: 1,
+                        transition: "color 0.2s ease",
+                      }}>
+                        {p.value}
+                      </p>
+                    </div>
+                    <p style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.25)", marginTop: 4, letterSpacing: 0.5 }}>
+                      {p.sub}
+                    </p>
+                  </div>
+                  {i < arr.length - 1 && (
+                    <div style={{ width: 1, background: "rgba(255,255,255,0.07)", margin: "10px 0" }} />
+                  )}
+                </Fragment>
+              ))}
+            </div>
+
+            {/* ── Edit Profile button ── */}
+            <button
+              onClick={() => setEditOpen(true)}
+              style={{
+                marginTop: 16, width: "100%", height: 44,
+                borderRadius: 12,
+                background: "linear-gradient(135deg, rgba(212,175,55,0.12), rgba(212,175,55,0.06))",
+                border: "1px solid rgba(212,175,55,0.4)",
+                color: BRAND_GOLD,
+                fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                letterSpacing: 0.5, cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
+                transition: "background 0.2s ease, border-color 0.2s ease",
+              }}
+            >
+              <Camera size={14} color={BRAND_GOLD} />
+              Edit Profile
+            </button>
+          </div>
         </div>
       </div>
 
