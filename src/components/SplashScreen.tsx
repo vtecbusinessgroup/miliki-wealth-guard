@@ -26,11 +26,13 @@ export function SplashScreen() {
         className="absolute inset-0 w-full h-full object-cover z-0 animate-subtle-zoom"
       />
 
-      {/* ── Readability overlay ── */}
+      {/* ── Radial vignette overlay — edges stay vivid, text centre pops ── */}
       <div
         className="absolute inset-0 z-0"
         style={{
-          background: isDay ? "rgba(237,224,196,0.45)" : "rgba(0,0,0,0.6)",
+          background: isDay
+            ? "radial-gradient(ellipse at center, rgba(237,224,196,0.4) 0%, rgba(237,224,196,0.85) 80%)"
+            : "radial-gradient(ellipse at center, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.75) 80%)",
         }}
       />
 
