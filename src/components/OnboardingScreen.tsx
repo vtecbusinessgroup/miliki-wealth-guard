@@ -1,97 +1,132 @@
-import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { TrendingUp, LayoutDashboard, Landmark, type LucideIcon } from "lucide-react";
+import { Crown, BarChart2, Target, BrainCircuit } from "lucide-react";
+import { BrandedBackground } from "./BrandedBackground";
+import { useTheme } from "@/hooks/useTheme";
 
-type Slide = {
-  icon: LucideIcon;
-  title: string;
-  body: string;
-};
-
-const slides: Slide[] = [
+const features = [
   {
-    icon: TrendingUp,
-    title: "Own Your Wealth",
-    body: "Track every shilling. Set goals that matter. Watch your wealth grow — one decision at a time.",
+    Icon: BarChart2,
+    title: "Wealth Snapshot",
+    body: "Live income, spending & savings.",
   },
   {
-    icon: LayoutDashboard,
-    title: "Your Money. Your Map.",
-    body: "Get a complete picture of your income, expenses, savings goals, and investments — all in one place built for Kenyans.",
+    Icon: Target,
+    title: "Goal Intelligence",
+    body: "Track milestones, progress & wins.",
   },
   {
-    icon: Landmark,
-    title: "Start Small. Build Big.",
-    body: "Whether you earn a salary, run a hustle, or own a business — MILIKI helps you turn today's income into tomorrow's wealth.",
+    Icon: BrainCircuit,
+    title: "MILIKI AI",
+    body: "Tailored insights that learn with you.",
   },
 ];
 
 export function OnboardingScreen() {
-  const [index, setIndex] = useState(0);
   const navigate = useNavigate();
-  const slide = slides[index];
-  const Icon = slide.icon;
-  const isLast = index === slides.length - 1;
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
 
-  const next = () => {
-    if (isLast) navigate({ to: "/auth" });
-    else setIndex((i) => i + 1);
-  };
-
-  const skip = () => navigate({ to: "/auth" });
+  const textPrimary = isDay ? "#1A1400" : "#FFFFFF";
+  const textSecondary = isDay ? "#2A2000" : "rgba(255,255,255,0.65)";
+  const cardBg = isDay ? "rgba(237,224,196,0.55)" : "rgba(255,255,255,0.06)";
+  const cardBorder = isDay ? "rgba(139,105,20,0.25)" : "rgba(212,175,55,0.18)";
 
   return (
-    <div className="flex flex-col min-h-screen bg-background px-6 pt-14 pb-10">
-      <div className="flex justify-end">
-        <button
-          onClick={skip}
-          className="text-sm font-medium"
-          style={{ color: "rgba(212,175,55,0.55)" }}
+    <div
+      className="relative flex flex-col min-h-screen px-6 pt-14 pb-10 overflow-hidden"
+      style={{ color: textPrimary }}
+    >
+      {/* ── Shared cinematic background ── */}
+      <BrandedBackground />
+
+      {/* ── Main content ── */}
+      <div className="flex-1 flex flex-col items-center justify-center animate-soft-fade-in">
+
+        {/* Crown */}
+        <div className="relative mb-6">
+          <div
+            className="absolute inset-0 blur-3xl rounded-full animate-gold-glow"
+            style={{
+              background: "radial-gradient(circle, rgba(212,175,55,0.35), transparent 70%)",
+              transform: "scale(1.8)",
+            }}
+          />
+          <Crown
+            className="relative text-gold"
+            style={{ width: 52, height: 52 }}
+            strokeWidth={1.5}
+          />
+        </div>
+
+        {/* Headline */}
+        <h1
+          className="font-display font-bold text-center"
+          style={{ fontSize: 28, letterSpacing: "0.5px", color: "#D4AF37", marginBottom: 6 }}
         >
-          Skip
-        </button>
-      </div>
+          Financial Freedom
+        </h1>
+        <h1
+          className="font-display font-bold text-center"
+          style={{ fontSize: 28, letterSpacing: "0.5px", color: "#D4AF37", marginBottom: 32 }}
+        >
+          Starts Here.
+        </h1>
 
-      <div className="flex-1 flex flex-col items-center justify-center text-center">
-        <div key={index} className="animate-soft-fade-in flex flex-col items-center">
-          <div className="relative mb-10">
+        {/* Feature cards */}
+        <div className="w-full flex flex-col gap-3" style={{ maxWidth: 340 }}>
+          {features.map(({ Icon, title, body }) => (
             <div
-              className="absolute inset-0 blur-3xl rounded-full"
+              key={title}
+              className="flex items-center gap-4 rounded-2xl px-5 py-4"
               style={{
-                background: "radial-gradient(circle, rgba(212,175,55,0.35), transparent 70%)",
-                transform: "scale(1.6)",
+                background: cardBg,
+                border: `1px solid ${cardBorder}`,
+                backdropFilter: "blur(12px)",
+                WebkitBackdropFilter: "blur(12px)",
               }}
-            />
-            <Icon className="relative text-gold" style={{ width: 80, height: 80 }} strokeWidth={1.5} />
-          </div>
+            >
+              {/* Icon bubble */}
+              <div
+                className="flex items-center justify-center rounded-xl flex-shrink-0"
+                style={{
+                  width: 44,
+                  height: 44,
+                  background: "rgba(212,175,55,0.12)",
+                  border: "1px solid rgba(212,175,55,0.25)",
+                }}
+              >
+                <Icon
+                  style={{ width: 22, height: 22, color: "#D4AF37" }}
+                  strokeWidth={1.6}
+                />
+              </div>
 
-          <h2 className="font-display font-bold text-white" style={{ fontSize: 30 }}>
-            {slide.title}
-          </h2>
-          <p
-            className="mt-4 text-text-secondary"
-            style={{ fontSize: 14, lineHeight: 1.6, maxWidth: 280 }}
-          >
-            {slide.body}
-          </p>
+              {/* Text */}
+              <div className="flex flex-col">
+                <span
+                  className="font-semibold"
+                  style={{ fontSize: 15, color: textPrimary, lineHeight: 1.2 }}
+                >
+                  {title}
+                </span>
+                <span
+                  style={{ fontSize: 13, color: textSecondary, marginTop: 2, lineHeight: 1.4 }}
+                >
+                  {body}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="flex justify-center gap-2 mb-8">
-        {slides.map((_, i) => (
-          <span
-            key={i}
-            className="h-1.5 rounded-full transition-all duration-300"
-            style={{
-              width: i === index ? 24 : 8,
-              background: i === index ? "#D4AF37" : "#2A2A2A",
-            }}
-          />
-        ))}
-      </div>
-
-      <button onClick={next} className="btn-gold btn-gold-hover">
-        {isLast ? "Get Started" : "Next"}
+      {/* ── CTA ── */}
+      <button
+        onClick={() => navigate({ to: "/auth" })}
+        className="btn-gold btn-gold-hover"
+        style={{ marginTop: 32 }}
+      >
+        Get Started
       </button>
     </div>
   );
