@@ -26,13 +26,13 @@ export function SplashScreen() {
         className="absolute inset-0 w-full h-full object-cover z-0 animate-subtle-zoom"
       />
 
-      {/* ── Radial vignette overlay — edges stay vivid, text centre pops ── */}
+      {/* ── Radial vignette overlay — dark centre in night, cream centre in day ── */}
       <div
         className="absolute inset-0 z-0"
         style={{
           background: isDay
-            ? "radial-gradient(ellipse at center, rgba(237,224,196,0.4) 0%, rgba(237,224,196,0.85) 80%)"
-            : "radial-gradient(ellipse at center, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.75) 80%)",
+            ? "radial-gradient(ellipse at center, rgba(237,224,196,0.40) 0%, rgba(237,224,196,0.85) 80%)"
+            : "radial-gradient(ellipse at center, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.75) 80%)",
         }}
       />
 
