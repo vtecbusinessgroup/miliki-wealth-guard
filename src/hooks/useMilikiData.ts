@@ -432,3 +432,4 @@ export function useUpdateGoal() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["goals"] }),
   });
 }
+
