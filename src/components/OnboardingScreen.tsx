@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useTheme } from "@/hooks/useTheme";
 import { BrandedBackground } from "./BrandedBackground";
+import { LegalTrustBar } from "./LegalTrustBar";
 
 export function OnboardingScreen() {
   const navigate = useNavigate();
@@ -16,8 +17,10 @@ export function OnboardingScreen() {
     : "0 4px 20px rgba(212,175,55,0.30), 0 1px 0 rgba(255,255,255,0.08) inset";
 
   return (
-    <div className="relative flex flex-col min-h-screen px-8 overflow-hidden" style={{ background: theme.pageBg }}>
-
+    <div
+      className="relative flex flex-col min-h-screen px-8 overflow-hidden"
+      style={{ background: theme.pageBg }}
+    >
       {/* ── Shared cinematic background ── */}
       <BrandedBackground />
 
@@ -64,6 +67,9 @@ export function OnboardingScreen() {
         >
           MILIKI turns today's daily choices into lasting generational wealth.
         </p>
+
+        {/* ── Legal Trust Bar (moved from Auth landing) ── */}
+        <LegalTrustBar />
 
       </div>
 
