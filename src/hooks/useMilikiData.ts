@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
 export type Goal = {
   id: string;
   user_id: string;
@@ -64,19 +66,34 @@ export type Profile = {
   miliki_id: string | null;
 };
 
+// ─── Read hooks ───────────────────────────────────────────────────────────────
+
+/**
+ * FIX: queryFn wraps the Supabase call in try/catch.
+ * An RLS 403, a missing table, or a network blip returns null
+ * instead of throwing — keeping the Home tab alive.
+ */
 export function useProfile() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Profile | null> => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user!.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data as Profile | null;
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", user!.id)
+          .maybeSingle();
+        if (error) {
+          console.error("[useProfile] Supabase error:", error.message, error.code);
+          return null; // Degrade gracefully — don't throw
+        }
+        return data as Profile | null;
+      } catch (e) {
+        console.error("[useProfile] Unexpected error:", e);
+        return null;
+      }
     },
   });
 }
@@ -97,56 +114,92 @@ export function useUpdateProfile() {
   });
 }
 
+/**
+ * FIX: Returns [] on any error so the Home tab renders an empty
+ * goals list rather than throwing into the root ErrorComponent.
+ */
 export function useGoals() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["goals", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Goal[]> => {
-      const { data, error } = await supabase
-        .from("goals")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as Goal[];
+      try {
+        const { data, error } = await supabase
+          .from("goals")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) {
+          console.error("[useGoals] Supabase error:", error.message, error.code);
+          return []; // RLS miss or missing table — show empty state
+        }
+        return (data ?? []) as Goal[];
+      } catch (e) {
+        console.error("[useGoals] Unexpected error:", e);
+        return [];
+      }
     },
   });
 }
 
+/**
+ * FIX: Returns [] on any error — same pattern as useGoals.
+ */
 export function useTransactions(limit?: number) {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["transactions", user?.id, limit ?? "all"],
     enabled: !!user,
     queryFn: async (): Promise<Transaction[]> => {
-      let q = supabase
-        .from("transactions")
-        .select("*")
-        .order("date", { ascending: false })
-        .order("created_at", { ascending: false });
-      if (limit) q = q.limit(limit);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data ?? []) as Transaction[];
+      try {
+        let q = supabase
+          .from("transactions")
+          .select("*")
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false });
+        if (limit) q = q.limit(limit);
+        const { data, error } = await q;
+        if (error) {
+          console.error("[useTransactions] Supabase error:", error.message, error.code);
+          return [];
+        }
+        return (data ?? []) as Transaction[];
+      } catch (e) {
+        console.error("[useTransactions] Unexpected error:", e);
+        return [];
+      }
     },
   });
 }
 
+/**
+ * FIX: Returns [] on any error.
+ */
 export function useAssets() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["assets", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Asset[]> => {
-      const { data, error } = await supabase
-        .from("assets")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as Asset[];
+      try {
+        const { data, error } = await supabase
+          .from("assets")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) {
+          console.error("[useAssets] Supabase error:", error.message, error.code);
+          return [];
+        }
+        return (data ?? []) as Asset[];
+      } catch (e) {
+        console.error("[useAssets] Unexpected error:", e);
+        return [];
+      }
     },
   });
 }
+
+// ─── Invalidation helper ──────────────────────────────────────────────────────
 
 export function useInvalidate() {
   const qc = useQueryClient();
@@ -157,6 +210,8 @@ export function useInvalidate() {
     qc.invalidateQueries({ queryKey: ["assets"] });
   };
 }
+
+// ─── Mutation hooks (unchanged — mutations should surface errors) ─────────────
 
 export function useAddTransaction() {
   const { user } = useAuth();
@@ -298,19 +353,28 @@ export function useAddFeedback() {
   });
 }
 
-// ── Budget hooks ──────────────────────────────────────────────
+// ── Budget hooks ──────────────────────────────────────────────────────────────
+
 export function useBudgets() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["budgets", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("budgets")
-        .select("*")
-        .order("category");
-      if (error) throw error;
-      return data as { id: string; category: string; monthly_limit: number }[];
+      try {
+        const { data, error } = await supabase
+          .from("budgets")
+          .select("*")
+          .order("category");
+        if (error) {
+          console.error("[useBudgets] Supabase error:", error.message, error.code);
+          return [] as { id: string; category: string; monthly_limit: number }[];
+        }
+        return data as { id: string; category: string; monthly_limit: number }[];
+      } catch (e) {
+        console.error("[useBudgets] Unexpected error:", e);
+        return [] as { id: string; category: string; monthly_limit: number }[];
+      }
     },
   });
 }
@@ -319,7 +383,13 @@ export function useUpsertBudget() {
   const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ category, monthly_limit }: { category: string; monthly_limit: number }) => {
+    mutationFn: async ({
+      category,
+      monthly_limit,
+    }: {
+      category: string;
+      monthly_limit: number;
+    }) => {
       if (!user) throw new Error("Not signed in");
       const { error } = await supabase
         .from("budgets")
@@ -349,7 +419,7 @@ export function useUpdateGoal() {
       status?: string;
     }) => {
       if (!user) throw new Error("Not signed in");
-      const patch: Record<string, any> = {};
+      const patch: Record<string, unknown> = {};
       if (saved_amount !== undefined) patch.saved_amount = saved_amount;
       if (status !== undefined) patch.status = status;
       const { error } = await supabase
