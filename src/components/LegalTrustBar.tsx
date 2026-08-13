@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useTheme } from "@/hooks/useTheme";
 import { TermsModal } from "./auth/TermsModal";
 import { PrivacyPolicyModal } from "./auth/PrivacyPolicyModal";
@@ -101,8 +102,6 @@ export function LegalTrustBar() {
 
         {/* Branded icon row */}
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 18 }}>
-
-          {/* MILIKI icon */}
           <div style={{
             width: 40, height: 40, borderRadius: "50%",
             background: iconRingBg,
@@ -111,16 +110,10 @@ export function LegalTrustBar() {
             boxShadow: `0 0 20px ${theme.goldGlow}`,
             flexShrink: 0,
           }}>
-            <img
-              src="/miliki-icon-512.png" alt="MILIKI"
-              style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }}
-            />
+            <img src="/miliki-icon-512.png" alt="MILIKI"
+              style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }} />
           </div>
-
-          {/* Gold divider */}
           <div style={{ width: 1, height: 24, background: goldDivider }} />
-
-          {/* VTEC icon */}
           <div style={{
             width: 40, height: 40, borderRadius: "50%",
             background: iconRingBg,
@@ -129,10 +122,8 @@ export function LegalTrustBar() {
             boxShadow: `0 0 20px ${vtecGlow}`,
             flexShrink: 0,
           }}>
-            <img
-              src="/vtec-icon-512.png" alt="VTEC Business Group"
-              style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }}
-            />
+            <img src="/vtec-icon-512.png" alt="VTEC Business Group"
+              style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "contain" }} />
           </div>
         </div>
 
@@ -143,20 +134,25 @@ export function LegalTrustBar() {
             {" "}by VTEC Business Group
           </span>
         </p>
-
       </div>
 
-      {/* Modals — self-contained so OnboardingScreen stays clean */}
-      <TermsModal
-        open={termsOpen}
-        onDecline={() => setTermsOpen(false)}
-        onOpenPrivacy={() => { setTermsOpen(false); setPrivacyOpen(true); }}
-        onAccept={() => setTermsOpen(false)}
-      />
-      <PrivacyPolicyModal
-        open={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
-      />
+      {/* ── Modals via React Portal — escapes overflow:hidden entirely ── */}
+      {createPortal(
+        <TermsModal
+          open={termsOpen}
+          onDecline={() => setTermsOpen(false)}
+          onOpenPrivacy={() => { setTermsOpen(false); setPrivacyOpen(true); }}
+          onAccept={() => setTermsOpen(false)}
+        />,
+        document.body
+      )}
+      {createPortal(
+        <PrivacyPolicyModal
+          open={privacyOpen}
+          onClose={() => setPrivacyOpen(false)}
+        />,
+        document.body
+      )}
     </>
   );
 }
