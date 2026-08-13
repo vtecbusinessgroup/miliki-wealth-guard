@@ -16,7 +16,7 @@ export function OnboardingScreen() {
     : "0 4px 20px rgba(212,175,55,0.30), 0 1px 0 rgba(255,255,255,0.08) inset";
 
   return (
-    <div className="relative flex flex-col min-h-screen px-8 overflow-hidden">
+    <div className="relative flex flex-col min-h-screen px-8 overflow-hidden" style={{ background: theme.pageBg }}>
 
       {/* ── Shared cinematic background ── */}
       <BrandedBackground />
