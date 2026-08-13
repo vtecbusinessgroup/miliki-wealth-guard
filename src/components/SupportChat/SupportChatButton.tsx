@@ -14,6 +14,7 @@ import { useRouter, useLocation } from '@tanstack/react-router'
 import { Headphones, X, Send, HelpCircle, ChevronRight } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client'
 import { useTheme } from '@/hooks/useTheme'
+import { useAuth } from '@/hooks/useAuth'
 
 // ── Types ──────────────────────────────────────────────────────────
 interface ChatMessage {
@@ -55,6 +56,9 @@ export function SupportChatButton() {
   const theme    = useTheme()
   const router   = useRouter()
   const location = useLocation()
+  const { user } = useAuth()
+
+  if (!user) return null
   const isDay    = theme.mode === 'day'
 
   const [open,    setOpen]    = useState(false)
