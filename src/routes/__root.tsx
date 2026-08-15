@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "sonner";
 
@@ -329,37 +329,32 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+// ─── Root Component ─────────────────────────────────────────────
+// The `isReady` state has been completely removed. It was causing a
+// severe hydration mismatch: the server rendered an empty `<div />`,
+// but the client swapped it for the full app tree immediately upon
+// mount. During that brief reconciliation gap, the ThemeProvider
+// context wasn't ready, causing `useTheme()` to crash.
+// Now we render providers unconditionally.
 function RootComponent() {
   // Capture global JS errors and unhandled promise rejections into
   // localStorage so they're readable on mobile without DevTools.
   useGlobalErrorCapture();
 
-  // FIX: Guard against missing context during post-login navigation.
-  // useRouteContext() can return undefined if the router hasn't fully
-  // hydrated the context yet — destructuring it directly crashes the root.
+  // Safely access queryClient
   const context = Route.useRouteContext();
   const queryClient = context?.queryClient;
 
-  // FIX: If queryClient isn't ready yet, render nothing rather than
-  // crashing. This covers the ~300ms window after login where TanStack
-  // Router is transitioning and context hasn't settled.
-  const [isReady, setIsReady] = useState(!!queryClient);
-
-  useEffect(() => {
-    if (queryClient && !isReady) {
-      setIsReady(true);
-    }
-  }, [queryClient, isReady]);
-
+  // Service Worker Registration
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
 
-  // Still waiting for context — render a minimal shell so the
-  // router can complete its transition without a crash.
-  if (!isReady || !queryClient) {
+  // If queryClient is completely missing (extreme SSR case), render an identical
+  // minimal fallback for both server and client to avoid mismatches.
+  if (!queryClient) {
     return (
       <div
         style={{
@@ -370,7 +365,29 @@ function RootComponent() {
           justifyContent: "center",
         }}
       >
-        {/* Intentionally blank — context is hydrating */}
+        <div style={{ textAlign: "center" }}>
+          <div
+            style={{
+              fontFamily: "Inter, sans-serif",
+              fontSize: 11,
+              fontWeight: 900,
+              letterSpacing: 4,
+              color: "#D4AF37",
+              marginBottom: 16,
+            }}
+          >
+            MILIKI
+          </div>
+          <p
+            style={{
+              fontFamily: "Inter, sans-serif",
+              fontSize: 14,
+              color: "#6B5A2A",
+            }}
+          >
+            Initializing wealth vault...
+          </p>
+        </div>
       </div>
     );
   }
