@@ -607,11 +607,7 @@ function PlanUsageBanner({
   );
 }
 
-// ── ProGatedButton (Quick Action) ────────────────────────────────
-// Locked cards show the feature fully (no blur/dim) with a gold
-// outlined PRO badge in the top-right and an "Unlock" CTA at the
-// bottom.  Clicking anywhere on the card triggers onClick, which
-// the parent routes to /subscription when locked.
+// ── NEW: ProGatedButton (Quick Action) ───────────────────────────
 function ProGatedButton({
   icon: Icon, label, onClick, locked, isDay, gold, textPrimary,
 }: {
@@ -621,74 +617,18 @@ function ProGatedButton({
   return (
     <button
       onClick={onClick}
-      style={{
-        position: "relative",
-        background: isDay ? "#FFFFFF" : "#141414",
-        border: `1px solid ${locked
-          ? (isDay ? "rgba(212,175,55,0.45)" : "rgba(212,175,55,0.35)")
-          : (isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)")}`,
-        borderRadius: 16,
-        padding: "14px 8px 10px",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 6,
-        cursor: "pointer",
-        boxShadow: locked
-          ? `0 2px 10px rgba(212,175,55,${isDay ? "0.12" : "0.08"})`
-          : (isDay ? "0 1px 4px rgba(139,105,20,0.08)" : "none"),
-        overflow: "hidden",
-      }}
+      style={{ position: "relative", background: isDay ? "#FFFFFF" : "#141414", border: `1px solid ${locked ? (isDay ? "rgba(139,105,20,0.08)" : "rgba(255,255,255,0.06)") : (isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)")}`, borderRadius: 16, padding: "14px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, cursor: "pointer", boxShadow: isDay ? "0 1px 4px rgba(139,105,20,0.08)" : "none", overflow: "hidden" }}
     >
-      {/* ── Gold-outlined PRO badge — top-right, no overlay ── */}
+      {/* Blur/dim overlay for locked items */}
       {locked && (
-        <span style={{
-          position: "absolute", top: 6, right: 6,
-          background: "transparent",
-          border: "1px solid #D4AF37",
-          color: "#D4AF37",
-          fontFamily: "Inter", fontSize: 7, fontWeight: 800,
-          borderRadius: 999, padding: "2px 5px", letterSpacing: 0.5,
-          lineHeight: 1,
-        }}>
-          PRO
-        </span>
+        <div style={{ position: "absolute", inset: 0, background: isDay ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)", backdropFilter: "blur(2px)", zIndex: 1, display: "flex", alignItems: "flex-start", justifyContent: "flex-end", padding: 5 }}>
+          <span style={{ background: "#D4AF37", color: "#0A0A0A", fontFamily: "Inter", fontSize: 7, fontWeight: 800, borderRadius: 999, padding: "2px 6px", letterSpacing: 0.5 }}>PRO</span>
+        </div>
       )}
-
-      {/* ── Icon circle ── */}
-      <div style={{
-        width: 36, height: 36, borderRadius: "50%",
-        background: isDay
-          ? "linear-gradient(135deg, rgba(139,105,20,0.12), rgba(139,105,20,0.05))"
-          : "linear-gradient(135deg, rgba(212,175,55,0.15), rgba(212,175,55,0.05))",
-        display: "flex", alignItems: "center", justifyContent: "center",
-      }}>
-        <Icon size={18} color={gold} strokeWidth={1.75} />
+      <div style={{ width: 36, height: 36, borderRadius: "50%", background: locked ? (isDay ? "rgba(139,105,20,0.05)" : "rgba(212,175,55,0.05)") : (isDay ? "linear-gradient(135deg, rgba(139,105,20,0.12), rgba(139,105,20,0.05))" : "linear-gradient(135deg, rgba(212,175,55,0.15), rgba(212,175,55,0.05))"), display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Icon size={18} color={locked ? (isDay ? "#C0B090" : "#444") : gold} strokeWidth={1.75} />
       </div>
-
-      {/* ── Label ── */}
-      <span style={{
-        fontFamily: "Inter", fontSize: 10, color: textPrimary,
-        textAlign: "center", lineHeight: 1.4,
-        whiteSpace: "pre-line" as const,
-      }}>
-        {label}
-      </span>
-
-      {/* ── Unlock CTA — only on locked cards ── */}
-      {locked && (
-        <span style={{
-          fontFamily: "Inter", fontSize: 9, fontWeight: 700,
-          color: "#D4AF37",
-          background: "rgba(212,175,55,0.10)",
-          border: "1px solid rgba(212,175,55,0.40)",
-          borderRadius: 999, padding: "3px 8px",
-          marginTop: 2, letterSpacing: 0.3,
-          display: "inline-block",
-        }}>
-          Unlock
-        </span>
-      )}
+      <span style={{ fontFamily: "Inter", fontSize: 10, color: locked ? (isDay ? "#C0B090" : "#444") : textPrimary, textAlign: "center", lineHeight: 1.4, whiteSpace: "pre-line" as const }}>{label}</span>
     </button>
   );
 }
@@ -1536,12 +1476,7 @@ export function HomePlaceholder(_props: { title?: string }) {
       </div>
 
       <RecordTransactionModal open={openRecord} onClose={() => setOpenRecord(false)} />
-      <MpesaSyncModal
-        open={openMpesa}
-        onClose={() => setOpenMpesa(false)}
-        autoSyncEnabled={!!(profile as any)?.mpesa_sync_enabled}
-        isNativeDevice={typeof window !== "undefined" && typeof (window as any).MilikiNative?.readMpesaSms === "function"}
-      />
+      <MpesaSyncModal open={openMpesa} onClose={() => setOpenMpesa(false)} />
       <GoalModal open={openGoal} onClose={() => setOpenGoal(false)} />
       <InstallPrompt />
       <BottomNav />
