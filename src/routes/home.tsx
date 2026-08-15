@@ -1,7 +1,6 @@
 import React, { Component, type ReactNode } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
-import { HomePlaceholder } from "../components/HomePlaceholder";
 
 // ─── Localized Error Boundary ─────────────────────────────────────────────────
 interface ErrorBoundaryState {
@@ -57,14 +56,22 @@ class HomeBoundary extends Component<
   }
 }
 
+// ─── Lazy Load the Dashboard Component ─────────────────────────────────────────
+// This prevents the server from evaluating "HomePlaceholder" / "useAuth"
+// during the route module building phase, eliminating the Supabase tree-shaking error.
+const LazyHomePlaceholder = lazyRouteComponent(
+  () => import("../components/HomePlaceholder"),
+  "HomePlaceholder"
+);
+
 // ─── Route ────────────────────────────────────────────────────────────────────
 export const Route = createFileRoute("/home")({
   // CRITICAL FIX: Tells TanStack Router to NEVER match or execute this route on the server.
-  ssr: false, 
+  ssr: false,
   component: () => (
     <MobileFrame>
       <HomeBoundary>
-        <HomePlaceholder title="Home" />
+        <LazyHomePlaceholder title="Home" />
       </HomeBoundary>
     </MobileFrame>
   ),
