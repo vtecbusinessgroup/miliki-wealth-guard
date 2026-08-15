@@ -24,6 +24,7 @@ const PURPLE = "#A855F7";
 
 /* ─────────────────────────────────────────────
    DYNAMIC STYLE FACTORIES
+   Use these in any component that calls useTheme()
 ───────────────────────────────────────────── */
 export const makeLabelStyle = (theme: Theme): CSSProperties => ({
   display: "block",
@@ -38,6 +39,8 @@ export const makeLabelStyle = (theme: Theme): CSSProperties => ({
 
 export const makeInputStyle = (isDay: boolean, theme: Theme): CSSProperties => ({
   width: "100%",
+  /* Light mode: bright warm beige so inputs pop clearly off the white card.
+     Night mode: classic translucent dark glass.                              */
   background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
   border: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}`,
   borderRadius: 12,
@@ -58,18 +61,22 @@ export const makeGoldButton = (isDay: boolean, theme: Theme): CSSProperties => (
   border: "none",
   borderRadius: 14,
   padding: "15px 0",
+  /* White text on dark-gold in cream; near-black text on bright gold in night */
   color: isDay ? "#FFFFFF" : "#0A0A05",
   fontFamily: "Inter, sans-serif",
   fontWeight: 700,
   fontSize: 15,
   cursor: "pointer",
   letterSpacing: "0.02em",
+  /* Light: stronger, punchy shadow. Night: glowy, diffuse. */
   boxShadow: isDay
     ? "0 4px 16px rgba(139,105,20,0.25)"
     : "0 4px 28px rgba(212,175,55,0.15)",
   transition: "opacity 0.2s ease, transform 0.15s ease",
 });
 
+/* Solid card helper — the key upgrade for light mode.
+   Replaces glassmorphism on cream, keeps glass in night. */
 export const makeCardStyle = (isDay: boolean): CSSProperties => ({
   background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.03)",
   backdropFilter: isDay ? "none" : "blur(12px)",
@@ -80,10 +87,18 @@ export const makeCardStyle = (isDay: boolean): CSSProperties => ({
   boxShadow: isDay ? "0 4px 20px rgba(0,0,0,0.04)" : "none",
 });
 
+/* ─────────────────────────────────────────────
+   LEGACY EXPORTS — dark-mode defaults for backward
+   compat with OtpVerification, ForgotPassword, etc.
+   TODO: Update those child files to use the make* factories above.
+───────────────────────────────────────────── */
 export const labelStyle: CSSProperties = makeLabelStyle(NIGHT);
 export const inputStyle: CSSProperties = makeInputStyle(false, NIGHT);
 export const goldButton: CSSProperties = makeGoldButton(false, NIGHT);
 
+/* ─────────────────────────────────────────────
+   KEYFRAMES  (unchanged — color tokens not used here)
+───────────────────────────────────────────── */
 const KEYFRAMES = `
 @keyframes fadeSlideUp {
   from { opacity: 0; transform: translateY(22px); }
@@ -133,6 +148,9 @@ const KEYFRAMES = `
 
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
+/* ─────────────────────────────────────────────
+   ICON INPUT
+───────────────────────────────────────────── */
 function IconInput({
   icon, label, type = "text", placeholder, value, onChange, invalid = false,
 }: {
@@ -146,9 +164,12 @@ function IconInput({
   const defaultBorder = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)";
   const borderColor   = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
   const shadow        = focused && !invalid ? `0 0 0 3px ${theme.goldGlow}` : "none";
-  const iconColor     = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
-  const dynLabel      = makeLabelStyle(theme);
-  const dynInput      = makeInputStyle(isDay, theme);
+
+  /* Icon: gold-tinted in light mode for visibility; muted grey in night */
+  const iconColor = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
+
+  const dynLabel = makeLabelStyle(theme);
+  const dynInput = makeInputStyle(isDay, theme);
 
   return (
     <div>
@@ -156,7 +177,8 @@ function IconInput({
       <div style={{ position: "relative" }}>
         <span style={{
           position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
-          color: iconColor, display: "flex", alignItems: "center",
+          color: iconColor,
+          display: "flex", alignItems: "center",
           pointerEvents: "none", transition: "color 0.2s ease",
         }}>
           {icon}
@@ -172,6 +194,9 @@ function IconInput({
   );
 }
 
+/* ─────────────────────────────────────────────
+   PASSWORD FIELD
+───────────────────────────────────────────── */
 function PasswordField({
   label, placeholder, value, onChange, invalid = false,
 }: {
@@ -186,9 +211,11 @@ function PasswordField({
   const defaultBorder = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)";
   const borderColor   = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
   const shadow        = focused && !invalid ? `0 0 0 3px ${theme.goldGlow}` : "none";
-  const iconColor     = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
-  const dynLabel      = makeLabelStyle(theme);
-  const dynInput      = makeInputStyle(isDay, theme);
+
+  const iconColor = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
+
+  const dynLabel = makeLabelStyle(theme);
+  const dynInput = makeInputStyle(isDay, theme);
 
   return (
     <div>
@@ -196,7 +223,8 @@ function PasswordField({
       <div style={{ position: "relative" }}>
         <span style={{
           position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
-          color: iconColor, display: "flex", alignItems: "center",
+          color: iconColor,
+          display: "flex", alignItems: "center",
           pointerEvents: "none", transition: "color 0.2s ease",
         }}>
           <Lock size={16} />
@@ -213,7 +241,8 @@ function PasswordField({
           aria-label={visible ? "Hide password" : "Show password"}
           style={{
             position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)",
-            background: "transparent", border: "none", padding: 4, cursor: "pointer",
+            background: "transparent", border: "none", padding: 4,
+            cursor: "pointer",
             color: visible ? theme.gold : (isDay ? theme.goldDim : theme.textMuted),
             display: "flex", alignItems: "center", transition: "color 0.2s ease",
           }}
@@ -225,9 +254,13 @@ function PasswordField({
   );
 }
 
+/* ─────────────────────────────────────────────
+   SECURE BADGE (inside forms)
+───────────────────────────────────────────── */
 function SecureBadge() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
+
   return (
     <div style={{
       display: "flex", alignItems: "center", justifyContent: "center",
@@ -235,16 +268,23 @@ function SecureBadge() {
       borderTop: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)"}`,
     }}>
       <Lock size={11} color={theme.textMuted} />
-      <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: theme.textMuted, letterSpacing: "0.06em" }}>
+      <span style={{
+        fontFamily: "Inter, sans-serif", fontSize: 10,
+        color: theme.textMuted, letterSpacing: "0.06em",
+      }}>
         256-BIT ENCRYPTED · SECURE &amp; PRIVATE
       </span>
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────
+   SIGN UP FORM
+───────────────────────────────────────────── */
 function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail]       = useState("");
   const [phone, setPhone]       = useState("");
@@ -253,15 +293,17 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const [loading, setLoading]   = useState(false);
   const [tried, setTried]       = useState(false);
   const recordTerms = useRecordTermsAcceptance();
-  const cardStyle    = makeCardStyle(isDay);
+
+  /* Solid white card in light; glass in night */
+  const cardStyle = makeCardStyle(isDay);
   const dynGoldButton = makeGoldButton(isDay, theme);
 
   const submit = async () => {
     setTried(true);
-    if (!fullName.trim())     return notify.warning("Enter your full name");
-    if (!email.trim())        return notify.warning("Enter your email");
-    if (password.length < 8)  return notify.warning("Password must be at least 8 characters");
-    if (password !== confirm)  return notify.warning("Passwords don't match");
+    if (!fullName.trim())    return notify.warning("Enter your full name");
+    if (!email.trim())       return notify.warning("Enter your email");
+    if (password.length < 8) return notify.warning("Password must be at least 8 characters");
+    if (password !== confirm) return notify.warning("Passwords don't match");
     setLoading(true);
     try {
       const { error } = await supabase.auth.signUp({
@@ -312,13 +354,18 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   );
 }
 
+/* ─────────────────────────────────────────────
+   SIGN IN FORM
+───────────────────────────────────────────── */
 function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => void }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
+
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading]   = useState(false);
-  const cardStyle    = makeCardStyle(isDay);
+
+  const cardStyle = makeCardStyle(isDay);
   const dynGoldButton = makeGoldButton(isDay, theme);
 
   const submit = async () => {
@@ -370,67 +417,127 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
   );
 }
 
+/* ─────────────────────────────────────────────
+   TRUST BADGE ROW
+───────────────────────────────────────────── */
 function TrustBadges() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
+
   const badges = [
     { icon: <Shield size={18} color={theme.gold} />, title: "256-bit",   sub: "ENCRYPTION" },
     { icon: <Lock   size={18} color={GREEN}       />, title: "Private",   sub: "YOUR DATA ONLY" },
     { icon: <Zap    size={18} color={BLUE}        />, title: "Real-time", sub: "LIVE SYNC" },
   ];
+
   return (
     <div style={{ display: "flex", gap: 10, marginBottom: 24, marginTop: 4 }}>
       {badges.map((b, i) => (
         <div key={i} style={{
           flex: 1,
+          /* Solid white in light; glass in night */
           background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.03)",
           border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.06)"}`,
           boxShadow: isDay ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
-          borderRadius: 16, padding: "14px 8px", textAlign: "center",
+          borderRadius: 16,
+          padding: "14px 8px",
+          textAlign: "center",
           display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
           animation: `stagger${i + 1} 0.5s cubic-bezier(0.22,1,0.36,1) ${0.1 + i * 0.08}s both`,
         }}>
           {b.icon}
-          <span style={{ fontFamily: "Inter, sans-serif", fontSize: 12, fontWeight: 700, color: theme.textPrimary, lineHeight: 1 }}>{b.title}</span>
-          <span style={{ fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 600, color: theme.textMuted, letterSpacing: "0.07em", textTransform: "uppercase" }}>{b.sub}</span>
+          <span style={{
+            fontFamily: "Inter, sans-serif", fontSize: 12,
+            fontWeight: 700, color: theme.textPrimary, lineHeight: 1,
+          }}>{b.title}</span>
+          <span style={{
+            fontFamily: "Inter, sans-serif", fontSize: 9,
+            fontWeight: 600, color: theme.textMuted,
+            letterSpacing: "0.07em", textTransform: "uppercase",
+          }}>{b.sub}</span>
         </div>
       ))}
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────
+   VALUE PROPS LIST
+───────────────────────────────────────────── */
 function ValueProps() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
+
   const props = [
-    { icon: <BarChart2  size={20} color={GREEN}      />, title: "Wealth Snapshot",   desc: "Live income, spending & savings.",      anim: "stagger1", delay: "0.18s" },
-    { icon: <Target     size={20} color={theme.gold} />, title: "Savings Goals",      desc: "Milestones, progress & wins.",          anim: "stagger2", delay: "0.26s" },
-    { icon: <Brain      size={20} color={BLUE}       />, title: "MILIKI AI",          desc: "Tailored wealth insights, always on.",  anim: "stagger3", delay: "0.34s" },
-    { icon: <TrendingUp size={20} color={PURPLE}     />, title: "Portfolio Tracker",  desc: "Monitor every investment.",             anim: "stagger4", delay: "0.42s" },
+    {
+      icon: <BarChart2  size={20} color={GREEN}      />,
+      title: "Wealth Snapshot",
+      desc: "Live income, spending & savings.",
+      anim: "stagger1", delay: "0.18s",
+    },
+    {
+      icon: <Target     size={20} color={theme.gold} />,
+      title: "Savings Goals",
+      desc: "Milestones, progress & wins.",
+      anim: "stagger2", delay: "0.26s",
+    },
+    {
+      icon: <Brain      size={20} color={BLUE}       />,
+      title: "MILIKI AI",
+      desc: "Tailored wealth insights, always on.",
+      anim: "stagger3", delay: "0.34s",
+    },
+    {
+      icon: <TrendingUp size={20} color={PURPLE}     />,
+      title: "Portfolio Tracker",
+      desc: "Monitor every investment.",
+      anim: "stagger4", delay: "0.42s",
+    },
   ];
+
   return (
     <div style={{ marginTop: 24 }}>
+      {/* Section label */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
-        <span style={{ fontFamily: "Inter, sans-serif", fontSize: 9.5, fontWeight: 700, color: theme.textMuted, letterSpacing: "0.12em", textTransform: "uppercase", whiteSpace: "nowrap" }}>WHAT YOU GET</span>
+        <span style={{
+          fontFamily: "Inter, sans-serif", fontSize: 9.5,
+          fontWeight: 700, color: theme.textMuted,
+          letterSpacing: "0.12em", textTransform: "uppercase",
+          whiteSpace: "nowrap",
+        }}>WHAT YOU GET</span>
         <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
       </div>
+
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {props.map((p, i) => (
           <div key={i} style={{
+            /* Solid white card in light; glass in night */
             background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.02)",
             border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)"}`,
             boxShadow: isDay ? "0 2px 8px rgba(0,0,0,0.03)" : "none",
-            borderRadius: 12, padding: "14px 16px",
+            borderRadius: 12,
+            padding: "14px 16px",
             display: "flex", alignItems: "center", gap: 14,
             animation: `${p.anim} 0.5s cubic-bezier(0.22,1,0.36,1) ${p.delay} both`,
           }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0, background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{
+              width: 38, height: 38, borderRadius: 10, flexShrink: 0,
+              /* Warm beige tint on white card; glass on dark */
+              background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
               {p.icon}
             </div>
             <div>
-              <div style={{ fontFamily: "Inter, sans-serif", fontSize: 13, fontWeight: 700, color: theme.textPrimary, marginBottom: 2 }}>{p.title}</div>
-              <div style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: theme.textMuted, lineHeight: 1.4 }}>{p.desc}</div>
+              <div style={{
+                fontFamily: "Inter, sans-serif", fontSize: 13,
+                fontWeight: 700, color: theme.textPrimary, marginBottom: 2,
+              }}>{p.title}</div>
+              <div style={{
+                fontFamily: "Inter, sans-serif", fontSize: 11,
+                color: theme.textMuted, lineHeight: 1.4,
+              }}>{p.desc}</div>
             </div>
           </div>
         ))}
@@ -439,34 +546,68 @@ function ValueProps() {
   );
 }
 
+/* ─────────────────────────────────────────────
+   CROWN HERO
+───────────────────────────────────────────── */
 function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
   const theme = useTheme();
+
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28 }}>
       <div style={{ position: "relative", marginBottom: 16 }}>
-        <div style={{ position: "absolute", inset: -20, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 70%)", animation: "crownPulse 3s ease-in-out infinite" }} />
-        <Crown style={{ width: 40, height: 40, color: theme.gold, position: "relative", zIndex: 1 }} strokeWidth={1.5} />
+        <div style={{
+          position: "absolute", inset: -20, borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 70%)",
+          animation: "crownPulse 3s ease-in-out infinite",
+        }} />
+        <Crown
+          style={{ width: 40, height: 40, color: theme.gold, position: "relative", zIndex: 1 }}
+          strokeWidth={1.5}
+        />
       </div>
-      <h1 style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontWeight: 700, fontSize: 28, color: theme.textPrimary, textAlign: "center", margin: 0, letterSpacing: "-0.01em", lineHeight: 1.15 }}>
+      <h1 style={{
+        fontFamily: "'Georgia', 'Times New Roman', serif",
+        fontWeight: 700, fontSize: 28,
+        color: theme.textPrimary, textAlign: "center",
+        margin: 0, letterSpacing: "-0.01em", lineHeight: 1.15,
+      }}>
         {title}
       </h1>
-      <p style={{ marginTop: 10, fontFamily: "Inter, sans-serif", fontSize: 13, color: theme.textSecondary, textAlign: "center", lineHeight: 1.6, maxWidth: 300 }}>
+      <p style={{
+        marginTop: 10,
+        fontFamily: "Inter, sans-serif", fontSize: 13,
+        color: theme.textSecondary, textAlign: "center", lineHeight: 1.6,
+        maxWidth: 300,
+      }}>
         {subtitle}
       </p>
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────
+   BACK BUTTON
+───────────────────────────────────────────── */
 function BackButton({ onPress }: { onPress: () => void }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
-  const baseBg  = isDay ? "#FFFFFF" : "rgba(255,255,255,0.05)";
-  const hoverBg = isDay ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.09)";
+
+  /* Solid white circle in light; translucent in night */
+  const baseBg  = isDay ? "#FFFFFF"                  : "rgba(255,255,255,0.05)";
+  const hoverBg = isDay ? "rgba(255,255,255,0.85)"   : "rgba(255,255,255,0.09)";
   const shadow  = isDay ? "0 2px 8px rgba(0,0,0,0.08)" : "none";
+
   return (
     <button
       onClick={onPress} aria-label="Back"
-      style={{ background: baseBg, border: isDay ? "1px solid rgba(0,0,0,0.06)" : "none", borderRadius: "50%", width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", marginBottom: 16, alignSelf: "flex-start", boxShadow: shadow, transition: "background 0.2s ease, box-shadow 0.2s ease" }}
+      style={{
+        background: baseBg, border: isDay ? "1px solid rgba(0,0,0,0.06)" : "none",
+        borderRadius: "50%", width: 38, height: 38,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        cursor: "pointer", marginBottom: 16, alignSelf: "flex-start",
+        boxShadow: shadow,
+        transition: "background 0.2s ease, box-shadow 0.2s ease",
+      }}
       onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = hoverBg; }}
       onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = baseBg; }}
     >
@@ -481,8 +622,8 @@ function BackButton({ onPress }: { onPress: () => void }) {
 export function AuthScreen() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
-  const navigate = useNavigate();
 
+  const navigate = useNavigate();
   const [mode, setMode]               = useState<Mode>("landing");
   const [termsOpen, setTermsOpen]     = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
@@ -494,6 +635,7 @@ export function AuthScreen() {
     setMode(next);
   };
 
+  /* Hero copy per mode */
   const heroData: Record<string, { title: string; subtitle: string }> = {
     landing: {
       title:    "Own Your Wealth.",
@@ -505,18 +647,35 @@ export function AuthScreen() {
 
   const showHero = mode !== "otp" && mode !== "forgot";
   const showBack = mode !== "landing" && mode !== "otp" && mode !== "forgot";
+
+  /* ── CTA button ── */
   const dynGoldButton = makeGoldButton(isDay, theme);
 
+
+  /* ── Page background: rich radial gradient for night, warm cream for day ── */
   const pageBg = isDay
-    ? theme.pageBg
+    ? theme.pageBg   // "#EDE0C4"
     : "radial-gradient(ellipse at top center, #1A1A00 0%, #0A0A05 60%, #050505 100%)";
 
   return (
     <>
       <style>{KEYFRAMES}</style>
-      <div style={{ minHeight: "100vh", background: pageBg, display: "flex", flexDirection: "column", overflowY: "auto", scrollBehavior: "smooth", padding: "64px 24px 48px", boxSizing: "border-box", transition: "background 0.3s ease" }}>
-        <div key={animKey} style={{ flex: 1, maxWidth: 420, width: "100%", alignSelf: "center", display: "flex", flexDirection: "column", animation: "fadeSlideUp 0.45s cubic-bezier(0.22,1,0.36,1) both" }}>
 
+      <div style={{
+        minHeight: "100vh", background: pageBg,
+        display: "flex", flexDirection: "column",
+        overflowY: "auto", scrollBehavior: "smooth",
+        padding: "64px 24px 48px", boxSizing: "border-box",
+        transition: "background 0.3s ease",
+      }}>
+        <div
+          key={animKey}
+          style={{
+            flex: 1, maxWidth: 420, width: "100%", alignSelf: "center",
+            display: "flex", flexDirection: "column",
+            animation: "fadeSlideUp 0.45s cubic-bezier(0.22,1,0.36,1) both",
+          }}
+        >
           {showBack && <BackButton onPress={() => changeMode("landing")} />}
 
           {showHero && (
@@ -529,25 +688,66 @@ export function AuthScreen() {
           {/* ── LANDING ── */}
           {mode === "landing" && (
             <div style={{ display: "flex", flexDirection: "column" }}>
+
+              {/* Trust badges */}
               <TrustBadges />
+
+              {/* CTAs — side-by-side psychological layout */}
               <div style={{ display: "flex", flexDirection: "row", gap: 10, width: "100%" }}>
+
+                {/* Primary CTA */}
                 <button
                   className="cta-primary"
                   onClick={() => setTermsOpen(true)}
-                  style={{ ...dynGoldButton, flex: 1, height: 52, fontSize: 13, padding: "0 8px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, lineHeight: 1.15 }}
+                  style={{
+                    ...dynGoldButton,
+                    flex: 1,
+                    height: 52,
+                    fontSize: 13,
+                    padding: "0 8px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 3,
+                    lineHeight: 1.15,
+                  }}
                 >
-                  <span style={{ fontWeight: 700, fontSize: 13, letterSpacing: "0.01em" }}>Start 14-Day Premium Trial</span>
-                  <span style={{ fontSize: 9, opacity: 0.72, fontWeight: 400, letterSpacing: "0.02em" }}>No credit card required</span>
+                  <span style={{ fontWeight: 700, fontSize: 13, letterSpacing: "0.01em" }}>
+                    Start 14-Day Premium Trial
+                  </span>
+                  <span style={{ fontSize: 9, opacity: 0.72, fontWeight: 400, letterSpacing: "0.02em" }}>
+                    No credit card required
+                  </span>
                 </button>
+
+                {/* Secondary CTA */}
                 <button
                   className="cta-secondary"
                   onClick={() => changeMode("signin")}
-                  style={{ flex: 1, height: 52, fontSize: 13, fontWeight: 700, fontFamily: "Inter, sans-serif", letterSpacing: "0.02em", background: "transparent", border: `1px solid ${theme.goldDim}`, color: theme.gold, borderRadius: 14, cursor: "pointer", transition: "background 0.2s ease" }}
+                  style={{
+                    flex: 1,
+                    height: 52,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    fontFamily: "Inter, sans-serif",
+                    letterSpacing: "0.02em",
+                    background: "transparent",
+                    border: `1px solid ${theme.goldDim}`,
+                    color: theme.gold,
+                    borderRadius: 14,
+                    cursor: "pointer",
+                    transition: "background 0.2s ease",
+                  }}
                 >
                   Sign In
                 </button>
+
               </div>
+
+              {/* Value props */}
               <ValueProps />
+
             </div>
           )}
 
@@ -588,6 +788,7 @@ export function AuthScreen() {
         </div>
       </div>
 
+      {/* Modals */}
       <TermsModal
         open={termsOpen}
         onDecline={() => setTermsOpen(false)}
