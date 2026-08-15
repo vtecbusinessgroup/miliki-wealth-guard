@@ -235,8 +235,14 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <div style={{ display: "flex", gap: 10, marginTop: 4, flexWrap: "wrap", justifyContent: "center" }}>
           <button
             onClick={() => {
-              router.invalidate();
+              // Reset the error boundary FIRST, then try to invalidate the router
+              // If router.invalidate() throws, at least reset() restores the UI
               reset();
+              try { 
+                router.invalidate(); 
+              } catch (e) {
+                console.warn("[MILIKI] Router invalidate failed after reset:", e);
+              }
             }}
             style={{
               height: 46,
