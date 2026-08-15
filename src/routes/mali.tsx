@@ -1,9 +1,9 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+// File location in your repo: src/routes/mali.tsx
+// (adjust the "src/routes" prefix if your project uses a different root)
 
-export const Route = createFileRoute("/mali")({
-  ssr: false,
-  component: lazyRouteComponent(
-    () => import("@/components/mali/MaliChat"),
-    "MaliChat"
-  ),
-});
+import { createFileRoute } from '@tanstack/react-router'
+import { MaliChat } from '@/components/mali/MaliChat'
+
+export const Route = createFileRoute('/mali')({
+  component: MaliChat,
+})
