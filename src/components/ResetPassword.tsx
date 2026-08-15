@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Crown } from "lucide-react";
+import { MobileFrame } from "./MobileFrame";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { inputStyle, labelStyle, goldButton } from "@/components/modals/BottomSheet";
