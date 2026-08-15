@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Toaster } from "sonner";
 
@@ -38,10 +38,9 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
   const router = useRouter();
+
   useEffect(() => {
-    // Local-only error logging — no external reporting dependency
     console.error("Root error boundary caught:", error);
   }, [error]);
 
@@ -126,7 +125,22 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  // FIX: Guard against missing context during post-login navigation.
+  // useRouteContext() can return undefined if the router hasn't fully
+  // hydrated the context yet — destructuring it directly crashes the root.
+  const context = Route.useRouteContext();
+  const queryClient = context?.queryClient;
+
+  // FIX: If queryClient isn't ready yet, render nothing rather than
+  // crashing. This covers the ~300ms window after login where TanStack
+  // Router is transitioning and context hasn't settled.
+  const [isReady, setIsReady] = useState(!!queryClient);
+
+  useEffect(() => {
+    if (queryClient && !isReady) {
+      setIsReady(true);
+    }
+  }, [queryClient, isReady]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -134,9 +148,26 @@ function RootComponent() {
     }
   }, []);
 
+  // Still waiting for context — render a minimal shell so the
+  // router can complete its transition without a crash.
+  if (!isReady || !queryClient) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          background: "#F5EDD7",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {/* Intentionally blank — context is hydrating */}
+      </div>
+    );
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
-      {/* ThemeProvider wraps everything so all 6 tabs share one theme state */}
       <ThemeProvider>
         <Outlet />
         <SupportChatButton />
