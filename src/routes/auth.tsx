@@ -1,20 +1,21 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
+import { lazy, Suspense } from "react";
 
-// CRITICAL FIX: Lazy load AuthScreen to prevent server-side evaluation
-// of @supabase/supabase-js, which gets tree-shaken by Wrangler.
-const LazyAuthScreen = lazyRouteComponent(
-  () => import("../components/AuthScreen"),
-  "AuthScreen"
+// CRITICAL FIX: React.lazy dynamically imports AuthScreen ONLY on the client.
+// This ensures the server NEVER imports this module, completely bypassing Wrangler's Supabase tree-shaking crash.
+const LazyAuthScreen = lazy(() =>
+  import("../components/AuthScreen").then((m) => ({ default: m.AuthScreen }))
 );
 
 export const Route = createFileRoute("/auth")({
-  // Disable SSR entirely. Auth handles redirects, cookies, and biometrics 
-  // entirely on the client side.
+  // Disable SSR. Auth handles redirects, cookies, and biometrics entirely on the client.
   ssr: false,
   component: () => (
     <MobileFrame>
-      <LazyAuthScreen />
+      <Suspense fallback={<div style={{ textAlign: 'center', paddingTop: 40, fontFamily: 'Inter, sans-serif', color: '#6B5A2A' }}>Loading MILIKI...</div>}>
+        <LazyAuthScreen />
+      </Suspense>
     </MobileFrame>
   ),
 });
