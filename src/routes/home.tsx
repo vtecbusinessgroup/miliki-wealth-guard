@@ -1,5 +1,5 @@
-import React, { Component, type ReactNode } from "react";
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import React, { Component, type ReactNode, lazy, Suspense } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
 
 // ─── Localized Error Boundary ─────────────────────────────────────────────────
@@ -56,22 +56,20 @@ class HomeBoundary extends Component<
   }
 }
 
-// ─── Lazy Load the Dashboard Component ─────────────────────────────────────────
-// This prevents the server from evaluating "HomePlaceholder" / "useAuth"
-// during the route module building phase, eliminating the Supabase tree-shaking error.
-const LazyHomePlaceholder = lazyRouteComponent(
-  () => import("../components/HomePlaceholder"),
-  "HomePlaceholder"
+// CRITICAL FIX: React.lazy ensures the server NEVER imports HomePlaceholder.
+const LazyHomePlaceholder = lazy(() =>
+  import("../components/HomePlaceholder").then((m) => ({ default: m.HomePlaceholder }))
 );
 
 // ─── Route ────────────────────────────────────────────────────────────────────
 export const Route = createFileRoute("/home")({
-  // CRITICAL FIX: Tells TanStack Router to NEVER match or execute this route on the server.
   ssr: false,
   component: () => (
     <MobileFrame>
       <HomeBoundary>
-        <LazyHomePlaceholder title="Home" />
+        <Suspense fallback={<div style={{ textAlign: 'center', paddingTop: 40, fontFamily: 'Inter, sans-serif', color: '#6B5A2A' }}>Loading your wealth dashboard...</div>}>
+          <LazyHomePlaceholder title="Home" />
+        </Suspense>
       </HomeBoundary>
     </MobileFrame>
   ),
