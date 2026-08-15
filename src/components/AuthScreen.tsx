@@ -1,4 +1,5 @@
 import { useState, CSSProperties } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Crown, ArrowLeft, Eye, EyeOff,
   Mail, Lock, User, Smartphone,
@@ -480,13 +481,7 @@ function BackButton({ onPress }: { onPress: () => void }) {
 export function AuthScreen() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
-
-  // FIX: Replaced navigate({ to: "/home" }) with window.location.href = "/home"
-  // TanStack Router's navigate() triggers a server-side SSR fetch for the /home
-  // route on Cloudflare Workers, which crashes before React mounts. A hard
-  // navigation bypasses SSR entirely and lets the client load /home directly,
-  // where the HomeClientOnly guard handles everything safely.
-  const goHome = () => { window.location.href = "/home"; };
+  const navigate = useNavigate();
 
   const [mode, setMode]               = useState<Mode>("landing");
   const [termsOpen, setTermsOpen]     = useState(false);
@@ -570,7 +565,7 @@ export function AuthScreen() {
           {/* ── SIGNIN ── */}
           {mode === "signin" && (
             <SignInForm
-              onDone={goHome}
+              onDone={() => navigate({ to: "/home" })}
               onForgot={() => changeMode("forgot")}
             />
           )}
@@ -581,7 +576,7 @@ export function AuthScreen() {
               email={pendingSignup.email}
               fullName={pendingSignup.fullName}
               onBack={() => changeMode("signup")}
-              onVerified={goHome}
+              onVerified={() => navigate({ to: "/home" })}
             />
           )}
 
