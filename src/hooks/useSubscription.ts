@@ -2,10 +2,39 @@
  * useSubscription.ts
  * ──────────────────────────────────────────────────────────────────
  * Central subscription & 14-day Premium Trial state management for MILIKI.
- * Now exports a `SubscriptionProvider` to wrap the app root.
+ *
+ * HOW THE TRIAL WORKS:
+ *  • On signup, the profile row already has `plan = 'starter'` and `created_at`
+ *    from Supabase. We compute trial status by comparing created_at + 14 days
+ *    to today (server-of-record; we use the Supabase `now()` indirectly via
+ *    the profile fetch timestamp).
+ *  • If within 14 days AND plan is still 'starter' → treat as TRIAL.
+ *  • After 14 days or once the user upgrades → use actual plan field.
+ *  • No credit card is ever required to start the trial.
+ *
+ * PLAN LIMITS:
+ *  • starter:        2 goals, 20 tx/month, Basic Projector
+ *  • wealth_builder: 5 goals, 50 tx/month, 5-year Projector
+ *  • financial_free: ∞ goals, ∞ tx/month, 10-year Projector, AI, Portfolio
+ *  • trial:          FINANCIAL_FREE features, no payment
+ *
+ * USAGE:
+ *   const sub = useSubscription();
+ *   sub.effectivePlan        → 'trial' | 'starter' | 'wealth_builder' | 'financial_free'
+ *   sub.isTrialActive        → boolean
+ *   sub.trialDaysLeft        → number (0 when expired)
+ *   sub.trialInsightValue    → string e.g. "KES 3,200"
+ *   sub.goalLimit            → number | null (null = unlimited)
+ *   sub.txLimit              → number | null
+ *   sub.canAccessAI          → boolean
+ *   sub.canAccessPortfolio   → boolean
+ *   sub.canAccessProjector5yr→ boolean
+ *   sub.showScoreBreakdown   → boolean
+ *   sub.showFullReport       → boolean
+ * ──────────────────────────────────────────────────────────────────
  */
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
 
 // ── Plan constants ────────────────────────────────────────────────
@@ -42,10 +71,7 @@ function computeInsightValue(txCount: number, goalCount: number): string {
   return `KES ${Math.round(val).toLocaleString("en-US")}`;
 }
 
-// ──────────────────────────────────────────────────────────────────
-// 1. The internal hook logic
-// ──────────────────────────────────────────────────────────────────
-function useSubscriptionData() {
+export function useSubscription() {
   const { data: profile }        = useProfile();
   const { data: goals = [] }     = useGoals();
   const { data: transactions = [] } = useTransactions(200);
@@ -116,31 +142,4 @@ function useSubscriptionData() {
       showFullReport,
     };
   }, [profile, goals, transactions]);
-}
-
-// ──────────────────────────────────────────────────────────────────
-// 2. Create the Context and Provider
-// ──────────────────────────────────────────────────────────────────
-type SubscriptionState = ReturnType<typeof useSubscriptionData>;
-
-const SubscriptionContext = createContext<SubscriptionState | undefined>(undefined);
-
-export function SubscriptionProvider({ children }: { children: ReactNode }) {
-  const value = useSubscriptionData();
-  return (
-    <SubscriptionContext.Provider value={value}>
-      {children}
-    </SubscriptionContext.Provider>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────
-// 3. Export the hook (re-exporting from context so code stays the same)
-// ──────────────────────────────────────────────────────────────────
-export function useSubscription() {
-  const context = useContext(SubscriptionContext);
-  if (context === undefined) {
-    throw new Error("useSubscription must be used within a SubscriptionProvider");
-  }
-  return context;
 }
