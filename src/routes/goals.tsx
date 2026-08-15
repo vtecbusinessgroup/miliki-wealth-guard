@@ -1,10 +1,11 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
+import { GoalsScreen } from "../components/GoalsScreen";
 
 export const Route = createFileRoute("/goals")({
-  ssr: false,
-  component: lazyRouteComponent(
-    () => import("../components/GoalsScreen"),
-    "GoalsScreen"
+  component: () => (
+    <MobileFrame>
+      <GoalsScreen />
+    </MobileFrame>
   ),
 });
