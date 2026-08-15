@@ -56,12 +56,16 @@ class HomeBoundary extends Component<
   }
 }
 
+// ─── Route ────────────────────────────────────────────────────────────────────
 export const Route = createFileRoute("/home")({
   ssr: false,
-  component: lazyRouteComponent(
-    () => import("../components/HomePlaceholder"),
-    "HomePlaceholder"
+  // FIX: We use lazyRouteComponent WITHOUT manual Suspense. 
+  // TanStack Start handles the suspense boundary internally.
+  component: () => (
+    <MobileFrame>
+      <HomeBoundary>
+        {lazyRouteComponent(() => import("../components/HomePlaceholder"), "HomePlaceholder")()}
+      </HomeBoundary>
+    </MobileFrame>
   ),
-  // Wrap the lazy component inside the boundary at the route level
-  errorComponent: () => null, // Handled by our custom boundary
 });
