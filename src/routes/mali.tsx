@@ -1,11 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { MaliChat } from '@/components/mali/MaliChat';
-import { ClientOnly } from "../components/ClientOnly";
+import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
 
-export const Route = createFileRoute('/mali')({
-  component: () => (
-    <ClientOnly>
-      <MaliChat />
-    </ClientOnly>
+export const Route = createFileRoute("/mali")({
+  ssr: false,
+  component: lazyRouteComponent(
+    () => import("@/components/mali/MaliChat"),
+    "MaliChat"
   ),
 });
