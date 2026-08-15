@@ -2,6 +2,7 @@ import React, { Component, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
 import { HomePlaceholder } from "../components/HomePlaceholder";
+import { ClientOnly } from "../components/ClientOnly"; // <-- Import the shared component
 
 // ─── Localized Error Boundary ─────────────────────────────────────────────────
 interface ErrorBoundaryState {
@@ -57,47 +58,15 @@ class HomeBoundary extends Component<
   }
 }
 
-// ─── Client-only wrapper ──────────────────────────────────────────────────────
-// HomePlaceholder depends on auth state, Supabase session, and browser APIs.
-// We must not SSR it — render a neutral shell on the server and mount the
-// real component only after hydration on the client.
-
-function HomeClientOnly() {
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    // Server render + first client paint: show warm sand background.
-    // This is invisible to the user (hydration is near-instant).
-    return (
-      <div
-        style={{
-          height: "100%",
-          minHeight: "100vh",
-          background: "#F5EDD7",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      />
-    );
-  }
-
-  return (
-    <HomeBoundary>
-      <HomePlaceholder title="Home" />
-    </HomeBoundary>
-  );
-}
-
 // ─── Route ────────────────────────────────────────────────────────────────────
 export const Route = createFileRoute("/home")({
   component: () => (
     <MobileFrame>
-      <HomeClientOnly />
+      <ClientOnly>
+        <HomeBoundary>
+          <HomePlaceholder title="Home" />
+        </HomeBoundary>
+      </ClientOnly>
     </MobileFrame>
   ),
 });
