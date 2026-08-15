@@ -2,7 +2,7 @@ import React, { Component, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
 import { HomePlaceholder } from "../components/HomePlaceholder";
-import { ClientOnly } from "../components/ClientOnly"; // <-- Import the shared component
+import { ClientOnly } from "../components/ClientOnly"; // <-- Import your shared component
 
 // ─── Localized Error Boundary ─────────────────────────────────────────────────
 interface ErrorBoundaryState {
@@ -62,6 +62,10 @@ class HomeBoundary extends Component<
 export const Route = createFileRoute("/home")({
   component: () => (
     <MobileFrame>
+      {/* 
+         ClientOnly ensures SSR is completely skipped for HomePlaceholder.
+         HomeBoundary catches any client-side render/async errors.
+      */}
       <ClientOnly>
         <HomeBoundary>
           <HomePlaceholder title="Home" />
