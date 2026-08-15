@@ -15,19 +15,86 @@ import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 
+// ─── Global error capture ────────────────────────────────────────
+// Writes unhandled errors to localStorage so you can inspect them
+// even on mobile without DevTools. Check:
+//   JSON.parse(localStorage.getItem('miliki_last_error'))
+function useGlobalErrorCapture() {
+  useEffect(() => {
+    const onError = (e: ErrorEvent) => {
+      console.error("[MILIKI] Global error:", e.error ?? e.message);
+      try {
+        localStorage.setItem(
+          "miliki_last_error",
+          JSON.stringify({
+            type: "error",
+            message: e.error?.message ?? e.message,
+            stack: e.error?.stack ?? null,
+            at: new Date().toISOString(),
+          })
+        );
+      } catch {}
+    };
+    const onUnhandled = (e: PromiseRejectionEvent) => {
+      console.error("[MILIKI] Unhandled rejection:", e.reason);
+      try {
+        localStorage.setItem(
+          "miliki_last_error",
+          JSON.stringify({
+            type: "unhandledrejection",
+            message: String(e.reason?.message ?? e.reason),
+            stack: e.reason?.stack ?? null,
+            at: new Date().toISOString(),
+          })
+        );
+      } catch {}
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onUnhandled);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onUnhandled);
+    };
+  }, []);
+}
+
+// ─── 404 ─────────────────────────────────────────────────────────
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+    <div
+      style={{
+        display: "flex",
+        minHeight: "100vh",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#F5EDD7",
+        padding: "0 16px",
+      }}
+    >
+      <div style={{ maxWidth: 400, textAlign: "center" }}>
+        <h1 style={{ fontSize: 72, fontWeight: 700, color: "#1A1400", fontFamily: "Inter, sans-serif" }}>404</h1>
+        <h2 style={{ marginTop: 16, fontSize: 20, fontWeight: 600, color: "#1A1400", fontFamily: "Inter, sans-serif" }}>
+          Page not found
+        </h2>
+        <p style={{ marginTop: 8, fontSize: 14, color: "#6B5A2A", fontFamily: "Inter, sans-serif" }}>
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div className="mt-6">
+        <div style={{ marginTop: 24 }}>
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 8,
+              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+              padding: "10px 20px",
+              fontSize: 14,
+              fontWeight: 600,
+              color: "#0A0A0A",
+              textDecoration: "none",
+              fontFamily: "Inter, sans-serif",
+            }}
           >
             Go home
           </Link>
@@ -37,37 +104,174 @@ function NotFoundComponent() {
   );
 }
 
+// ─── Root Error Boundary ─────────────────────────────────────────
+// IMPORTANT: This renders OUTSIDE ThemeProvider and QueryClientProvider,
+// so it must not use any Tailwind CSS variable classes (bg-background etc.)
+// — those are undefined at this level. Use inline styles only.
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
 
   useEffect(() => {
-    console.error("Root error boundary caught:", error);
+    console.error("[MILIKI] Root error boundary caught:", error);
+    // Also write to localStorage for mobile debugging
+    try {
+      localStorage.setItem(
+        "miliki_last_error",
+        JSON.stringify({
+          type: "root_boundary",
+          message: error?.message ?? "Unknown error",
+          stack: error?.stack ?? null,
+          at: new Date().toISOString(),
+        })
+      );
+    } catch {}
   }, [error]);
 
+  // Try to read any previously captured error for extra context
+  let storedError: string | null = null;
+  try {
+    const raw = localStorage.getItem("miliki_last_error");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      storedError = parsed.message ?? null;
+    }
+  } catch {}
+
+  const displayMessage = error?.message || storedError;
+  const isDev = typeof process !== "undefined" && process.env?.NODE_ENV !== "production";
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+    <div
+      style={{
+        display: "flex",
+        minHeight: "100vh",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#F5EDD7",
+        padding: "0 24px",
+        flexDirection: "column",
+        gap: 0,
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: 360,
+          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        {/* MILIKI wordmark */}
+        <div
+          style={{
+            fontFamily: "Inter, sans-serif",
+            fontSize: 11,
+            fontWeight: 900,
+            letterSpacing: 4,
+            color: "#D4AF37",
+            marginBottom: 8,
+          }}
+        >
+          MILIKI
+        </div>
+
+        <h1
+          style={{
+            fontFamily: "Inter, sans-serif",
+            fontSize: 20,
+            fontWeight: 700,
+            color: "#1A1400",
+            lineHeight: 1.3,
+            margin: 0,
+          }}
+        >
+          Something went wrong
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+
+        <p
+          style={{
+            fontFamily: "Inter, sans-serif",
+            fontSize: 14,
+            color: "#6B5A2A",
+            lineHeight: 1.6,
+            maxWidth: 300,
+            margin: 0,
+          }}
+        >
+          We hit an unexpected error. Your data is safe — tap Try Again to reload.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+
+        {/* Dev-mode error detail — shows in development OR when an error
+            message is available (so you can debug on mobile in prod too) */}
+        {isDev && displayMessage && (
+          <div
+            style={{
+              width: "100%",
+              background: "rgba(239,68,68,0.08)",
+              border: "1px solid rgba(239,68,68,0.25)",
+              borderRadius: 10,
+              padding: "10px 14px",
+              textAlign: "left",
+            }}
+          >
+            <p
+              style={{
+                fontFamily: "monospace",
+                fontSize: 11,
+                color: "#EF4444",
+                wordBreak: "break-word",
+                whiteSpace: "pre-wrap",
+                margin: 0,
+              }}
+            >
+              {displayMessage}
+            </p>
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: 10, marginTop: 4, flexWrap: "wrap", justifyContent: "center" }}>
           <button
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            style={{
+              height: 46,
+              paddingInline: 28,
+              borderRadius: 12,
+              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+              border: "none",
+              color: "#0A0A0A",
+              fontFamily: "Inter, sans-serif",
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
           >
-            Try again
+            Try Again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            style={{
+              height: 46,
+              paddingInline: 24,
+              borderRadius: 12,
+              background: "transparent",
+              border: "1px solid rgba(139,105,20,0.4)",
+              color: "#6B5A2A",
+              fontFamily: "Inter, sans-serif",
+              fontSize: 14,
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              textDecoration: "none",
+            }}
           >
-            Go home
+            Go Home
           </a>
         </div>
       </div>
@@ -75,6 +279,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+// ─── Route ───────────────────────────────────────────────────────
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -125,6 +330,10 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  // Capture global JS errors and unhandled promise rejections into
+  // localStorage so they're readable on mobile without DevTools.
+  useGlobalErrorCapture();
+
   // FIX: Guard against missing context during post-login navigation.
   // useRouteContext() can return undefined if the router hasn't fully
   // hydrated the context yet — destructuring it directly crashes the root.
