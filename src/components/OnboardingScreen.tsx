@@ -1,118 +1,98 @@
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useTheme } from "@/hooks/useTheme";
-import { BrandedBackground } from "./BrandedBackground";
-import { LegalTrustBar } from "./LegalTrustBar";
+import { TrendingUp, LayoutDashboard, Landmark, type LucideIcon } from "lucide-react";
+
+type Slide = {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+};
+
+const slides: Slide[] = [
+  {
+    icon: TrendingUp,
+    title: "Own Your Wealth",
+    body: "Track every shilling. Set goals that matter. Watch your wealth grow — one decision at a time.",
+  },
+  {
+    icon: LayoutDashboard,
+    title: "Your Money. Your Map.",
+    body: "Get a complete picture of your income, expenses, savings goals, and investments — all in one place built for Kenyans.",
+  },
+  {
+    icon: Landmark,
+    title: "Start Small. Build Big.",
+    body: "Whether you earn a salary, run a hustle, or own a business — MILIKI helps you turn today's income into tomorrow's wealth.",
+  },
+];
 
 export function OnboardingScreen() {
+  const [index, setIndex] = useState(0);
   const navigate = useNavigate();
-  const theme = useTheme();
-  const isDay = theme.mode === "day";
+  const slide = slides[index];
+  const Icon = slide.icon;
+  const isLast = index === slides.length - 1;
 
-  const btnBackground = isDay
-    ? "linear-gradient(135deg, #A8860C, #8B6914)"
-    : "linear-gradient(135deg, #D4AF37, #A8860C)";
-  const btnColor = isDay ? "#FFFFFF" : "#0A0A05";
-  const btnShadow = isDay
-    ? "0 4px 20px rgba(139,105,20,0.35), 0 1px 0 rgba(255,255,255,0.08) inset"
-    : "0 4px 20px rgba(212,175,55,0.30), 0 1px 0 rgba(255,255,255,0.08) inset";
+  const next = () => {
+    if (isLast) navigate({ to: "/auth" });
+    else setIndex((i) => i + 1);
+  };
+
+  const skip = () => navigate({ to: "/auth" });
 
   return (
-    <div
-      className="relative flex flex-col min-h-screen px-8 overflow-hidden"
-      style={{ background: theme.pageBg }}
-    >
-      {/* ── Shared cinematic background ── */}
-      <BrandedBackground />
-
-      {/* ── Emotional content — centred vertically ── */}
-      <div className="flex-1 flex flex-col items-center justify-center animate-soft-fade-in">
-
-        {/* Headline */}
-        <h1
-          className="font-display font-black text-center leading-none"
-          style={{ fontSize: 64, color: theme.gold, letterSpacing: "-1px" }}
-        >
-          Start Small.
-        </h1>
-
-        {/* Sub-headline */}
-        <h1
-          className="font-display font-black text-center leading-none mt-1"
-          style={{ fontSize: 64, color: theme.gold, letterSpacing: "-1px" }}
-        >
-          Build Big.
-        </h1>
-
-        {/* Gold rule */}
-        <div
-          className="my-8"
-          style={{
-            width: 48,
-            height: 2,
-            background: theme.gold,
-            opacity: 0.5,
-            borderRadius: 999,
-          }}
-        />
-
-        {/* Mission body */}
-        <p
-          className="text-center font-medium"
-          style={{
-            fontSize: 16,
-            lineHeight: 1.65,
-            color: theme.textSecondary,
-            maxWidth: 300,
-          }}
-        >
-          MILIKI turns today's daily choices into lasting generational wealth.
-        </p>
-
-        {/* ── Legal Trust Bar (moved from Auth landing) ── */}
-        <LegalTrustBar />
-
-      </div>
-
-      {/* ── CTA ── */}
-      <div className="pb-10">
+    <div className="flex flex-col min-h-screen bg-background px-6 pt-14 pb-10">
+      <div className="flex justify-end">
         <button
-          onClick={() => navigate({ to: "/auth" })}
-          style={{
-            width: "100%",
-            padding: "16px 0",
-            borderRadius: 16,
-            border: "none",
-            background: btnBackground,
-            color: btnColor,
-            fontFamily: "Inter",
-            fontSize: 16,
-            fontWeight: 700,
-            letterSpacing: "0.3px",
-            cursor: "pointer",
-            boxShadow: btnShadow,
-            transition: "opacity 0.2s ease, transform 0.15s ease",
-          }}
-          onMouseDown={e => {
-            (e.currentTarget as HTMLButtonElement).style.opacity = "0.88";
-            (e.currentTarget as HTMLButtonElement).style.transform = "scale(0.985)";
-          }}
-          onMouseUp={e => {
-            (e.currentTarget as HTMLButtonElement).style.opacity = "1";
-            (e.currentTarget as HTMLButtonElement).style.transform = "scale(1)";
-          }}
-          onTouchStart={e => {
-            (e.currentTarget as HTMLButtonElement).style.opacity = "0.88";
-            (e.currentTarget as HTMLButtonElement).style.transform = "scale(0.985)";
-          }}
-          onTouchEnd={e => {
-            (e.currentTarget as HTMLButtonElement).style.opacity = "1";
-            (e.currentTarget as HTMLButtonElement).style.transform = "scale(1)";
-          }}
+          onClick={skip}
+          className="text-sm font-medium"
+          style={{ color: "rgba(212,175,55,0.55)" }}
         >
-          Get Started
+          Skip
         </button>
       </div>
 
+      <div className="flex-1 flex flex-col items-center justify-center text-center">
+        <div key={index} className="animate-soft-fade-in flex flex-col items-center">
+          <div className="relative mb-10">
+            <div
+              className="absolute inset-0 blur-3xl rounded-full"
+              style={{
+                background: "radial-gradient(circle, rgba(212,175,55,0.35), transparent 70%)",
+                transform: "scale(1.6)",
+              }}
+            />
+            <Icon className="relative text-gold" style={{ width: 80, height: 80 }} strokeWidth={1.5} />
+          </div>
+
+          <h2 className="font-display font-bold text-white" style={{ fontSize: 30 }}>
+            {slide.title}
+          </h2>
+          <p
+            className="mt-4 text-text-secondary"
+            style={{ fontSize: 14, lineHeight: 1.6, maxWidth: 280 }}
+          >
+            {slide.body}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex justify-center gap-2 mb-8">
+        {slides.map((_, i) => (
+          <span
+            key={i}
+            className="h-1.5 rounded-full transition-all duration-300"
+            style={{
+              width: i === index ? 24 : 8,
+              background: i === index ? "#D4AF37" : "#2A2A2A",
+            }}
+          />
+        ))}
+      </div>
+
+      <button onClick={next} className="btn-gold btn-gold-hover">
+        {isLast ? "Get Started" : "Next"}
+      </button>
     </div>
   );
 }
