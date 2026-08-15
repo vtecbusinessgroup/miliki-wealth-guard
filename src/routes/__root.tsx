@@ -13,86 +13,21 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
-import { SubscriptionProvider } from "@/hooks/useSubscription"; // <-- ADDED IMPORT
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 
-// ─── Global error capture ────────────────────────────────────────
-function useGlobalErrorCapture() {
-  useEffect(() => {
-    const onError = (e: ErrorEvent) => {
-      console.error("[MILIKI] Global error:", e.error ?? e.message);
-      try {
-        localStorage.setItem(
-          "miliki_last_error",
-          JSON.stringify({
-            type: "error",
-            message: e.error?.message ?? e.message,
-            stack: e.error?.stack ?? null,
-            at: new Date().toISOString(),
-          })
-        );
-      } catch {}
-    };
-    const onUnhandled = (e: PromiseRejectionEvent) => {
-      console.error("[MILIKI] Unhandled rejection:", e.reason);
-      try {
-        localStorage.setItem(
-          "miliki_last_error",
-          JSON.stringify({
-            type: "unhandledrejection",
-            message: String(e.reason?.message ?? e.reason),
-            stack: e.reason?.stack ?? null,
-            at: new Date().toISOString(),
-          })
-        );
-      } catch {}
-    };
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onUnhandled);
-    return () => {
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onUnhandled);
-    };
-  }, []);
-}
-
-// ─── 404 ─────────────────────────────────────────────────────────
 function NotFoundComponent() {
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#F5EDD7",
-        padding: "0 16px",
-      }}
-    >
-      <div style={{ maxWidth: 400, textAlign: "center" }}>
-        <h1 style={{ fontSize: 72, fontWeight: 700, color: "#1A1400", fontFamily: "Inter, sans-serif" }}>404</h1>
-        <h2 style={{ marginTop: 16, fontSize: 20, fontWeight: 600, color: "#1A1400", fontFamily: "Inter, sans-serif" }}>
-          Page not found
-        </h2>
-        <p style={{ marginTop: 8, fontSize: 14, color: "#6B5A2A", fontFamily: "Inter, sans-serif" }}>
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-7xl font-bold text-foreground">404</h1>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div style={{ marginTop: 24 }}>
+        <div className="mt-6">
           <Link
             to="/"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 8,
-              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-              padding: "10px 20px",
-              fontSize: 14,
-              fontWeight: 600,
-              color: "#0A0A0A",
-              textDecoration: "none",
-              fontFamily: "Inter, sans-serif",
-            }}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
           </Link>
@@ -102,171 +37,38 @@ function NotFoundComponent() {
   );
 }
 
-// ─── Root Error Boundary ─────────────────────────────────────────
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+  console.error(error);
   const router = useRouter();
-
   useEffect(() => {
-    console.error("[MILIKI] Root error boundary caught:", error);
-    try {
-      localStorage.setItem(
-        "miliki_last_error",
-        JSON.stringify({
-          type: "root_boundary",
-          message: error?.message ?? "Unknown error",
-          stack: error?.stack ?? null,
-          at: new Date().toISOString(),
-        })
-      );
-    } catch {}
+    // Local-only error logging — no external reporting dependency
+    console.error("Root error boundary caught:", error);
   }, [error]);
 
-  let storedError: string | null = null;
-  try {
-    const raw = localStorage.getItem("miliki_last_error");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      storedError = parsed.message ?? null;
-    }
-  } catch {}
-
-  const displayMessage = error?.message || storedError;
-
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#F5EDD7",
-        padding: "0 24px",
-        flexDirection: "column",
-        gap: 0,
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 360,
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        {/* MILIKI wordmark */}
-        <div
-          style={{
-            fontFamily: "Inter, sans-serif",
-            fontSize: 11,
-            fontWeight: 900,
-            letterSpacing: 4,
-            color: "#D4AF37",
-            marginBottom: 8,
-          }}
-        >
-          MILIKI
-        </div>
-
-        <h1
-          style={{
-            fontFamily: "Inter, sans-serif",
-            fontSize: 20,
-            fontWeight: 700,
-            color: "#1A1400",
-            lineHeight: 1.3,
-            margin: 0,
-          }}
-        >
-          Something went wrong
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          This page didn't load
         </h1>
-
-        <p
-          style={{
-            fontFamily: "Inter, sans-serif",
-            fontSize: 14,
-            color: "#6B5A2A",
-            lineHeight: 1.6,
-            maxWidth: 300,
-            margin: 0,
-          }}
-        >
-          We hit an unexpected error. Your data is safe — tap Try Again to reload.
+        <p className="mt-2 text-sm text-muted-foreground">
+          Something went wrong on our end. You can try refreshing or head back home.
         </p>
-
-        {/* ALWAYS show the error message – even in production! */}
-        {displayMessage && (
-          <div
-            style={{
-              width: "100%",
-              background: "rgba(239,68,68,0.08)",
-              border: "1px solid rgba(239,68,68,0.25)",
-              borderRadius: 10,
-              padding: "10px 14px",
-              textAlign: "left",
-            }}
-          >
-            <p
-              style={{
-                fontFamily: "monospace",
-                fontSize: 11,
-                color: "#EF4444",
-                wordBreak: "break-word",
-                whiteSpace: "pre-wrap",
-                margin: 0,
-              }}
-            >
-              {displayMessage}
-            </p>
-          </div>
-        )}
-
-        <div style={{ display: "flex", gap: 10, marginTop: 4, flexWrap: "wrap", justifyContent: "center" }}>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              router.invalidate();
               reset();
-              try {
-                router.invalidate();
-              } catch (e) {
-                console.warn("[MILIKI] Router invalidate failed after reset:", e);
-              }
             }}
-            style={{
-              height: 46,
-              paddingInline: 28,
-              borderRadius: 12,
-              background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-              border: "none",
-              color: "#0A0A0A",
-              fontFamily: "Inter, sans-serif",
-              fontSize: 14,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try Again
+            Try again
           </button>
           <a
             href="/"
-            style={{
-              height: 46,
-              paddingInline: 24,
-              borderRadius: 12,
-              background: "transparent",
-              border: "1px solid rgba(139,105,20,0.4)",
-              color: "#6B5A2A",
-              fontFamily: "Inter, sans-serif",
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              textDecoration: "none",
-            }}
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go Home
+            Go home
           </a>
         </div>
       </div>
@@ -274,7 +76,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
-// ─── Route ───────────────────────────────────────────────────────
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -324,12 +125,8 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-// ─── Root Component ─────────────────────────────────────────────
 function RootComponent() {
-  useGlobalErrorCapture();
-
-  const context = Route.useRouteContext();
-  const queryClient = context?.queryClient;
+  const { queryClient } = Route.useRouteContext();
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -337,51 +134,11 @@ function RootComponent() {
     }
   }, []);
 
-  if (!queryClient) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: "#F5EDD7",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <div style={{ textAlign: "center" }}>
-          <div
-            style={{
-              fontFamily: "Inter, sans-serif",
-              fontSize: 11,
-              fontWeight: 900,
-              letterSpacing: 4,
-              color: "#D4AF37",
-              marginBottom: 16,
-            }}
-          >
-            MILIKI
-          </div>
-          <p
-            style={{
-              fontFamily: "Inter, sans-serif",
-              fontSize: 14,
-              color: "#6B5A2A",
-            }}
-          >
-            Initializing wealth vault...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <QueryClientProvider client={queryClient}>
+      {/* ThemeProvider wraps everything so all 6 tabs share one theme state */}
       <ThemeProvider>
-        {/* ADDED SubscriptionProvider to wrap Outlet */}
-        <SubscriptionProvider>
-          <Outlet />
-        </SubscriptionProvider>
+        <Outlet />
         <SupportChatButton />
         <Toaster
           position="bottom-center"
