@@ -147,4 +147,3 @@ export const Route = createFileRoute("/home")({
     </MobileFrame>
   ),
 });
-
