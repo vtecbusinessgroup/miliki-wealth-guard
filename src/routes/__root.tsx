@@ -13,12 +13,10 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
+import { SubscriptionProvider } from "@/hooks/useSubscription"; // <-- ADDED IMPORT
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 
 // ─── Global error capture ────────────────────────────────────────
-// Writes unhandled errors to localStorage so you can inspect them
-// even on mobile without DevTools. Check:
-//   JSON.parse(localStorage.getItem('miliki_last_error'))
 function useGlobalErrorCapture() {
   useEffect(() => {
     const onError = (e: ErrorEvent) => {
@@ -105,15 +103,11 @@ function NotFoundComponent() {
 }
 
 // ─── Root Error Boundary ─────────────────────────────────────────
-// IMPORTANT: This renders OUTSIDE ThemeProvider and QueryClientProvider,
-// so it must not use any Tailwind CSS variable classes (bg-background etc.)
-// — those are undefined at this level. Use inline styles only.
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
 
   useEffect(() => {
     console.error("[MILIKI] Root error boundary caught:", error);
-    // Also write to localStorage for mobile debugging
     try {
       localStorage.setItem(
         "miliki_last_error",
@@ -127,7 +121,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     } catch {}
   }, [error]);
 
-  // Try to read any previously captured error for extra context
   let storedError: string | null = null;
   try {
     const raw = localStorage.getItem("miliki_last_error");
@@ -138,7 +131,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   } catch {}
 
   const displayMessage = error?.message || storedError;
-  const isDev = typeof process !== "undefined" && process.env?.NODE_ENV !== "production";
 
   return (
     <div
@@ -204,9 +196,8 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           We hit an unexpected error. Your data is safe — tap Try Again to reload.
         </p>
 
-        {/* Dev-mode error detail — shows in development OR when an error
-            message is available (so you can debug on mobile in prod too) */}
-        {isDev && displayMessage && (
+        {/* ALWAYS show the error message – even in production! */}
+        {displayMessage && (
           <div
             style={{
               width: "100%",
@@ -235,11 +226,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <div style={{ display: "flex", gap: 10, marginTop: 4, flexWrap: "wrap", justifyContent: "center" }}>
           <button
             onClick={() => {
-              // Reset the error boundary FIRST, then try to invalidate the router
-              // If router.invalidate() throws, at least reset() restores the UI
               reset();
-              try { 
-                router.invalidate(); 
+              try {
+                router.invalidate();
               } catch (e) {
                 console.warn("[MILIKI] Router invalidate failed after reset:", e);
               }
@@ -336,30 +325,18 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 // ─── Root Component ─────────────────────────────────────────────
-// The `isReady` state has been completely removed. It was causing a
-// severe hydration mismatch: the server rendered an empty `<div />`,
-// but the client swapped it for the full app tree immediately upon
-// mount. During that brief reconciliation gap, the ThemeProvider
-// context wasn't ready, causing `useTheme()` to crash.
-// Now we render providers unconditionally.
 function RootComponent() {
-  // Capture global JS errors and unhandled promise rejections into
-  // localStorage so they're readable on mobile without DevTools.
   useGlobalErrorCapture();
 
-  // Safely access queryClient
   const context = Route.useRouteContext();
   const queryClient = context?.queryClient;
 
-  // Service Worker Registration
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
 
-  // If queryClient is completely missing (extreme SSR case), render an identical
-  // minimal fallback for both server and client to avoid mismatches.
   if (!queryClient) {
     return (
       <div
@@ -401,7 +378,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <Outlet />
+        {/* ADDED SubscriptionProvider to wrap Outlet */}
+        <SubscriptionProvider>
+          <Outlet />
+        </SubscriptionProvider>
         <SupportChatButton />
         <Toaster
           position="bottom-center"
