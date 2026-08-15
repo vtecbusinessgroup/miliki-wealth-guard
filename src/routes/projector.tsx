@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
 import { ProjectorScreen } from "../components/ProjectorScreen";
+import { ClientOnly } from "../components/ClientOnly";
 
 export const Route = createFileRoute("/projector")({
   component: () => (
-    <MobileFrame>
-      <ProjectorScreen />
-    </MobileFrame>
+    <ClientOnly>
+      <MobileFrame>
+        <ProjectorScreen />
+      </MobileFrame>
+    </ClientOnly>
   ),
 });
