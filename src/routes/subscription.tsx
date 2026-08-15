@@ -1,10 +1,11 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
+import { SubscriptionScreen } from "../components/SubscriptionScreen";
 
 export const Route = createFileRoute("/subscription")({
-  ssr: false,
-  component: lazyRouteComponent(
-    () => import("../components/SubscriptionScreen"),
-    "SubscriptionScreen"
+  component: () => (
+    <MobileFrame>
+      <SubscriptionScreen />
+    </MobileFrame>
   ),
 });
