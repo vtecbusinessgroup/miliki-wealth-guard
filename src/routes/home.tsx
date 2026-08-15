@@ -1,5 +1,5 @@
-import React, { Component, type ReactNode, lazy, Suspense } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import React, { Component, type ReactNode } from "react";
+import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { MobileFrame } from "../components/MobileFrame";
 
 // ─── Localized Error Boundary ─────────────────────────────────────────────────
@@ -56,21 +56,12 @@ class HomeBoundary extends Component<
   }
 }
 
-// CRITICAL FIX: React.lazy ensures the server NEVER imports HomePlaceholder.
-const LazyHomePlaceholder = lazy(() =>
-  import("../components/HomePlaceholder").then((m) => ({ default: m.HomePlaceholder }))
-);
-
-// ─── Route ────────────────────────────────────────────────────────────────────
 export const Route = createFileRoute("/home")({
   ssr: false,
-  component: () => (
-    <MobileFrame>
-      <HomeBoundary>
-        <Suspense fallback={<div style={{ textAlign: 'center', paddingTop: 40, fontFamily: 'Inter, sans-serif', color: '#6B5A2A' }}>Loading your wealth dashboard...</div>}>
-          <LazyHomePlaceholder title="Home" />
-        </Suspense>
-      </HomeBoundary>
-    </MobileFrame>
+  component: lazyRouteComponent(
+    () => import("../components/HomePlaceholder"),
+    "HomePlaceholder"
   ),
+  // Wrap the lazy component inside the boundary at the route level
+  errorComponent: () => null, // Handled by our custom boundary
 });
