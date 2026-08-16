@@ -8,8 +8,8 @@ main = "dist/server/server.js"
 directory = "./dist/client"
 binding = "ASSETS"
 html_handling = "auto-trailing-slash"
-# 👇 This ensures any unmatched route (e.g. /home) falls back to index.html
-not_found_handling = "index-page"
+# ✅ The correct value for SPA fallback (serves index.html for unmatched routes)
+not_found_handling = "single-page-application"
 
 [observability]
 enabled = true
