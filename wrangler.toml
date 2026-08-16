@@ -4,6 +4,7 @@ compatibility_flags = ["nodejs_compat"]
 
 main = "dist/server/server.js"
 no_bundle = true
+find_additional_modules = true
 
 [assets]
 directory = "./dist/client"
