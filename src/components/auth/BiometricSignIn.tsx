@@ -50,18 +50,38 @@ export function BiometricSignIn({ onDone, isDay = false }: BiometricSignInProps)
   async function handleBiometricSignIn() {
     setLoading(true)
     try {
+      // Suppress the Supabase SDK experimental passkey console warning from
+      // reaching the user — it's informational only and fires even when working.
+      const originalWarn = console.warn
+      console.warn = (...args: any[]) => {
+        const msg = args[0]?.toString?.() ?? ''
+        if (msg.includes('passkey') && msg.includes('experimental')) return
+        originalWarn(...args)
+      }
+
       const { error } = await (supabase.auth as any).signInWithPasskey()
+
+      console.warn = originalWarn // restore immediately after
+
       if (error) throw error
       notify.success('Welcome back!')
       onDone()
     } catch (e: any) {
-      // User cancelling the OS biometric prompt is not a real error — stay quiet.
-      if (e?.name === 'NotAllowedError') {
-        setLoading(false)
+      // User cancelled the OS biometric prompt — stay completely silent.
+      if (e?.name === 'NotAllowedError') return
+
+      // Passkey not registered on this device — hide button, don't alarm the user.
+      if (
+        e?.name === 'InvalidStateError' ||
+        e?.message?.toLowerCase().includes('no passkey') ||
+        e?.message?.toLowerCase().includes('not registered') ||
+        e?.message?.toLowerCase().includes('passkey api is experimental')
+      ) {
+        setSupported(false)
         return
       }
+
       notify.warning(e?.message ?? 'Biometric sign-in failed. Use your password instead.')
-      // Hide the button if passkeys are genuinely unavailable on this device/browser.
       setSupported(false)
     } finally {
       setLoading(false)
