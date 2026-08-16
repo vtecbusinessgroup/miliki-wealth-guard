@@ -17,13 +17,9 @@ function IndexComponent() {
       if (typeof eruda !== "undefined") eruda.init();
     };
     document.head.appendChild(script);
-
-    // Optional cleanup
-    return () => {
-      // @ts-ignore
-      if (typeof eruda !== "undefined") eruda.destroy();
-      script.remove();
-    };
+    
+    // 🚨 CLEANUP FUNCTION REMOVED! 
+    // Now the console will stay on screen even if the router crashes.
   }, []);
 
   return (
