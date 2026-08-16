@@ -18,27 +18,9 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-/**
- * Serve the client-side index.html as a fallback when SSR fails.
- * This allows the React router to handle the route client-side.
- */
-async function serveIndexHtml(env: unknown): Promise<Response> {
-  const assetRequest = new Request("/index.html");
-  // @ts-expect-error – env is a Cloudflare Worker environment with ASSETS binding
-  const response = await env.ASSETS.fetch(assetRequest);
-  if (response.status === 404) {
-    // If index.html itself is missing, fallback to a minimal error page.
-    return new Response(renderErrorPage(), {
-      status: 500,
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-  }
-  return response;
-}
-
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response, env: unknown): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -49,8 +31,10 @@ async function normalizeCatastrophicSsrResponse(response: Response, env: unknown
   }
 
   console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  // Serve the client-side app instead of a generic error page.
-  return serveIndexHtml(env);
+  return new Response(renderErrorPage(), {
+    status: 500,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
 }
 
 export default {
@@ -58,11 +42,13 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response, env);
+      return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
-      console.error("SSR error:", error);
-      // Any unhandled error → serve client-side fallback.
-      return serveIndexHtml(env);
+      console.error(error);
+      return new Response(renderErrorPage(), {
+        status: 500,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
     }
   },
 };
