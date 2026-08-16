@@ -8,7 +8,13 @@ main = "dist/server/server.js"
 directory = "./dist/client"
 binding = "ASSETS"
 html_handling = "auto-trailing-slash"
-not_found_handling = "404-page"
+# 👇 This ensures any unmatched route (e.g. /home) falls back to index.html
+not_found_handling = "index-page"
 
 [observability]
 enabled = true
+
+# ─── Supabase credentials (must match your project) ───────────────
+[vars]
+SUPABASE_URL = "https://your-project.supabase.co"
+SUPABASE_ANON_KEY = "your-anon-key"
