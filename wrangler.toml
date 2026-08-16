@@ -8,13 +8,9 @@ main = "dist/server/server.js"
 directory = "./dist/client"
 binding = "ASSETS"
 html_handling = "auto-trailing-slash"
-# ✅ The correct value for SPA fallback (serves index.html for unmatched routes)
 not_found_handling = "single-page-application"
 
 [observability]
 enabled = true
 
-# ─── Supabase credentials (must match your project) ───────────────
-[vars]
-SUPABASE_URL = "https://your-project.supabase.co"
-SUPABASE_ANON_KEY = "your-anon-key"
+# ❌ REMOVE THE [vars] SECTION COMPLETELY
