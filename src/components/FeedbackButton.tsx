@@ -65,6 +65,7 @@ const C = {
 
 // ─────────────────────────────────────────────────────────────────
 export function FeedbackButton() {
+  // ✅ Step 1: All hook declarations first
   const [open,    setOpen]    = useState(false);
   const [messages,setMessages]= useState<ChatMessage[]>([]);
   const [input,   setInput]   = useState("");
@@ -76,10 +77,7 @@ export function FeedbackButton() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLTextAreaElement>(null);
 
-  // Hide on chat-heavy routes
-  const hidden = HIDDEN_ROUTES.some(r => window.location.pathname.startsWith(r));
-  if (hidden) return null;
-
+  // ✅ Step 2: ALL useEffect hooks move up here
   // Online/offline indicator
   useEffect(() => {
     const up   = () => setOnline(true);
@@ -150,6 +148,10 @@ export function FeedbackButton() {
   useEffect(() => {
     if (open && !booting) setTimeout(() => inputRef.current?.focus(), 80);
   }, [open, booting]);
+
+  // ✅ Step 3: Safe to early-return now
+  const hidden = HIDDEN_ROUTES.some(r => window.location.pathname.startsWith(r));
+  if (hidden) return null;
 
   // Send message
   async function send(text: string) {
