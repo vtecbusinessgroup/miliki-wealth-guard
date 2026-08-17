@@ -991,7 +991,7 @@ export function HomePlaceholder(_props: { title?: string }) {
     else if (budgetUsedPct >= 70) items.push({ id: "budget-warning", icon: AlertTriangle, color: "#F59E0B", text: `You've used ${budgetUsedPct}% of your ${monthName} budget so far.` });
     if (monthRemaining < 0) items.push({ id: "overspent", icon: AlertTriangle, color: "#EF4444", text: `Deficit Alert: You have spent ${fmtKES(Math.abs(monthRemaining))} more than your registered income this month.` });
     const dueSoonGoals = goals.filter((g) => { if (g.status === "completed" || !g.target_date) return false; const daysLeft = (new Date(g.target_date).getTime() - Date.now()) / 86400000; return daysLeft >= 0 && daysLeft <= 7; });
-    dueSoonGoals.forEach((g) => items.push({ id: `goal-${g.id}`, icon: Target, color: "#D4AF37", text: `Goal Target: "${g.name}" is scheduled for completion in less than 7 days.` }));
+    dueSoonGoals.forEach((g) => items.push({ id: `goal-${g.id}`, icon: Target, color: "#D4AF37", text: `Goal Target: "${g.title}" is scheduled for completion in less than 7 days.` }));
     if (items.length === 0 && monthIncome > 0) items.push({ id: "on-track", icon: CheckCircle2, color: "#22C55E", text: `Excellent discipline. Your ${monthName} cashflow is completely healthy.` });
     return items;
   }, [budgetUsedPct, monthRemaining, monthIncome, monthName, goals]);
@@ -1152,7 +1152,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── THIS MONTH hero card ────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 14 }}>
-        <div style={{ background: isDay ? "linear-gradient(160deg,#F5E8C0,#EDD89A,#E8D080)" : "linear-gradient(160deg,#1A1600,#141000,#0D0A00)", border: `1px solid ${isDay ? "rgba(139,105,20,0.3)" : "rgba(212,175,55,0.2)"}`, borderRadius: 24, padding: 22, boxShadow: isDay ? "0 4px 24px rgba(139,105,20,0.15)" : "0 4px 32px rgba(212,175,55,0.1)", position: "relative", overflow: "hidden" }}>
+        <div style={{ background: theme.heroGradient, border: `1px solid ${theme.cardBorder}`, borderRadius: 24, padding: 22, boxShadow: theme.heroGlow, position: "relative", overflow: "hidden" }}>
           <HeroBubbles />
           <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)", zIndex: 1 }} />
           <div style={{ position: "relative", zIndex: 1 }}>
