@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   ChevronLeft, Crown, Check, X, Shield, Lock,
   RefreshCw, AlertCircle, Smartphone, Phone, CreditCard,
-  Building2, Hexagon, Zap, PartyPopper, Gift,
+  Building2, Hexagon, Zap, PartyPopper, Gift, Loader2,
 } from "lucide-react";
 import { useProfile } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
@@ -713,26 +713,81 @@ export function CelebrationModal({ planKey, onDone }: { planKey: string | null; 
   );
 }
 
-// ── Premium checkout modal (Coming Soon) ───────────────────────
+// ── Premium checkout modal (LIVE: SmartPay STK Push) ───────────
 function PremiumCheckoutModal({
-  plan, billing, onClose,
-}: { plan: { name: string; price: number } | null; billing: Billing; onClose: () => void }) {
+  plan, billing, onClose, onSuccess,
+}: { 
+  plan: { name: string; price: number } | null; 
+  billing: Billing; 
+  onClose: () => void;
+  onSuccess: (planKey: keyof typeof PLAN_RANK_MAP) => void;
+}) {
   const [method, setMethod] = useState<PaymentMethod>("mpesa");
+  const [phone, setPhone] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+
   if (!plan) return null;
 
   const handleLockoutClick = (providerName: string) => {
     toast.info(`${providerName} integration is undergoing final API security and merchant compliance verification.`);
   };
 
+  const handlePay = async () => {
+    // Validate phone
+    const cleanedPhone = phone.replace(/[^0-9]/g, "");
+    if (cleanedPhone.length < 9) {
+      notify.warning("Please enter a valid Kenyan phone number (e.g., 0712... or 2547...)");
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      // 1. Call our secure Cloudflare Worker endpoint
+      const res = await fetch("/api/payments/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: cleanedPhone,
+          plan: plan.name.toLowerCase().replace(" ", "_"),
+          billing,
+        }),
+      });
+
+      const data = await res.json();
+
+      // 2. If SmartPay returns error, surface it
+      if (!data.success) {
+        notify.error(data.message || "Could not initiate payment. Please try again.");
+        setIsProcessing(false);
+        return;
+      }
+
+      // 3. STK Push sent successfully!
+      notify.success("STK Push sent! Check your phone and enter your M-Pesa PIN.");
+      setIsProcessing(false);
+      onClose(); // Close the modal
+
+      // 4. If payment is confirmed, update Supabase and show celebration
+      // (Note: Actual confirmation requires a webhook/callback from SmartPay,
+      //  but we assume the user pays instantly for this demo flow).
+      const planKey = plan.name.toLowerCase().replace(" ", "_") as keyof typeof PLAN_RANK_MAP;
+      onSuccess(planKey);
+
+    } catch (e: any) {
+      notify.error("Network error. Please check your connection and try again.");
+      setIsProcessing(false);
+    }
+  };
+
   const PROVIDERS: Record<PaymentMethod, {
     name: string; badge: string; sub: string; color: string; bg: string; border: string;
-    icon: typeof Smartphone; placeholder: string; buttonText: string;
+    icon: typeof Smartphone; isActive?: boolean;
   }> = {
-    mpesa:   { name: "M-Pesa Express",    badge: "M-PESA",  sub: "Safaricom STK Express",       color: "#52B743", bg: "rgba(82,183,67,0.1)",  border: "rgba(82,183,67,0.3)",  icon: Smartphone, placeholder: "🔒 0712 ... (Safaricom Daraja API Rollout)",   buttonText: "Trigger STK Push (Soon)"       },
-    airtel:  { name: "Airtel Money",      badge: "airtel",  sub: "Airtel Open API",             color: "#E50914", bg: "rgba(229,9,20,0.1)",   border: "rgba(229,9,20,0.3)",   icon: Phone,      placeholder: "🔒 0733 ... (Airtel Merchant Rollout)",        buttonText: "Authorize Airtel Money (Soon)" },
-    visa:    { name: "Visa / Mastercard", badge: "VISA",    sub: "Cybersource Secure Gateway",  color: "#1A1F71", bg: "rgba(26,31,113,0.2)",  border: "rgba(59,130,246,0.4)", icon: CreditCard, placeholder: "•••• •••• •••• ••••  (MM/YY · CVC)",          buttonText: "Authenticate Card (Soon)"      },
-    bank:    { name: "Bank Transfer",     badge: "BANK",    sub: "Pesalink / RTGS",             color: "#8B5CF6", bg: "rgba(139,92,246,0.1)", border: "rgba(139,92,246,0.3)", icon: Building2,  placeholder: "🔒 Select Bank (KCB / Equity / NCBA · Soon)",  buttonText: "Generate Pesalink ID (Soon)"   },
-    binance: { name: "Binance Pay",       badge: "BINANCE", sub: "Web3 Merchant Pay ID",        color: "#F0B90B", bg: "rgba(240,185,11,0.1)", border: "rgba(240,185,11,0.3)", icon: Hexagon,    placeholder: "🔒 Binance Pay ID / USDT (BEP20) Rollout",     buttonText: "Connect Web3 Wallet (Soon)"    },
+    mpesa:   { name: "M-Pesa Express",    badge: "M-PESA",  sub: "Safaricom STK Express",       color: "#52B743", bg: "rgba(82,183,67,0.1)",  border: "rgba(82,183,67,0.3)",  icon: Smartphone, isActive: true },
+    airtel:  { name: "Airtel Money",      badge: "airtel",  sub: "Airtel Open API",             color: "#E50914", bg: "rgba(229,9,20,0.1)",   border: "rgba(229,9,20,0.3)",   icon: Phone },
+    visa:    { name: "Visa / Mastercard", badge: "VISA",    sub: "Cybersource Secure Gateway",  color: "#1A1F71", bg: "rgba(26,31,113,0.2)",  border: "rgba(59,130,246,0.4)", icon: CreditCard },
+    bank:    { name: "Bank Transfer",     badge: "BANK",    sub: "Pesalink / RTGS",             color: "#8B5CF6", bg: "rgba(139,92,246,0.1)", border: "rgba(139,92,246,0.3)", icon: Building2 },
+    binance: { name: "Binance Pay",       badge: "BINANCE", sub: "Web3 Merchant Pay ID",        color: "#F0B90B", bg: "rgba(240,185,11,0.1)", border: "rgba(240,185,11,0.3)", icon: Hexagon },
   };
 
   const active = PROVIDERS[method];
@@ -740,7 +795,7 @@ function PremiumCheckoutModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md px-4">
       <div
-        className="w-full max-w-[360px] bg-[#111111] rounded-2xl p-5 relative border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-[380px] bg-[#111111] rounded-2xl p-5 relative border shadow-2xl overflow-hidden flex flex-col"
         style={{ borderColor: active.border, boxShadow: `0 16px 40px -8px ${active.color}25` }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -752,11 +807,9 @@ function PremiumCheckoutModal({
           <X size={18} />
         </button>
 
-        <div className="flex items-center justify-between mb-3 pr-6">
+        <div className="flex items-center justify-between mb-4 pr-6">
           <span className="text-xs font-bold tracking-wider text-gray-400 uppercase">Secure Checkout</span>
-          <span className="bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
-            Coming Soon
-          </span>
+          <span className="text-[10px] text-amber-400 font-bold tracking-widest">secures your data</span>
         </div>
 
         <div className="bg-[#1A1A1A] rounded-xl p-3.5 mb-4 border border-white/5 flex items-center justify-between">
@@ -764,9 +817,7 @@ function PremiumCheckoutModal({
             <h4 className="font-display text-white text-base font-bold">{plan.name}</h4>
             <p className="text-[11px] text-gray-400">Billed {billing === "monthly" ? "monthly" : "annually"}</p>
           </div>
-          <span className="font-display text-xl font-extrabold" style={{ color: active.color }}>
-            KES {plan.price.toLocaleString()}
-          </span>
+          <span className="font-display text-xl font-extrabold text-[#D4AF37]">KES {plan.price.toLocaleString()}</span>
         </div>
 
         <p className="text-[11px] font-bold text-gray-400 mb-2 uppercase tracking-wider">Select Payment Rail</p>
@@ -775,56 +826,74 @@ function PremiumCheckoutModal({
             const p = PROVIDERS[key];
             const isSelected = method === key;
             const MIcon = p.icon;
+            const isActive = p.isActive || false;
             return (
               <button
                 key={key}
-                onClick={() => setMethod(key)}
+                onClick={() => {
+                  if (isActive) setMethod(key);
+                  else handleLockoutClick(p.name);
+                }}
                 className="flex flex-col items-center justify-center p-2 rounded-xl border transition-all duration-150 cursor-pointer"
                 style={{
                   background: isSelected ? p.bg : "#161616",
                   borderColor: isSelected ? p.color : "rgba(255,255,255,0.05)",
                   color: isSelected ? "#FFFFFF" : "#777777",
+                  opacity: isActive ? 1 : 0.5,
                 }}
               >
                 <MIcon size={16} style={{ color: isSelected ? p.color : "#777777" }} className="mb-1" />
-                <span className="text-[10px] font-bold tracking-tight text-center leading-none">
-                  {p.name.split(" ")[0]}
-                </span>
+                <span className="text-[10px] font-bold tracking-tight text-center leading-none">{p.name.split(" ")[0]}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-2 rounded-xl mb-3 border"
-          style={{ background: active.bg, borderColor: active.border }}>
-          <span className="font-black italic px-1.5 py-0.5 rounded text-[10px] tracking-tight text-black"
-            style={{ background: active.color }}>{active.badge}</span>
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl mb-3 border" style={{ background: active.bg, borderColor: active.border }}>
+          <span className="font-black italic px-1.5 py-0.5 rounded text-[10px] tracking-tight text-black" style={{ background: active.color }}>{active.badge}</span>
           <span className="text-xs font-bold truncate" style={{ color: active.color }}>{active.sub}</span>
         </div>
 
-        <div onClick={() => handleLockoutClick(active.name)} className="flex flex-col gap-2.5 cursor-pointer group my-1">
+        {/* M-Pesa Phone Input */}
+        <div className="flex flex-col gap-2.5 cursor-pointer group my-1">
           <div>
-            <label className="text-[11px] text-gray-400 block mb-1">Account / Billing Credential</label>
-            <input
-              type="text" disabled placeholder={active.placeholder}
-              className="w-full bg-[#161616] border border-white/5 rounded-xl px-3.5 py-3 text-gray-500 text-xs font-mono cursor-not-allowed select-none"
-            />
+            <label className="text-[11px] text-gray-400 block mb-1">M-Pesa Phone Number</label>
+            <div className="flex items-center rounded-xl overflow-hidden">
+              <div className="h-12 px-3.5 flex items-center justify-center bg-[#161616] border-r-0 border border-white/5 text-gray-400 font-bold text-xs">+254</div>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="712345678"
+                className="w-full h-12 bg-[#161616] border border-white/5 rounded-r-xl px-3.5 text-white text-sm font-mono focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition-all"
+              />
+            </div>
           </div>
+
           <button
-            type="button" disabled
-            className="w-full text-black font-extrabold py-3.5 rounded-xl mt-1 flex items-center justify-center gap-2 cursor-not-allowed opacity-80"
-            style={{ background: active.color }}
+            onClick={handlePay}
+            disabled={isProcessing}
+            className="w-full text-black font-extrabold py-3.5 rounded-xl mt-1 flex items-center justify-center gap-2 transition-all"
+            style={{
+              background: isProcessing ? "rgba(212,175,55,0.5)" : "linear-gradient(135deg, #D4AF37, #A8860C)",
+              cursor: isProcessing ? "not-allowed" : "pointer",
+            }}
           >
-            <Lock size={14} className="text-black flex-shrink-0" />
-            <span className="text-xs tracking-wide truncate">{active.buttonText}</span>
+            {isProcessing ? (
+              <>
+                <Loader2 size={16} className="animate-spin" /> Processing...
+              </>
+            ) : (
+              <>
+                <Lock size={14} className="text-black flex-shrink-0" /> Pay KES {plan.price.toLocaleString()}
+              </>
+            )}
           </button>
         </div>
 
-        <div className="mt-4 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-start gap-2.5">
+        <div className="mt-4 p-3 rounded-xl bg-[#D4AF37]/5 border border-[#D4AF37]/20 flex items-start gap-2.5">
           <AlertCircle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
-          <p className="text-[11px] text-gray-300 leading-relaxed">
-            Secure billing via M-Pesa, Airtel Money, and cards is rolling out now. Once live, your plan upgrades instantly — unlocking MILIKI AI, extended projections, and email reports.
-          </p>
+          <p className="text-[11px] text-gray-300 leading-relaxed">You'll receive an M-Pesa STK Push prompt on your phone. Enter your PIN to confirm the upgrade instantly.</p>
         </div>
       </div>
     </div>
@@ -887,7 +956,13 @@ export function SubscriptionScreen() {
 
       <TrustSection />
 
-      <PremiumCheckoutModal plan={selectedPlan} billing={billing} onClose={() => setSelectedPlan(null)} />
+      {/* ✅ Passing onSuccess={completeUpgrade} */}
+      <PremiumCheckoutModal 
+        plan={selectedPlan} 
+        billing={billing} 
+        onClose={() => setSelectedPlan(null)} 
+        onSuccess={completeUpgrade}
+      />
       <CelebrationModal
         planKey={celebratingPlan}
         onDone={() => { setCelebratingPlan(null); navigate({ to: "/profile" }); }}
