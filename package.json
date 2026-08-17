@@ -1,6 +1,7 @@
 {
   "name": "miliki-wealth-guard",
   "private": true,
+  "sideEffects": false,
   "type": "module",
   "scripts": {
     "dev": "vite dev",
