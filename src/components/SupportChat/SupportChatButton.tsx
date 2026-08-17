@@ -53,13 +53,11 @@ const HIDDEN_ROUTES = ['/miliki-ai', '/mali']
 
 // ═══════════════════════════════════════════════════════════════════
 export function SupportChatButton() {
+  // ✅ Step 1: ALL hooks must be declared unconditionally at the absolute top
   const theme    = useTheme()
   const router   = useRouter()
   const location = useLocation()
   const { user } = useAuth()
-
-  if (!user) return null
-  const isDay    = theme.mode === 'day'
 
   const [open,    setOpen]    = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -73,7 +71,6 @@ export function SupportChatButton() {
 
   // ── Hide FAB on chat-heavy screens ──────────────────────────────
   const hidden = HIDDEN_ROUTES.some(r => location.pathname.startsWith(r))
-  if (hidden) return null
 
   // ── On mount / open: fetch or create support_chat row ───────────
   useEffect(() => {
@@ -143,6 +140,12 @@ export function SupportChatButton() {
       setTimeout(() => inputRef.current?.focus(), 100)
     }
   }, [open, initialising])
+
+  // ✅ Step 2: Now it is completely safe to early-return
+  if (!user) return null
+  if (hidden) return null
+
+  const isDay    = theme.mode === 'day'
 
   // ── Send a message ───────────────────────────────────────────────
   async function sendMessage(text: string) {
