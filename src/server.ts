@@ -3,7 +3,6 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { createClient } from '@supabase/supabase-js';
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -37,122 +36,117 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+// ── Supabase Edge Function URLs ────────────────────────────────
+const SUPABASE_FUNCTIONS_URL = "https://bqeffpcdryvdurfzkjyu.supabase.co/functions/v1";
+
 export default {
   async fetch(request: Request, env: any, ctx: any) {
     const url = new URL(request.url);
 
-    // ✅ Webhook Handler (SmartPay calls this after successful M-Pesa transaction)
-    if (url.pathname === "/api/payments/webhook" && request.method === "POST") {
-      try {
-        const body = await request.json();
-        console.log("[Webhook] Received:", JSON.stringify(body));
-
-        if (body.success !== true) {
-          return new Response(JSON.stringify({ received: true, action: "ignored_failure" }), { status: 200 });
-        }
-
-        const phone = body.phone; // Must be "2547XXXXXXXX"
-        const amount = body.amount;
-
-        if (!phone || !amount) {
-          console.error("[Webhook] Missing phone or amount");
-          return new Response(JSON.stringify({ error: "Missing fields" }), { status: 400 });
-        }
-
-        const MONTHLY_PRICES = { wealth_builder: 249, financial_free: 499 };
-        const ANNUAL_PRICES  = { wealth_builder: 2490, financial_free: 4990 };
-        let planKey: string | null = null;
-
-        if (amount === MONTHLY_PRICES.wealth_builder || amount === ANNUAL_PRICES.wealth_builder) planKey = "wealth_builder";
-        else if (amount === MONTHLY_PRICES.financial_free || amount === ANNUAL_PRICES.financial_free) planKey = "financial_free";
-
-        if (!planKey) {
-          console.error(`[Webhook] Invalid amount: KES ${amount}`);
-          return new Response(JSON.stringify({ error: "Invalid amount" }), { status: 400 });
-        }
-
-        // ✅ Update Supabase using the Service Role Key
-        const supabaseAdmin = createClient(
-          env.SUPABASE_URL,
-          env.SUPABASE_SERVICE_ROLE_KEY,
-          { auth: { persistSession: false } }
-        );
-
-        const { error: updateError } = await supabaseAdmin
-          .from('profiles')
-          .update({ plan: planKey })
-          .eq('phone', phone);
-
-        if (updateError) {
-          console.error("[Webhook] Supabase update error:", updateError);
-          throw new Error("Supabase update failed");
-        }
-
-        console.log(`[Webhook] ✅ Successfully upgraded user ${phone} to ${planKey}!`);
-        return new Response(JSON.stringify({ success: true, message: "Plan upgraded" }), { status: 200 });
-
-      } catch (error) {
-        console.error("[Webhook] Error processing payment:", error);
-        return new Response(JSON.stringify({ success: false, message: "Internal Server Error" }), { status: 500 });
-      }
-    }
-
-    // ✅ Serve static assets
+    // ── Serve static assets ──────────────────────────────────────
     if (url.pathname.startsWith("/assets/")) {
       return env.ASSETS.fetch(request);
     }
 
-    // ✅ Initiate Payment Proxy (FIXED with LOGGING)
+    // ── Proxy: Initiate Payment → Supabase Edge Function ─────────
+    // The frontend calls /api/payments/initiate (relative URL).
+    // We forward the full request to the Supabase Edge Function,
+    // passing the Authorization header through so JWT verification works.
     if (url.pathname === "/api/payments/initiate" && request.method === "POST") {
       try {
-        const body = await request.json();
-        const { phone, plan, billing } = body;
+        const authHeader = request.headers.get("Authorization") ?? "";
+        const body       = await request.text();
 
-        let cleaned = phone.replace(/[^0-9]/g, "");
-        if (cleaned.startsWith("0")) cleaned = "254" + cleaned.slice(1);
-        else if (cleaned.startsWith("7")) cleaned = "254" + cleaned;
-
-        let amount = 0;
-        if (billing === "monthly") amount = MONTHLY_PRICES[plan as keyof typeof MONTHLY_PRICES] || 0;
-        else amount = ANNUAL_PRICES[plan as keyof typeof ANNUAL_PRICES] || 0;
-
-        if (amount === 0) return new Response(JSON.stringify({ success: false, message: "Invalid plan" }), { status: 400 });
-
-        const ref = `MK-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-        const payload = { phone: cleaned, amount, ref, desc: `MILIKI ${plan}` };
-
-        const smartPayRes = await fetch("https://api.smartpaypesa.com/v1/stk/push", {
+        const upstreamRes = await fetch(`${SUPABASE_FUNCTIONS_URL}/initiate-payment`, {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${env.SMARTPAY_API_KEY}`,
+            "Content-Type":  "application/json",
+            "Authorization": authHeader,
+            "apikey":        env.VITE_SUPABASE_ANON_KEY ?? "",
           },
-          body: JSON.stringify(payload),
+          body,
         });
 
-        const jsonData = await smartPayRes.json();
+        const responseBody = await upstreamRes.text();
 
-        // 🟢 CRITICAL: Log the exact error from SmartPay to Cloudflare console
-        if (!jsonData.success) {
-          console.error("🛑 SmartPay Error Details:", JSON.stringify(jsonData));
-        } else {
-          console.log("✅ SmartPay STK Push initiated:", ref);
-        }
+        console.log(
+          upstreamRes.ok
+            ? `[initiate-payment proxy] ✅ ${upstreamRes.status}`
+            : `[initiate-payment proxy] 🛑 ${upstreamRes.status}: ${responseBody}`,
+        );
 
-        return new Response(JSON.stringify(jsonData), {
-          status: smartPayRes.status,
+        return new Response(responseBody, {
+          status:  upstreamRes.status,
           headers: { "Content-Type": "application/json" },
         });
 
       } catch (error) {
-        console.error("Payment Init Error:", error);
-        return new Response(JSON.stringify({ success: false, message: "Internal server error" }), { status: 500 });
+        console.error("[initiate-payment proxy] Unexpected error:", error);
+        return new Response(
+          JSON.stringify({ success: false, message: "Payment gateway unreachable" }),
+          { status: 502, headers: { "Content-Type": "application/json" } },
+        );
       }
     }
 
-    // ✅ Run the SSR handler
+    // ── Proxy: SmartPay Webhook → Supabase Edge Function ─────────
+    // SmartPay calls /api/payments/webhook on your Cloudflare domain.
+    // We forward it to the Supabase Edge Function which handles the
+    // DB update. The Edge Function has verify_jwt=false so no token needed.
+    if (url.pathname === "/api/payments/webhook" && request.method === "POST") {
+      try {
+        const body = await request.text();
+
+        console.log("[webhook proxy] Forwarding SmartPay callback to Supabase Edge Function");
+
+        const upstreamRes = await fetch(`${SUPABASE_FUNCTIONS_URL}/smartpay-webhook`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey":       env.VITE_SUPABASE_ANON_KEY ?? "",
+          },
+          body,
+        });
+
+        const responseBody = await upstreamRes.text();
+
+        console.log(
+          upstreamRes.ok
+            ? `[webhook proxy] ✅ ${upstreamRes.status}: ${responseBody}`
+            : `[webhook proxy] 🛑 ${upstreamRes.status}: ${responseBody}`,
+        );
+
+        // Always return 200 to SmartPay — they retry on non-200
+        return new Response(responseBody, {
+          status:  200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      } catch (error) {
+        console.error("[webhook proxy] Unexpected error:", error);
+        // Still return 200 to prevent SmartPay from retrying endlessly
+        return new Response(
+          JSON.stringify({ received: true, error: "forwarding_failed" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+    }
+
+    // ── OPTIONS preflight (CORS for local dev / mobile WebView) ──
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin":  "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey",
+        },
+      });
+    }
+
+    // ── SSR handler ───────────────────────────────────────────────
     try {
-      const handler = await getServerEntry();
+      const handler  = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
