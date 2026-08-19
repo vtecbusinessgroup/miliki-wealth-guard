@@ -75,8 +75,8 @@ const C = {
   headerBg:       '#070500',
   inputBg:        '#1A1508',
   menuBg:         '#0E0B05',
-  bubbleBot:      '#111B2E',
-  bubbleBotBdr:   'rgba(70,110,200,0.2)',
+  bubbleBot:      'rgba(14,20,38,0.82)',
+  bubbleBotBdr:   'rgba(70,110,200,0.25)',
   white:          '#F5F3EE',
   muted:          'rgba(245,243,238,0.42)',
   mutedMid:       'rgba(245,243,238,0.26)',
@@ -260,42 +260,51 @@ const GLOBAL_CSS = `
 .mk-avatar-pulse{animation:mk-avatar-pulse 2.5s ease-in-out infinite}
 .mk-badge{animation:mk-badge-glow 2s ease-in-out infinite}
 
-/* Premium animated feed background */
-.mk-feed-wrap{position:relative;flex:1;min-height:0;overflow:hidden}
+/* ── Premium Night Background feed ── */
+.mk-feed-wrap{
+  position:relative;flex:1;min-height:0;overflow:hidden;
+  /* Night background image */
+  background-image:url('/miliki-night-bg.jpg');
+  background-size:cover;
+  background-position:center top;
+  background-repeat:no-repeat;
+}
 
-/* Diagonal grid overlay */
+/* Dark overlay so chat bubbles remain readable */
 .mk-feed-wrap::before{
   content:'';
   position:absolute;inset:0;
-  background-image:
-    linear-gradient(45deg,  rgba(212,175,55,.04) 1px,transparent 1px),
-    linear-gradient(-45deg, rgba(212,175,55,.04) 1px,transparent 1px);
-  background-size:30px 30px;
-  animation:mk-grid-shimmer 6s ease-in-out infinite;
+  background:linear-gradient(
+    180deg,
+    rgba(7,5,0,.78) 0%,
+    rgba(10,8,2,.72) 40%,
+    rgba(12,10,4,.80) 100%
+  );
   pointer-events:none;z-index:0;
 }
-/* Scan line sweep */
+
+/* Gold scan line sweep for high-tech feel */
 .mk-feed-wrap::after{
   content:'';
-  position:absolute;left:0;right:0;height:2px;
-  background:linear-gradient(90deg,transparent,rgba(212,175,55,.16),transparent);
-  animation:mk-scan 9s linear infinite;
+  position:absolute;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,rgba(212,175,55,.22) 35%,rgba(212,175,55,.38) 50%,rgba(212,175,55,.22) 65%,transparent 100%);
+  animation:mk-scan 10s linear infinite;
   pointer-events:none;z-index:1;
 }
 
-/* Floating orbs */
-.mk-orb{position:absolute;border-radius:50%;filter:blur(38px);pointer-events:none;z-index:0}
-.mk-orb-1{width:160px;height:160px;top:8%;left:-40px;
-  background:radial-gradient(circle,rgba(212,175,55,.08) 0%,transparent 70%);
+/* Floating accent orbs — more vivid now they sit over the photo */
+.mk-orb{position:absolute;border-radius:50%;filter:blur(42px);pointer-events:none;z-index:0}
+.mk-orb-1{width:180px;height:180px;top:5%;left:-50px;
+  background:radial-gradient(circle,rgba(212,175,55,.11) 0%,transparent 70%);
   animation:mk-orb-1 13s ease-in-out infinite}
-.mk-orb-2{width:200px;height:200px;top:42%;right:-55px;
-  background:radial-gradient(circle,rgba(16,185,129,.05) 0%,transparent 70%);
+.mk-orb-2{width:220px;height:220px;top:45%;right:-60px;
+  background:radial-gradient(circle,rgba(16,185,129,.07) 0%,transparent 70%);
   animation:mk-orb-2 16s ease-in-out infinite}
-.mk-orb-3{width:110px;height:110px;bottom:12%;left:22%;
-  background:radial-gradient(circle,rgba(212,175,55,.06) 0%,transparent 70%);
+.mk-orb-3{width:120px;height:120px;bottom:10%;left:20%;
+  background:radial-gradient(circle,rgba(212,175,55,.08) 0%,transparent 70%);
   animation:mk-orb-3 11s ease-in-out infinite}
 
-/* Feed scroll area sits above orbs */
+/* Feed scroll sits above overlays */
 .mk-feed-scroll{position:relative;z-index:2;height:100%;overflow-y:auto}
 
 /* Context bar */
@@ -389,9 +398,8 @@ function KenyaFlag() {
   )
 }
 
-// ── MW Shield Avatar ──────────────────────────────────────────────────────
+// ── Miliki Logo Avatar ────────────────────────────────────────────────────
 function MilikiAvatar({ size=36, glow=false }: { size?: number; glow?: boolean }) {
-  const inner = size * 0.72
   return (
     <div className={glow?'mk-avatar-pulse':''} style={{
       width:size,height:size,borderRadius:'50%',
@@ -403,19 +411,11 @@ function MilikiAvatar({ size=36, glow=false }: { size?: number; glow?: boolean }
         background:'radial-gradient(circle at 35% 30%,#2A2010 0%,#0E0B04 100%)',
         display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',
       }}>
-        <svg width={inner} height={inner} viewBox="0 0 36 36" fill="none">
-          <path d="M18 3L4 9V20C4 27.5 11 33 18 35C25 33 32 27.5 32 20V9L18 3Z"
-            fill="url(#avG)" opacity=".9"/>
-          <text x="18" y="24" textAnchor="middle" fontFamily="Georgia,serif"
-            fontWeight="700" fontSize="13" fill="#0A0800" letterSpacing="-0.5">MW</text>
-          <defs>
-            <linearGradient id="avG" x1="4" y1="3" x2="32" y2="35" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#D4AF37"/>
-              <stop offset=".5" stopColor="#E8C84A"/>
-              <stop offset="1" stopColor="#A8860C"/>
-            </linearGradient>
-          </defs>
-        </svg>
+        <img
+          src="/miliki-icon-512.png"
+          alt="MILIKI"
+          style={{width:'80%',height:'80%',objectFit:'contain'}}
+        />
       </div>
     </div>
   )
@@ -725,10 +725,52 @@ export function SupportChatButton() {
     })
     a.click(); setMenuOpen(false)
   }
-  function emailChat(){
-    const b=encodeURIComponent(messages.map(m=>`[${m.role.toUpperCase()}] ${m.content}`).join('\n\n'))
-    window.open(`mailto:${SUPPORT_EMAIL}?subject=MILIKI Chat Export&body=${b}`)
+  async function emailChat(){
     setMenuOpen(false)
+    // Build plain-text transcript
+    const transcript = messages
+      .map(m=>`[${m.role==='user'?'You':'MILIKI Assistant'}]\n${m.content}`)
+      .join('\n\n---\n\n')
+
+    try {
+      const {data:sd} = await supabase.auth.getSession()
+      const token = sd.session?.access_token
+      if (!token) throw new Error('No session')
+
+      // Send via Supabase edge function — automatically uses the user's registered email
+      const res = await fetch('/api/support/email-chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          to: userEmail,                // user's account email (auto-fetched)
+          cc: ['reports@vtecgroup.co.ke', 'info@vtecgroup.co.ke'],
+          subject: `MILIKI Chat Export — ${new Date().toLocaleDateString('en-KE',{day:'2-digit',month:'short',year:'numeric'})}`,
+          transcript,
+          user_name: liveCtx?.profile.full_name ?? userEmail,
+        }),
+      })
+
+      if (!res.ok) throw new Error(`Email API ${res.status}`)
+
+      // Inject a confirmation message into the chat
+      setMessages(prev=>[...prev,{
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: language==='sw'
+          ? `✅ Mazungumzo yametumwa kwa barua pepe yako (${userEmail}). Angalia kisanduku chako cha barua pepe.`
+          : `✅ Chat transcript sent to your inbox (${userEmail}). Check your email shortly.`,
+        suggested_actions: [],
+        timestamp: new Date(),
+      }])
+    } catch (err) {
+      console.error('[MILIKI] Email chat failed:', err)
+      // Graceful fallback — open mailto only if the API call failed
+      const b = encodeURIComponent(messages.map(m=>`[${m.role.toUpperCase()}] ${m.content}`).join('\n\n'))
+      window.open(`mailto:${SUPPORT_EMAIL}?subject=MILIKI Chat Export&body=${b}`)
+    }
   }
   function clearConversation(){setMessages([]);setMenuOpen(false)}
 
@@ -770,11 +812,11 @@ export function SupportChatButton() {
         >
           <div className="mk-panel" style={{
             width:'100%',maxHeight:'93vh',
-            background:`linear-gradient(180deg,${C.headerBg} 0%,${C.panelBg} 6%,${C.panelBg} 100%)`,
+            background:`linear-gradient(180deg,rgba(7,5,0,.97) 0%,rgba(12,10,4,.96) 6%,rgba(12,10,4,.96) 100%)`,
             borderRadius:'24px 24px 0 0',
             border:`1px solid ${C.goldBorder}`,borderBottom:'none',
             display:'flex',flexDirection:'column',overflow:'hidden',
-            boxShadow:`0 -20px 70px rgba(0,0,0,.65),inset 0 1px 0 rgba(212,175,55,.13)`,
+            boxShadow:`0 -24px 80px rgba(0,0,0,.75),inset 0 1px 0 rgba(212,175,55,.18)`,
           }}>
 
             {/* ─── HEADER ─── */}
@@ -904,7 +946,7 @@ export function SupportChatButton() {
               <div ref={scrollRef} className="mk-feed-scroll mk-scroll"
                 style={{
                   padding:'14px 14px',display:'flex',flexDirection:'column',gap:10,
-                  background:`linear-gradient(180deg,${C.panelMid} 0%,${C.panelBg} 100%)`,
+                  background:'transparent',
                 }}>
 
                 {/* Timestamp */}
@@ -994,10 +1036,11 @@ export function SupportChatButton() {
                         boxShadow:'0 2px 12px rgba(212,175,55,.25)',
                       }:{
                         background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
+                        backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',
                         color:C.white,borderRadius:'3px 16px 16px 16px',
                         padding:'11px 14px',fontSize:13.5,lineHeight:1.68,
                         wordBreak:'break-word',fontFamily:'Inter,sans-serif',
-                        boxShadow:'0 2px 16px rgba(0,0,0,.35)',
+                        boxShadow:'0 4px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04)',
                       }}>
                         {msg.content}
                         {msg.escalated&&msg.escalateMailto&&(
@@ -1034,6 +1077,7 @@ export function SupportChatButton() {
                   <div className="mk-msg" style={{display:'flex',alignItems:'flex-end',gap:8}}>
                     <MilikiAvatar size={28}/>
                     <div style={{background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
+                      backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',
                       borderRadius:'3px 16px 16px 16px',
                       padding:'12px 16px',display:'flex',alignItems:'center',gap:5}}>
                       <span className="mk-dot" style={{background:C.gold}}/>
