@@ -279,6 +279,57 @@ function SecureBadge() {
 }
 
 /* ─────────────────────────────────────────────
+   INLINE FIELD ERROR
+───────────────────────────────────────────── */
+function FieldError({ message }: { message: string }) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", gap: 5,
+      marginTop: -6, paddingLeft: 2,
+    }}>
+      <span style={{
+        fontFamily: "Inter, sans-serif", fontSize: 11,
+        color: "#EF4444", fontWeight: 600, lineHeight: 1.4,
+      }}>
+        ⚠ {message}
+      </span>
+    </div>
+  );
+}
+
+// ── Kenyan phone utilities ────────────────────────────────────────────────────
+// Supports both 07XX (Safaricom/Airtel/Telkom/Equitel) and
+//              01XX (Safaricom home, Airtel) series.
+// Returns E.164 "+254XXXXXXXXX" or null if the number is not valid Kenyan.
+
+function normalisePhone(raw: string): string | null {
+  if (!raw) return null;
+  // Strip everything except digits and a possible leading +
+  let cleaned = raw.replace(/[^0-9+]/g, "");
+
+  // Already +254 E.164
+  if (/^\+254[71][0-9]{8}$/.test(cleaned)) return cleaned;
+
+  // 254XXXXXXXXX (no +)
+  if (/^254[71][0-9]{8}$/.test(cleaned)) return "+" + cleaned;
+
+  // Local 10-digit: 07XXXXXXXX or 01XXXXXXXX
+  if (/^0[71][0-9]{8}$/.test(cleaned)) return "+254" + cleaned.slice(1);
+
+  // 9-digit starting with 7 or 1 (user omitted leading 0)
+  if (/^[71][0-9]{8}$/.test(cleaned)) return "+254" + cleaned;
+
+  return null; // not a valid Kenyan number
+}
+
+function isValidKenyanPhone(raw: string): boolean {
+  return normalisePhone(raw) !== null;
+}
+
+// Human-readable hint shown under the phone field
+const PHONE_HINT = "Kenyan number: 07XX XXX XXX or 01XX XXX XXX";
+
+/* ─────────────────────────────────────────────
    SIGN UP FORM
 ───────────────────────────────────────────── */
 function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
@@ -292,62 +343,229 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const [confirm, setConfirm]   = useState("");
   const [loading, setLoading]   = useState(false);
   const [tried, setTried]       = useState(false);
-  const recordTerms = useRecordTermsAcceptance();
 
-  /* Solid white card in light; glass in night */
-  const cardStyle = makeCardStyle(isDay);
+  // ── Real-time duplicate state ──────────────────────────────
+  const [emailTaken, setEmailTaken]     = useState(false);
+  const [phoneTaken, setPhoneTaken]     = useState(false);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const [checkingPhone, setCheckingPhone] = useState(false);
+
+  const recordTerms = useRecordTermsAcceptance();
+  const cardStyle     = makeCardStyle(isDay);
   const dynGoldButton = makeGoldButton(isDay, theme);
 
+  // ── Debounced email availability check ───────────────────
+  const emailTimeout = useState<ReturnType<typeof setTimeout> | null>(null);
+  const handleEmailChange = (val: string) => {
+    setEmail(val);
+    setEmailTaken(false);
+    if (emailTimeout[0]) clearTimeout(emailTimeout[0]);
+    const trimmed = val.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return;
+    const t = setTimeout(async () => {
+      setCheckingEmail(true);
+      try {
+        const { data } = await supabase.rpc("check_identifier_availability", {
+          p_email: trimmed,
+          p_phone: null,
+        });
+        setEmailTaken(data?.email_taken === true);
+      } catch { /* silent */ }
+      finally { setCheckingEmail(false); }
+    }, 600);
+    emailTimeout[1](t);
+  };
+
+  // ── Phone state ───────────────────────────────────────────
+  const [phoneInvalid, setPhoneInvalid] = useState(false);
+
+  // ── Debounced phone availability check ───────────────────
+  const phoneTimeout = useState<ReturnType<typeof setTimeout> | null>(null);
+  const handlePhoneChange = (val: string) => {
+    setPhone(val);
+    setPhoneTaken(false);
+    setPhoneInvalid(false);
+    if (phoneTimeout[0]) clearTimeout(phoneTimeout[0]);
+
+    // Don't bother checking until something meaningful is typed
+    if (val.replace(/[^0-9]/g, "").length < 9) return;
+
+    const normalised = normalisePhone(val);
+    if (!normalised) {
+      // Show format error after a short pause so we're not annoying mid-type
+      const t = setTimeout(() => setPhoneInvalid(true), 800);
+      phoneTimeout[1](t);
+      return;
+    }
+
+    const t = setTimeout(async () => {
+      setCheckingPhone(true);
+      try {
+        const { data } = await supabase.rpc("check_identifier_availability", {
+          p_email: null,
+          p_phone: normalised,
+        });
+        setPhoneTaken(data?.phone_taken === true);
+        setPhoneInvalid(data?.phone_invalid === true);
+      } catch { /* silent */ }
+      finally { setCheckingPhone(false); }
+    }, 600);
+    phoneTimeout[1](t);
+  };
+
+  // ── Submit ────────────────────────────────────────────────
   const submit = async () => {
     setTried(true);
-    if (!fullName.trim())    return notify.warning("Enter your full name");
-    if (!email.trim())       return notify.warning("Enter your email");
-    if (password.length < 8) return notify.warning("Password must be at least 8 characters");
-    if (password !== confirm) return notify.warning("Passwords don't match");
+    if (!fullName.trim())       return notify.warning("Enter your full name");
+    if (!email.trim())          return notify.warning("Enter your email address");
+    if (emailTaken)             return notify.warning("This email is already registered. Sign in instead.");
+    if (phone && phoneInvalid)  return notify.warning("Enter a valid Kenyan number — 07XX or 01XX format.");
+    if (phone && phoneTaken)    return notify.warning("This phone number is already registered.");
+    if (password.length < 8)    return notify.warning("Password must be at least 8 characters");
+    if (password !== confirm)   return notify.warning("Passwords don't match");
+
     setLoading(true);
     try {
+      // ── Final server-side availability check before signup ──
+      const { data: availability } = await supabase.rpc("check_identifier_availability", {
+        p_email: email.trim(),
+        p_phone: phone ? normalisePhone(phone) : null,   // null if empty or invalid — RPC handles it
+      });
+
+      if (availability?.email_taken) {
+        setEmailTaken(true);
+        notify.warning("This email is already registered. Please sign in.");
+        setLoading(false);
+        return;
+      }
+      if (availability?.phone_invalid) {
+        setPhoneInvalid(true);
+        notify.warning("Enter a valid Kenyan number — 07XX or 01XX format.");
+        setLoading(false);
+        return;
+      }
+      if (availability?.phone_taken) {
+        setPhoneTaken(true);
+        notify.warning("This phone number is already linked to another account.");
+        setLoading(false);
+        return;
+      }
+
+      // ── Normalise phone before storing ────────────────────
+      const normalisedPhone = phone ? normalisePhone(phone) : null;
+
+      // ── Supabase Auth signup ───────────────────────────────
       const { error } = await supabase.auth.signUp({
-        email: email.trim(), password,
+        email: email.trim(),
+        password,
         options: {
           emailRedirectTo: `${window.location.origin}/home`,
-          data: { full_name: fullName.trim(), phone: phone.trim() },
+          data: {
+            full_name: fullName.trim(),
+            phone:     normalisedPhone ?? "",
+          },
         },
       });
-      if (error) throw error;
+
+      if (error) {
+        // Handle Supabase Auth-level duplicate (auth.users table)
+        if (
+          error.message?.toLowerCase().includes("already registered") ||
+          error.message?.toLowerCase().includes("user already exists")
+        ) {
+          setEmailTaken(true);
+          notify.warning("An account with this email already exists. Sign in instead.");
+          return;
+        }
+        throw error;
+      }
+
       recordTerms.mutate();
       onSubmitted(email.trim(), fullName.trim());
+
     } catch (e: any) {
-      notify.warning(e.message ?? "Could not create account");
+      notify.warning(e.message ?? "Could not create account. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const isBlocked = loading || emailTaken || phoneTaken || phoneInvalid;
+
   return (
     <div style={cardStyle}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+
+        {/* Full Name */}
         <IconInput icon={<User size={16} />} label="Full Name"
           placeholder="e.g. John Doe" value={fullName} onChange={setFullName}
           invalid={tried && !fullName.trim()} />
-        <IconInput icon={<Mail size={16} />} label="Email" type="email"
-          placeholder="your@email.com" value={email} onChange={setEmail}
-          invalid={tried && !email.trim()} />
-        <IconInput icon={<Smartphone size={16} />} label="Phone" type="tel"
-          placeholder="+254 7XX XXX XXX" value={phone} onChange={setPhone} />
+
+        {/* Email + real-time feedback */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <div style={{ position: "relative" }}>
+            <IconInput icon={<Mail size={16} />} label="Email" type="email"
+              placeholder="your@email.com" value={email} onChange={handleEmailChange}
+              invalid={(tried && !email.trim()) || emailTaken} />
+            {checkingEmail && (
+              <span style={{
+                position: "absolute", right: 14, top: 38,
+                fontFamily: "Inter", fontSize: 10, color: theme.textMuted,
+              }}>checking…</span>
+            )}
+          </div>
+          {emailTaken && <FieldError message="Email already registered — sign in instead." />}
+        </div>
+
+        {/* Phone + real-time feedback */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <div style={{ position: "relative" }}>
+            <IconInput icon={<Smartphone size={16} />} label="Phone" type="tel"
+              placeholder="0712 345 678 or 0112 345 678"
+              value={phone} onChange={handlePhoneChange}
+              invalid={phoneTaken || phoneInvalid} />
+            {checkingPhone && (
+              <span style={{
+                position: "absolute", right: 14, top: 38,
+                fontFamily: "Inter", fontSize: 10, color: theme.textMuted,
+              }}>checking…</span>
+            )}
+          </div>
+          {/* Format hint — shown when field has content but no error */}
+          {phone && !phoneTaken && !phoneInvalid && !checkingPhone && (
+            <span style={{
+              fontFamily: "Inter", fontSize: 10, color: theme.textMuted,
+              paddingLeft: 2,
+            }}>
+              ✓ Accepts Safaricom (07XX) &amp; Airtel/Telkom (01XX)
+            </span>
+          )}
+          {phoneInvalid && <FieldError message="Invalid format. Use 07XX XXX XXX or 01XX XXX XXX." />}
+          {phoneTaken   && <FieldError message="Phone number already linked to another account." />}
+        </div>
+
+        {/* Passwords */}
         <PasswordField label="Password" placeholder="Min 8 characters"
           value={password} onChange={setPassword} invalid={tried && password.length < 8} />
         <PasswordField label="Confirm Password" placeholder="Re-enter password"
           value={confirm} onChange={setConfirm} invalid={tried && confirm !== password} />
+
+        {/* Submit */}
         <div style={{ marginTop: 4 }}>
           <button
-            onClick={submit} disabled={loading}
-            style={{ ...dynGoldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
-            onMouseEnter={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
-            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+            onClick={submit} disabled={isBlocked}
+            style={{
+              ...dynGoldButton,
+              opacity: isBlocked ? 0.6 : 1,
+              cursor: isBlocked ? "not-allowed" : "pointer",
+            }}
+            onMouseEnter={(e) => { if (!isBlocked) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
+            onMouseLeave={(e) => { if (!isBlocked) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
           >
             {loading ? "Creating account…" : "Create My Account"}
           </button>
         </div>
+
         <SecureBadge />
       </div>
     </div>
