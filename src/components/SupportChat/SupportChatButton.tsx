@@ -20,7 +20,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { useRouter, useLocation } from '@tanstack/react-router'
+import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
   X, Send, Mic, MoreVertical, Mail, Download,
   Trash2, Globe, ChevronRight, Clock, Headphones,
@@ -424,9 +424,15 @@ function MilikiAvatar({ size=36, glow=false }: { size?: number; glow?: boolean }
 // ═════════════════════════════════════════════════════════════════════════
 export function SupportChatButton() {
   // ✅ ALL hooks first — zero exceptions
-  const router   = useRouter()
-  const location = useLocation()
-  const { user } = useAuth()
+  const router      = useRouter()
+  // useRouterState is the correct reactive hook for components outside <Outlet />.
+  // useLocation can miss re-renders when the component is rendered in the root
+  // layout above the <Outlet />, which is exactly our case in __root.tsx.
+  const routerState = useRouterState()
+  const { user }    = useAuth()
+
+  // Derive current pathname from router state
+  const pathname = routerState.location.pathname
 
   const [open,         setOpen]         = useState(false)
   const [messages,     setMessages]     = useState<ChatMessage[]>([])
@@ -444,9 +450,11 @@ export function SupportChatButton() {
   const inputRef  = useRef<HTMLTextAreaElement>(null)
   const menuRef   = useRef<HTMLDivElement>(null)
 
-  // Strict profile-tab check
-  const isProfileTab = location.pathname === '/profile' ||
-                       location.pathname.startsWith('/profile/')
+  // Strict profile-tab allowlist.
+  // FAB only renders when the user is on /profile or a sub-path of it.
+  // All other tabs (/, /goals, /projector, /portfolio, /miliki-ai) → null.
+  const isProfileTab = pathname === '/profile' ||
+                       pathname.startsWith('/profile/')
 
   // ── Fetch live context — exact schema ────────────────────────────────
   const fetchLiveContext = useCallback(async () => {
@@ -1103,4 +1111,3 @@ export function SupportChatButton() {
     </>
   )
 }
-
