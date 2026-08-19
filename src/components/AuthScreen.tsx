@@ -521,7 +521,7 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           <div style={{ position: "relative" }}>
             <IconInput icon={<Smartphone size={16} />} label="Phone" type="tel"
-              placeholder="0712 345 678 or 0112 345 678"
+              placeholder="07XX XXX XXX  or  01XX XXX XXX"
               value={phone} onChange={handlePhoneChange}
               invalid={phoneTaken || phoneInvalid} />
             {checkingPhone && (
