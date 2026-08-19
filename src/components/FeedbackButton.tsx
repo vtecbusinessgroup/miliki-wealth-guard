@@ -21,8 +21,11 @@ const QUICK_PROMPTS = [
   "I found a bug.",
 ];
 
-// ─── Routes where the FAB hides (chat screens) ───────────────────
-const HIDDEN_ROUTES = ["/miliki-ai", "/mali"];
+// ─── FAB only visible on the /profile tab ────────────────────────
+// The component is mounted in the root layout (appears on every route),
+// so we use an ALLOWLIST — only render the FAB on /profile.
+// This is the fix for the icon appearing on Home, Goals, Projector, Portfolio.
+const ALLOWED_ROUTES = ["/profile"];
 
 // ─── Bounce-dot keyframes injected once ──────────────────────────
 const BOUNCE_CSS = `
@@ -150,8 +153,12 @@ export function FeedbackButton() {
   }, [open, booting]);
 
   // ✅ Step 3: Safe to early-return now
-  const hidden = HIDDEN_ROUTES.some(r => window.location.pathname.startsWith(r));
-  if (hidden) return null;
+  // ALLOWLIST: only show on /profile tab and its sub-paths.
+  // Returns null on every other tab (Home, Goals, Projector, Portfolio, MILIKI AI).
+  const onProfileTab = ALLOWED_ROUTES.some(r =>
+    window.location.pathname === r || window.location.pathname.startsWith(r + "/")
+  );
+  if (!onProfileTab) return null;
 
   // Send message
   async function send(text: string) {
