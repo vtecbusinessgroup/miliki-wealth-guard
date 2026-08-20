@@ -419,11 +419,16 @@ function KenyaFlag() {
 }
 
 // ── Miliki Logo Avatar ────────────────────────────────────────────────────
-function MilikiAvatar({ size=36, glow=false }: { size?: number; glow?: boolean }) {
+// `palette` is the theme-aware C object passed from inside SupportChatButton.
+// When used standalone (e.g. outside the component), falls back to night colours.
+function MilikiAvatar({
+  size=36, glow=false,
+  palette=C_NIGHT,
+}: { size?: number; glow?: boolean; palette?: ReturnType<typeof makeC> }) {
   return (
     <div className={glow?'mk-avatar-pulse':''} style={{
       width:size,height:size,borderRadius:'50%',
-      background:`linear-gradient(135deg,${C.gold},${C.goldDim})`,
+      background:`linear-gradient(135deg,${palette.gold},${palette.goldDim})`,
       padding:1.5,flexShrink:0,
     }}>
       <div style={{
@@ -850,7 +855,7 @@ export function SupportChatButton() {
               background:C.headerBg,borderBottom:`1px solid ${C.goldBorder}`,
               padding:'14px 16px',display:'flex',alignItems:'center',gap:12,flexShrink:0,
             }}>
-              <MilikiAvatar size={44} glow/>
+              <MilikiAvatar size={44} glow palette={C}/>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontFamily:'Inter,sans-serif',fontWeight:700,fontSize:15,
                   color:C.gold,letterSpacing:'.01em',lineHeight:1.15}}>
@@ -992,7 +997,7 @@ export function SupportChatButton() {
                   <>
                     <div style={{textAlign:'center',padding:'16px 16px 8px'}}>
                       <div style={{display:'flex',justifyContent:'center',marginBottom:14}}>
-                        <MilikiAvatar size={64} glow/>
+                        <MilikiAvatar size={64} glow palette={C}/>
                       </div>
                       <p style={{fontFamily:'Inter,sans-serif',fontWeight:700,fontSize:18,
                         color:C.white,margin:'0 0 6px',
@@ -1054,7 +1059,7 @@ export function SupportChatButton() {
                       display:'flex',alignItems:'flex-end',gap:8,maxWidth:'84%',
                       flexDirection:msg.role==='user'?'row-reverse':'row',
                     }}>
-                      {msg.role==='assistant'&&<MilikiAvatar size={28}/>}
+                      {msg.role==='assistant'&&<MilikiAvatar size={28} palette={C}/>}
 
                       <div style={msg.role==='user'?{
                         background:`linear-gradient(135deg,${C.gold},${C.goldDim})`,
@@ -1105,7 +1110,7 @@ export function SupportChatButton() {
 
                 {loading&&(
                   <div className="mk-msg" style={{display:'flex',alignItems:'flex-end',gap:8}}>
-                    <MilikiAvatar size={28}/>
+                    <MilikiAvatar size={28} palette={C}/>
                     <div style={{background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
                       backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',
                       borderRadius:'3px 16px 16px 16px',
