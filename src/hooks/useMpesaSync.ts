@@ -3,28 +3,28 @@
 // Hybrid M-Pesa sync hook.
 //
 // • Web  : reads the system clipboard via navigator.clipboard.readText()
-// • Native (Capacitor / React Native Play Store build):
-//     – calls window.MilikiNative.readMpesaSms() to trigger a native
-//       permission + background SMS scan
-//     – listens for the "onMpesaMessageReceived" CustomEvent emitted by
-//       the native bridge whenever a new M-Pesa SMS arrives
+// • Native (Capacitor Android build):
+//     – calls requestSmsPermissionForAutoSync() which logs the native state
+//       via Capacitor.isNativePlatform()
+//     – calls window.MilikiNative.readMpesaSms() to start background SMS scan
+//     – listens for the "onMpesaMessageReceived" CustomEvent emitted by the
+//       native bridge whenever a new M-Pesa SMS arrives
 //
 // Usage:
 //   const { parsedTxs, isNative, readClipboard, clearParsed } = useMpesaSync();
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { parseMpesaBlob, type ParsedTx } from "@/utils/mpesaParser";
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { parseMpesaBlob, type ParsedTx } from '@/utils/mpesaParser'
 
-// ── Native bridge type declaration ───────────────────────────────────────────
-// Extend the global Window interface so TypeScript is satisfied when we
-// reference window.MilikiNative elsewhere in the app too.
+// ── Native bridge type declaration ────────────────────────────────────────────
 declare global {
   interface Window {
     MilikiNative?: {
       /** Triggers SMS-read permission request + starts background listener. */
-      readMpesaSms?: () => Promise<void>;
-    };
+      readMpesaSms?: () => Promise<void>
+    }
   }
 }
 
@@ -32,114 +32,142 @@ declare global {
 interface MpesaMessageEvent extends CustomEvent {
   detail: {
     /** Raw SMS body string */
-    smsBody: string;
-  };
+    smsBody: string
+  }
+}
+
+// ── SMS permission helper ─────────────────────────────────────────────────────
+// On Android native the READ_SMS permission is declared in the Manifest and
+// granted at runtime by the OS prompt (triggered by MilikiNative.readMpesaSms).
+// On web we log the fallback state so the UI can branch appropriately.
+export async function requestSmsPermissionForAutoSync(): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    // Native layer handles READ_SMS via Manifest + runtime prompt inside the
+    // MilikiNative bridge.  Log confirmation so developers can trace the flow.
+    console.log(
+      '[useMpesaSync] Native platform detected. ' +
+      'Auto-sync is active — listening for M-Pesa SMS notifications.'
+    )
+  } else {
+    console.log(
+      '[useMpesaSync] Running in browser. ' +
+      'Falling back to clipboard / manual paste flow.'
+    )
+  }
 }
 
 // ── Hook return type ──────────────────────────────────────────────────────────
 export interface UseMpesaSyncReturn {
   /** Parsed transactions accumulated from this session (native or clipboard). */
-  parsedTxs: ParsedTx[];
+  parsedTxs: ParsedTx[]
   /** True when window.MilikiNative?.readMpesaSms is available. */
-  isNative: boolean;
+  isNative: boolean
   /** True while a clipboard read or native scan is in progress. */
-  isLoading: boolean;
+  isLoading: boolean
   /**
    * Web path: reads the clipboard and appends any detected transactions.
-   * Native path: calls window.MilikiNative.readMpesaSms() which fires the
-   * bridge listener; this function is a no-op on native (events arrive
-   * passively via the CustomEvent listener).
+   * Native path: no-op — events arrive passively via the CustomEvent listener.
    */
-  readClipboard: () => Promise<{ found: number; error?: string }>;
+  readClipboard: () => Promise<{ found: number; error?: string }>
   /**
    * Starts the native background SMS listener (requests permission if needed).
-   * Safe to call on web — it will silently do nothing.
+   * Safe to call on web — will silently do nothing.
    */
-  startNativeListener: () => Promise<void>;
+  startNativeListener: () => Promise<void>
   /** Removes all parsed transactions from state (called on modal close). */
-  clearParsed: () => void;
+  clearParsed: () => void
   /** Replace the entire parsedTxs array (used by the modal's edit actions). */
-  setParsedTxs: React.Dispatch<React.SetStateAction<ParsedTx[]>>;
+  setParsedTxs: React.Dispatch<React.SetStateAction<ParsedTx[]>>
 }
 
 // ── Hook implementation ───────────────────────────────────────────────────────
 
 export function useMpesaSync(): UseMpesaSyncReturn {
-  const [parsedTxs, setParsedTxs] = useState<ParsedTx[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [parsedTxs, setParsedTxs] = useState<ParsedTx[]>([])
+  const [isLoading, setIsLoading] = useState(false)
 
   // Stable ref so the event handler never closes over a stale parsedTxs value.
-  const parsedTxsRef = useRef<ParsedTx[]>(parsedTxs);
-  useEffect(() => { parsedTxsRef.current = parsedTxs; }, [parsedTxs]);
+  const parsedTxsRef = useRef<ParsedTx[]>(parsedTxs)
+  useEffect(() => { parsedTxsRef.current = parsedTxs }, [parsedTxs])
 
   const isNative =
-    typeof window !== "undefined" &&
-    typeof window.MilikiNative?.readMpesaSms === "function";
+    typeof window !== 'undefined' &&
+    typeof window.MilikiNative?.readMpesaSms === 'function'
 
   // ── Native bridge: listen for incoming SMS messages ───────────────────────
   useEffect(() => {
-    if (!isNative) return;
+    if (!isNative) return
 
     const handleNativeMessage = (e: Event) => {
-      const { smsBody } = (e as MpesaMessageEvent).detail ?? {};
-      if (!smsBody) return;
-      const incoming = parseMpesaBlob(smsBody);
-      if (incoming.length === 0) return;
+      const { smsBody } = (e as MpesaMessageEvent).detail ?? {}
+      if (!smsBody) return
+      const incoming = parseMpesaBlob(smsBody)
+      if (incoming.length === 0) return
 
-      // De-duplicate against already-parsed IDs (native can fire multiple
-      // times for the same message if the bridge retries).
+      // De-duplicate against already-parsed IDs (bridge may fire multiple times
+      // for the same message if it retries internally).
       setParsedTxs((prev) => {
-        const existingIds = new Set(prev.map((t) => t.id));
-        const fresh = incoming.filter((t) => !existingIds.has(t.id));
-        return fresh.length > 0 ? [...prev, ...fresh] : prev;
-      });
-    };
+        const existingIds = new Set(prev.map((t) => t.id))
+        const fresh = incoming.filter((t) => !existingIds.has(t.id))
+        return fresh.length > 0 ? [...prev, ...fresh] : prev
+      })
+    }
 
-    window.addEventListener("onMpesaMessageReceived", handleNativeMessage);
+    window.addEventListener('onMpesaMessageReceived', handleNativeMessage)
     return () => {
-      window.removeEventListener("onMpesaMessageReceived", handleNativeMessage);
-    };
-  }, [isNative]);
+      window.removeEventListener('onMpesaMessageReceived', handleNativeMessage)
+    }
+  }, [isNative])
 
   // ── startNativeListener ───────────────────────────────────────────────────
   const startNativeListener = useCallback(async () => {
-    if (!isNative) return;
+    if (!isNative) return
+
+    // Log the Capacitor platform state before triggering the bridge
+    await requestSmsPermissionForAutoSync()
+
     try {
-      await window.MilikiNative!.readMpesaSms!();
+      await window.MilikiNative!.readMpesaSms!()
     } catch (err) {
-      console.warn("[useMpesaSync] native readMpesaSms failed:", err);
+      console.warn('[useMpesaSync] native readMpesaSms failed:', err)
     }
-  }, [isNative]);
+  }, [isNative])
 
   // ── readClipboard ─────────────────────────────────────────────────────────
   // On native devices this is a no-op (messages arrive via CustomEvent).
   // On web it reads the clipboard and appends any new transactions.
-  const readClipboard = useCallback(async (): Promise<{ found: number; error?: string }> => {
-    if (isNative) return { found: 0 };
+  const readClipboard = useCallback(
+    async (): Promise<{ found: number; error?: string }> => {
+      if (isNative) return { found: 0 }
 
-    setIsLoading(true);
-    try {
-      const raw = await navigator.clipboard.readText();
-      if (!raw?.trim()) return { found: 0 };
+      // Log the fallback state for web
+      await requestSmsPermissionForAutoSync()
 
-      const results = parseMpesaBlob(raw);
-      if (results.length === 0) return { found: 0 };
+      setIsLoading(true)
+      try {
+        const raw = await navigator.clipboard.readText()
+        if (!raw?.trim()) return { found: 0 }
 
-      setParsedTxs((prev) => {
-        const existingIds = new Set(prev.map((t) => t.id));
-        const fresh = results.filter((t) => !existingIds.has(t.id));
-        return fresh.length > 0 ? [...prev, ...fresh] : prev;
-      });
-      return { found: results.length };
-    } catch (err: any) {
-      return { found: 0, error: err?.message ?? "Clipboard read failed" };
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isNative]);
+        const results = parseMpesaBlob(raw)
+        if (results.length === 0) return { found: 0 }
+
+        setParsedTxs((prev) => {
+          const existingIds = new Set(prev.map((t) => t.id))
+          const fresh = results.filter((t) => !existingIds.has(t.id))
+          return fresh.length > 0 ? [...prev, ...fresh] : prev
+        })
+        return { found: results.length }
+      } catch (err: any) {
+        return { found: 0, error: err?.message ?? 'Clipboard read failed' }
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [isNative]
+  )
 
   // ── clearParsed ───────────────────────────────────────────────────────────
-  const clearParsed = useCallback(() => setParsedTxs([]), []);
+  const clearParsed = useCallback(() => setParsedTxs([]), [])
 
   return {
     parsedTxs,
@@ -149,5 +177,5 @@ export function useMpesaSync(): UseMpesaSyncReturn {
     startNativeListener,
     clearParsed,
     setParsedTxs,
-  };
+  }
 }
