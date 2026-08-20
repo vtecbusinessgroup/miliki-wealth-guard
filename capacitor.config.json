@@ -5,6 +5,9 @@
   "bundledWebRuntime": false,
   "server": {
     "url": "https://app.vtecgroup.co.ke",
-    "cleartext": true
+    "cleartext": true,
+    "allowNavigation": [
+      "app.vtecgroup.co.ke"
+    ]
   }
 }
