@@ -1,0 +1,10 @@
+{
+  "appId": "com.vtecgroup.miliki",
+  "appName": "Miliki",
+  "webDir": "dist/client",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://app.vtecgroup.co.ke",
+    "cleartext": true
+  }
+}
