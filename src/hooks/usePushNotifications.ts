@@ -228,3 +228,4 @@ export function usePushNotifications(): void {
     return () => subscription.unsubscribe()
   }, [])
 }
+
