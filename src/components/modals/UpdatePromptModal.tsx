@@ -13,13 +13,12 @@ export function UpdatePromptModal() {
 
     async function checkForUpdate() {
       try {
-        const res = await fetch(
-          "https://api.github.com/repos/vtecbusinessgroup/miliki-wealth-guard/releases/latest"
-        );
+        // Fetch from your own public folder instead of the blocked GitHub API
+        const res = await fetch(`https://app.vtecgroup.co.ke/version.json?t=${Date.now()}`);
         if (!res.ok) return;
 
         const data = await res.json();
-        const remoteVersion = data.name?.replace(/[^0-9.]/g, "") || data.tag_name?.replace(/[^0-9.]/g, "");
+        const remoteVersion = data.version;
 
         // Compare remote version string with local APP_VERSION
         if (remoteVersion && remoteVersion !== APP_VERSION) {
@@ -36,7 +35,7 @@ export function UpdatePromptModal() {
 
   if (!updateAvailable) return null;
 
-  const downloadUrl = "https://github.com/vtecbusinessgroup/miliki-wealth-guard/releases/latest/download/miliki.apk";
+  const downloadUrl = "https://app.vtecgroup.co.ke/miliki.apk";
 
   return (
     <div
