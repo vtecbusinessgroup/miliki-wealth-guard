@@ -15,6 +15,76 @@ import { APP_VERSION } from "@/lib/version";
 import { CodeInput } from "../auth/CodeInput";
 import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { PushNotifications } from "@capacitor/push-notifications";
+import { Capacitor } from "@capacitor/core";
+
+// ── Native notification permission + push registration ───────────────────────
+// Called whenever the user enables any notification toggle for the first time,
+// or taps a toggle that is currently off.
+//
+// On native (Capacitor Android/iOS):
+//   1. Requests LocalNotifications permission  (in-app scheduled alerts)
+//   2. Requests PushNotifications permission   (FCM / APNs)
+//   3. Calls PushNotifications.register()      → fires 'registration' event
+//      which is handled by usePushNotifications hook (upserts token to DB)
+//   4. Schedules an initial in-app wealth-tip notification 1 hour out
+//
+// On web: LocalNotifications is a no-op; PushNotifications is skipped entirely.
+async function requestNotificationPermission(): Promise<boolean> {
+  try {
+    // ── A. Local (in-app scheduled) notifications ────────────────────────────
+    const localPerm = await LocalNotifications.requestPermissions();
+    if (localPerm.display !== "granted") {
+      console.warn("[Notifications] Local permission denied.");
+      notify.warning("Notifications blocked. Enable them in your device settings to receive alerts.");
+      return false;
+    }
+
+    console.log("[Notifications] Local permission granted.");
+
+    if (Capacitor.isNativePlatform()) {
+      // ── B. Push (FCM / APNs) notifications ──────────────────────────────
+      // Check first to avoid re-prompting if already granted.
+      let pushPerm = await PushNotifications.checkPermissions();
+
+      if (pushPerm.receive === "prompt") {
+        pushPerm = await PushNotifications.requestPermissions();
+      }
+
+      if (pushPerm.receive === "granted") {
+        // Triggers the 'registration' event → usePushNotifications upserts
+        // the FCM/APNs token to public.device_tokens automatically.
+        await PushNotifications.register();
+        console.log("[Notifications] Push registration triggered.");
+      } else {
+        // Push denied but local granted — still allow in-app alerts.
+        console.warn("[Notifications] Push permission denied; in-app only.");
+      }
+
+      // ── C. Schedule initial in-app wealth-tip (1 hour from now) ─────────
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            title:        "MILIKI Wealth Tip",
+            body:         "Consistent budgeting today builds financial freedom tomorrow.",
+            id:           1,
+            schedule:     { at: new Date(Date.now() + 1000 * 60 * 60) },
+            sound:        undefined,
+            attachments:  [],
+            actionTypeId: "",
+            extra:        null,
+          },
+        ],
+      });
+    }
+
+    return true;
+  } catch (error) {
+    console.error("[Notifications] Error requesting permission:", error);
+    return false;
+  }
+}
 
 const BRAND_GOLD = "#D4AF37";
 
@@ -151,7 +221,20 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
                 <p style={{ fontFamily: "Inter", fontSize: 11, color: textSub, marginTop: 2 }}>{o.sub}</p>
               </div>
             </div>
-            <Toggle on={prefs[o.key]} onClick={() => setPrefs((p) => ({ ...p, [o.key]: !p[o.key] }))} />
+            <Toggle
+              on={prefs[o.key]}
+              onClick={async () => {
+                const turningOn = !prefs[o.key];
+                if (turningOn) {
+                  // Request native OS notification permission before enabling.
+                  // If the user denies, we keep the pref off so the DB isn't
+                  // updated with a setting the OS will silently suppress.
+                  const granted = await requestNotificationPermission();
+                  if (!granted) return;
+                }
+                setPrefs((p) => ({ ...p, [o.key]: turningOn }));
+              }}
+            />
           </div>
         ))}
 
