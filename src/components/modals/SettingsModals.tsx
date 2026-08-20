@@ -531,16 +531,22 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     setSyncing(true);
     try {
       if (Capacitor.isNativePlatform()) {
+        // SMS plugin is optional — it UNIMPLEMENTED on most Android 12+ devices.
+        // We wrap requestPermissions AND getMessages in separate try/catch blocks
+        // so a crash at either step doesn't prevent the toggle from being saved.
         try {
-          // Attempt SMS Permission
           await SMSInboxReader.requestPermissions();
-          const { messages } = await SMSInboxReader.getMessages({
-            filter: { sender: "MPESA", limit: 20 }
-          });
-          console.log("Successfully read M-Pesa SMS:", messages?.length);
-        } catch (smsError) {
-          // If plugin crashes, catch silently so the UI toggle doesn't break
-          console.warn("SMS Plugin natively unsupported on this device, continuing with toggle UI.");
+          try {
+            const { messages } = await SMSInboxReader.getMessages({
+              filter: { sender: "MPESA", limit: 20 },
+            });
+            console.log("[M-Pesa] Native SMS read successful:", messages?.length, "messages");
+          } catch (readErr) {
+            console.warn("[M-Pesa] getMessages failed (plugin not supported on this device):", readErr);
+          }
+        } catch (permErr) {
+          // requestPermissions() itself threw UNIMPLEMENTED — silently continue
+          console.warn("[M-Pesa] requestPermissions UNIMPLEMENTED — falling back to manual paste:", permErr);
         }
       } else {
         notify.info("Auto-read isn't available in the browser. Use Manual Paste on Home for now.");
