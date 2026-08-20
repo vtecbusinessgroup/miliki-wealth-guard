@@ -37,6 +37,11 @@ jobs:
       - name: Add Android Platform
         run: bunx cap add android
 
+      - name: Update App Version
+        run: |
+          sed -i 's/versionName "1.0"/versionName "1.1.5"/g' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 2/g' android/app/build.gradle
+
       - name: Generate App Icon
         run: |
           bun add -D @capacitor/assets
@@ -86,4 +91,3 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
