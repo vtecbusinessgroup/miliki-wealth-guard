@@ -35,8 +35,7 @@ export function UpdatePromptModal() {
 
   if (!updateAvailable) return null;
 
-  const downloadUrl = "https://github.com/vtecbusinessgroup/miliki-wealth-guard/releases/latest/download/miliki.apk
-";
+  const downloadUrl = "https://app.vtecgroup.co.ke/miliki.apk";
 
   return (
     <div
