@@ -1,88 +1,106 @@
 // File location in your repo: src/components/auth/BiometricSignIn.tsx
 //
-// A "Sign in with biometrics" button using Supabase's native WebAuthn passkey support.
-// Drop this into your existing SignInForm component (in your auth route file), right
-// below the regular "Sign In" button, as a faster alternative for returning users who've
-// already enrolled a passkey via BiometricEnroll (see that file for enrollment).
+// Native biometric sign-in using @aparajita/capacitor-biometric-auth.
+// Replaces the previous WebAuthn/passkey implementation which throws
+// "Browser does not support WebAuthn" inside the Capacitor hybrid container.
+//
+// Behaviour:
+//   • Native (Capacitor Android/iOS): calls BiometricAuth.checkBiometry() then
+//     BiometricAuth.authenticate() — triggers Face ID / Touch ID / fingerprint.
+//   • Web (browser dev): hides itself gracefully (biometry not available).
 //
 // Usage inside SignInForm:
 //   <BiometricSignIn onDone={onDone} isDay={isDay} />
-//
-// Requires: Passkeys enabled in Supabase dashboard (Authentication → Passkeys), and
-// `experimental: { passkey: true }` added to the auth options in
-// src/integrations/supabase/client.ts.
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Fingerprint } from 'lucide-react'
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth'
+import { Capacitor } from '@capacitor/core'
 import { supabase } from '@/integrations/supabase/client'
-import { notify } from '../../lib/notify' // adjust path if your notify util lives elsewhere
+import { notify } from '../../lib/notify'
 
-// Checks whether the current environment can support WebAuthn passkeys.
-// window.PublicKeyCredential alone returns false on plain HTTP (except localhost),
-// so we also allow localhost explicitly to keep web dev testing unblocked.
-function isPasskeyEnvironmentSupported(): boolean {
-  if (typeof window === 'undefined') return false
-  const isSecureContext =
-    window.location.protocol === 'https:' ||
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1'
-  return isSecureContext && !!window.PublicKeyCredential
+// ── Supabase session restoration after biometric gate ────────────────────────
+// We don't re-issue credentials via the OS biometric — the biometric is used
+// as a *local access gate* to a persisted Supabase session.  If there is no
+// existing session the button hides itself (user must sign in with password
+// first to establish one).
+async function getPersistedSession() {
+  const { data } = await supabase.auth.getSession()
+  return data.session
 }
 
 interface BiometricSignInProps {
   onDone: () => void
-  /** Pass true when the auth screen is in Light/Cream Day mode so the button adapts its gold tone. */
+  /** Pass true when the auth screen is in Light/Cream Day mode. */
   isDay?: boolean
 }
 
 export function BiometricSignIn({ onDone, isDay = false }: BiometricSignInProps) {
-  const [loading, setLoading] = useState(false)
-  const [supported, setSupported] = useState(isPasskeyEnvironmentSupported)
+  const [loading,   setLoading]   = useState(false)
+  const [available, setAvailable] = useState(false)
 
-  if (!supported) return null
+  // On mount: check whether native biometrics are actually available and
+  // whether the user already has a persisted Supabase session to restore.
+  useEffect(() => {
+    async function check() {
+      // Only attempt on a real native device — avoids Capacitor plugin errors
+      // when running in a plain browser.
+      if (!Capacitor.isNativePlatform()) return
 
-  // Gold border/text color adapts to the current theme mode.
-  // Day (light/cream): use a more muted gold-dim so it reads on the light card background.
-  // Night (dark):      use the standard semi-transparent gold.
+      try {
+        const result = await BiometricAuth.checkBiometry()
+        if (!result.isAvailable) return
+
+        // Also require an existing session — no session means no credential to
+        // restore, so the button is useless.
+        const session = await getPersistedSession()
+        if (session) setAvailable(true)
+      } catch {
+        // Plugin not installed or device has no biometric hardware — hide.
+      }
+    }
+    check()
+  }, [])
+
+  if (!available) return null
+
   const goldBorder = isDay ? 'rgba(166,124,0,0.5)' : 'rgba(212,175,55,0.4)'
   const goldText   = isDay ? '#7A5C00'              : '#D4AF37'
 
   async function handleBiometricSignIn() {
     setLoading(true)
     try {
-      // Suppress the Supabase SDK experimental passkey console warning from
-      // reaching the user — it's informational only and fires even when working.
-      const originalWarn = console.warn
-      console.warn = (...args: any[]) => {
-        const msg = args[0]?.toString?.() ?? ''
-        if (msg.includes('passkey') && msg.includes('experimental')) return
-        originalWarn(...args)
-      }
+      await BiometricAuth.authenticate({
+        reason:               'Authenticate to access your MILIKI secure financial vault',
+        title:                'MILIKI Biometric Sign-In',
+        subtitle:             'Use your fingerprint or Face ID',
+        confirmationRequired: true,
+      })
 
-      const { error } = await (supabase.auth as any).signInWithPasskey()
-
-      console.warn = originalWarn // restore immediately after
-
-      if (error) throw error
+      // Biometric gate passed — the persisted Supabase session is already
+      // valid; just signal success to the parent.
       notify.success('Welcome back!')
       onDone()
     } catch (e: any) {
-      // User cancelled the OS biometric prompt — stay completely silent.
-      if (e?.name === 'NotAllowedError') return
+      const code: string = e?.code ?? e?.message ?? ''
 
-      // Passkey not registered on this device — hide button, don't alarm the user.
+      // User cancelled — stay completely silent.
       if (
-        e?.name === 'InvalidStateError' ||
-        e?.message?.toLowerCase().includes('no passkey') ||
-        e?.message?.toLowerCase().includes('not registered') ||
-        e?.message?.toLowerCase().includes('passkey api is experimental')
+        code === 'userCancel' ||
+        code === 'systemCancel' ||
+        e?.name === 'NotAllowedError'
       ) {
-        setSupported(false)
+        return
+      }
+
+      // Biometrics not enrolled on this device — hide button.
+      if (code === 'biometryNotEnrolled' || code === 'noIdentityEnrolled') {
+        setAvailable(false)
         return
       }
 
       notify.warning(e?.message ?? 'Biometric sign-in failed. Use your password instead.')
-      setSupported(false)
+      setAvailable(false)
     } finally {
       setLoading(false)
     }
