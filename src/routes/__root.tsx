@@ -8,13 +8,14 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-
+import { Capacitor } from "@capacitor/core";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
+import { WebAccessBlocker } from "@/components/WebAccessBlocker";
 
 function NotFoundComponent() {
   return (
@@ -42,7 +43,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    // Local-only error logging — no external reporting dependency
     console.error("Root error boundary caught:", error);
   }, [error]);
 
@@ -135,9 +135,15 @@ function RootComponent() {
     }
   }, []);
 
+  // ── THE NATIVE GATEKEEPER ──────────────────────────────────────────────
+  // If the visitor is on a standard desktop/mobile browser, block the app
+  // and show the download portal.
+  if (!Capacitor.isNativePlatform()) {
+    return <WebAccessBlocker />;
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
-      {/* ThemeProvider wraps everything so all 6 tabs share one theme state */}
       <ThemeProvider>
         <Outlet />
         <UpdatePromptModal />
