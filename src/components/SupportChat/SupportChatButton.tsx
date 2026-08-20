@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// SupportChatButton.tsx — MILIKI Support Chat  v5.1  (Schema-Accurate)
+// SupportChatButton.tsx — MILIKI Support Chat  v5.2  (Theme-Aware)
 // ═══════════════════════════════════════════════════════════════════════════
 //
 // v5.1 changes vs v5:
@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
+import { useTheme } from '@/hooks/useTheme'
 
 // ── Types ─────────────────────────────────────────────────────────────────
 interface ChatMessage {
@@ -64,28 +65,40 @@ interface LiveContext {
   portfolio: { total_value: number; asset_count: number }
 }
 
-// ── Palette ───────────────────────────────────────────────────────────────
-const C = {
-  gold:           '#D4AF37',
-  goldDim:        '#A8860C',
-  goldFaint:      'rgba(212,175,55,0.14)',
-  goldBorder:     'rgba(212,175,55,0.22)',
-  panelBg:        '#0C0A06',
-  panelMid:       '#100D07',
-  headerBg:       '#070500',
-  inputBg:        '#1A1508',
-  menuBg:         '#0E0B05',
-  bubbleBot:      'rgba(14,20,38,0.82)',
-  bubbleBotBdr:   'rgba(70,110,200,0.25)',
-  white:          '#F5F3EE',
-  muted:          'rgba(245,243,238,0.42)',
-  mutedMid:       'rgba(245,243,238,0.26)',
-  green:          '#10B981',
-  greenGlow:      'rgba(16,185,129,0.25)',
-  red:            '#EF4444',
+// ── Palette — theme-aware ─────────────────────────────────────────────────
+// Called inside the component where useTheme() is available.
+// `isDay` drives every colour swap between cream/light and dark/night.
+function makeC(isDay: boolean) {
+  return {
+    // Brand — day uses darker gold so it reads on cream bg
+    gold:         isDay ? '#8B6914' : '#D4AF37',
+    goldDim:      isDay ? '#6B5010' : '#A8860C',
+    goldFaint:    isDay ? 'rgba(139,105,20,0.12)' : 'rgba(212,175,55,0.14)',
+    goldBorder:   isDay ? 'rgba(139,105,20,0.32)' : 'rgba(212,175,55,0.22)',
+    // Panel surfaces
+    panelBg:      isDay ? '#EDE0C4'          : '#0C0A06',
+    panelMid:     isDay ? '#E6D5AF'          : '#100D07',
+    headerBg:     isDay ? '#DDD0B0'          : '#070500',
+    inputBg:      isDay ? '#F5EDD8'          : '#1A1508',
+    menuBg:       isDay ? '#EAD9B8'          : '#0E0B05',
+    // Chat bubbles
+    bubbleBot:    isDay ? 'rgba(255,252,244,0.92)' : 'rgba(14,20,38,0.82)',
+    bubbleBotBdr: isDay ? 'rgba(139,105,20,0.22)'  : 'rgba(70,110,200,0.25)',
+    // Text
+    white:        isDay ? '#1A1400'          : '#F5F3EE',
+    muted:        isDay ? 'rgba(26,20,0,0.5)'   : 'rgba(245,243,238,0.42)',
+    mutedMid:     isDay ? 'rgba(26,20,0,0.32)'  : 'rgba(245,243,238,0.26)',
+    // Status
+    green:        '#10B981',
+    greenGlow:    'rgba(16,185,129,0.25)',
+    red:          '#EF4444',
+  }
 }
 
-const DOT_COLORS = [C.green, C.gold, C.green, C.gold]
+// Stable fallback used outside component scope (e.g. MilikiAvatar default)
+const C_NIGHT = makeC(false)
+
+const DOT_COLORS = ['#10B981', '#D4AF37', '#10B981', '#D4AF37']
 const SUPPORT_EMAIL = 'support@vtecgroup.co.ke'
 
 // ── Bilingual UI strings ──────────────────────────────────────────────────
@@ -155,7 +168,31 @@ const T = {
 }
 
 // ── CSS ───────────────────────────────────────────────────────────────────
-const GLOBAL_CSS = `
+function buildCSS(isDay: boolean) {
+  const feedBg   = isDay ? "url('/miliki-day-bg.jpg')"   : "url('/miliki-night-bg.jpg')"
+  const overlayA = isDay ? 'rgba(237,224,196,.82)'       : 'rgba(7,5,0,.78)'
+  const overlayB = isDay ? 'rgba(230,213,175,.76)'       : 'rgba(10,8,2,.72)'
+  const overlayC = isDay ? 'rgba(222,206,168,.84)'       : 'rgba(12,10,4,.80)'
+  const scanClr  = isDay ? 'rgba(139,105,20,'            : 'rgba(212,175,55,'
+  const orb1Bg   = isDay ? 'rgba(139,105,20,.09)'        : 'rgba(212,175,55,.11)'
+  const orb2Bg   = isDay ? 'rgba(16,185,129,.05)'        : 'rgba(16,185,129,.07)'
+  const orb3Bg   = isDay ? 'rgba(139,105,20,.07)'        : 'rgba(212,175,55,.08)'
+  const scrollThumb = isDay ? 'rgba(139,105,20,.25)'     : 'rgba(212,175,55,.18)'
+  const ctxColor = isDay ? 'rgba(26,20,0,.45)'           : 'rgba(245,243,238,.38)'
+  const ctxBorder= isDay ? 'rgba(139,105,20,.12)'        : 'rgba(212,175,55,.09)'
+  const ctxBg    = isDay ? 'rgba(139,105,20,.04)'        : 'rgba(212,175,55,.04)'
+  const inputFocusBorder = isDay ? 'rgba(139,105,20,.6)' : 'rgba(212,175,55,.6)'
+  const inputFocusShadow = isDay ? 'rgba(139,105,20,.1)' : 'rgba(212,175,55,.1)'
+  const chipHoverBg  = isDay ? 'rgba(139,105,20,.09)'    : 'rgba(212,175,55,.09)'
+  const chipHoverBdr = isDay ? 'rgba(139,105,20,.5)'     : 'rgba(212,175,55,.5)'
+  const menuItemHover= isDay ? 'rgba(139,105,20,.07)'    : 'rgba(212,175,55,.06)'
+  const escBdr   = isDay ? 'rgba(139,105,20,.38)'        : 'rgba(212,175,55,.38)'
+  const escColor = isDay ? '#8B6914'                     : '#D4AF37'
+  const escHoverBg = isDay ? 'rgba(139,105,20,.1)'       : 'rgba(212,175,55,.1)'
+  const escHoverBdr= isDay ? 'rgba(139,105,20,.55)'      : 'rgba(212,175,55,.55)'
+  const badge247Bdr= isDay ? '#DDD0B0'                   : '#0A0800'
+
+  return `
 @keyframes mk-bounce {
   0%,80%,100%{transform:translateY(0);opacity:.35}
   40%{transform:translateY(-6px);opacity:1}
@@ -209,10 +246,6 @@ const GLOBAL_CSS = `
   95% {opacity:1}
   100%{top:100%;opacity:0}
 }
-@keyframes mk-grid-shimmer {
-  0%,100%{opacity:.025}
-  50%    {opacity:.055}
-}
 @keyframes mk-ctx-pulse {
   0%,100%{opacity:.6}
   50%    {opacity:1}
@@ -230,19 +263,19 @@ const GLOBAL_CSS = `
 
 .mk-scroll::-webkit-scrollbar{width:3px}
 .mk-scroll::-webkit-scrollbar-track{background:transparent}
-.mk-scroll::-webkit-scrollbar-thumb{background:rgba(212,175,55,.18);border-radius:4px}
+.mk-scroll::-webkit-scrollbar-thumb{background:${scrollThumb};border-radius:4px}
 
 .mk-input{transition:border-color .2s,box-shadow .2s}
 .mk-input:focus{
   outline:none;
-  border-color:rgba(212,175,55,.6)!important;
-  box-shadow:0 0 0 3px rgba(212,175,55,.1)!important;
+  border-color:${inputFocusBorder}!important;
+  box-shadow:0 0 0 3px ${inputFocusShadow}!important;
 }
 
 .mk-chip{transition:background .14s,border-color .14s,transform .1s;cursor:pointer}
 .mk-chip:hover:not(:disabled){
-  background:rgba(212,175,55,.09)!important;
-  border-color:rgba(212,175,55,.5)!important;
+  background:${chipHoverBg}!important;
+  border-color:${chipHoverBdr}!important;
   transform:translateY(-1px);
 }
 
@@ -255,66 +288,52 @@ const GLOBAL_CSS = `
 .mk-send:active:not(:disabled){transform:scale(.94)}
 
 .mk-menu-item{transition:background .1s}
-.mk-menu-item:hover{background:rgba(212,175,55,.06)!important}
+.mk-menu-item:hover{background:${menuItemHover}!important}
 
 .mk-avatar-pulse{animation:mk-avatar-pulse 2.5s ease-in-out infinite}
 .mk-badge{animation:mk-badge-glow 2s ease-in-out infinite}
 
-/* ── Premium Night Background feed ── */
+/* ── Themed feed background ── */
 .mk-feed-wrap{
   position:relative;flex:1;min-height:0;overflow:hidden;
-  /* Night background image */
-  background-image:url('/miliki-night-bg.jpg');
+  background-image:${feedBg};
   background-size:cover;
   background-position:center top;
   background-repeat:no-repeat;
 }
-
-/* Dark overlay so chat bubbles remain readable */
 .mk-feed-wrap::before{
-  content:'';
-  position:absolute;inset:0;
-  background:linear-gradient(
-    180deg,
-    rgba(7,5,0,.78) 0%,
-    rgba(10,8,2,.72) 40%,
-    rgba(12,10,4,.80) 100%
-  );
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,${overlayA} 0%,${overlayB} 40%,${overlayC} 100%);
   pointer-events:none;z-index:0;
 }
-
-/* Gold scan line sweep for high-tech feel */
 .mk-feed-wrap::after{
-  content:'';
-  position:absolute;left:0;right:0;height:1px;
-  background:linear-gradient(90deg,transparent 0%,rgba(212,175,55,.22) 35%,rgba(212,175,55,.38) 50%,rgba(212,175,55,.22) 65%,transparent 100%);
+  content:'';position:absolute;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,${scanClr}.22) 35%,${scanClr}.38) 50%,${scanClr}.22) 65%,transparent 100%);
   animation:mk-scan 10s linear infinite;
   pointer-events:none;z-index:1;
 }
 
-/* Floating accent orbs — more vivid now they sit over the photo */
 .mk-orb{position:absolute;border-radius:50%;filter:blur(42px);pointer-events:none;z-index:0}
 .mk-orb-1{width:180px;height:180px;top:5%;left:-50px;
-  background:radial-gradient(circle,rgba(212,175,55,.11) 0%,transparent 70%);
+  background:radial-gradient(circle,${orb1Bg} 0%,transparent 70%);
   animation:mk-orb-1 13s ease-in-out infinite}
 .mk-orb-2{width:220px;height:220px;top:45%;right:-60px;
-  background:radial-gradient(circle,rgba(16,185,129,.07) 0%,transparent 70%);
+  background:radial-gradient(circle,${orb2Bg} 0%,transparent 70%);
   animation:mk-orb-2 16s ease-in-out infinite}
 .mk-orb-3{width:120px;height:120px;bottom:10%;left:20%;
-  background:radial-gradient(circle,rgba(212,175,55,.08) 0%,transparent 70%);
+  background:radial-gradient(circle,${orb3Bg} 0%,transparent 70%);
   animation:mk-orb-3 11s ease-in-out infinite}
 
-/* Feed scroll sits above overlays */
 .mk-feed-scroll{position:relative;z-index:2;height:100%;overflow-y:auto}
 
 /* Context bar */
 .mk-ctx{
   display:flex;align-items:center;gap:7px;
   padding:6px 16px;
-  background:rgba(212,175,55,.04);
-  border-bottom:1px solid rgba(212,175,55,.09);
+  background:${ctxBg};
+  border-bottom:1px solid ${ctxBorder};
   font-family:Inter,sans-serif;font-size:10.5px;
-  color:rgba(245,243,238,.38);letter-spacing:.025em;
+  color:${ctxColor};letter-spacing:.025em;
   flex-shrink:0;
 }
 .mk-ctx-live{
@@ -330,7 +349,7 @@ const GLOBAL_CSS = `
   color:#000;font-family:Inter,sans-serif;
   font-size:7px;font-weight:900;letter-spacing:.05em;
   padding:2px 5px;border-radius:99px;
-  border:1.5px solid #0A0800;line-height:1;
+  border:1.5px solid ${badge247Bdr};line-height:1;
   animation:mk-badge-glow 2s ease-in-out infinite;
   pointer-events:none;
 }
@@ -340,13 +359,14 @@ const GLOBAL_CSS = `
   display:inline-flex;align-items:center;gap:6px;
   margin-top:10px;padding:7px 14px;
   border-radius:99px;text-decoration:none;
-  border:1px solid rgba(212,175,55,.38);
-  color:#D4AF37;font-family:Inter,sans-serif;
+  border:1px solid ${escBdr};
+  color:${escColor};font-family:Inter,sans-serif;
   font-size:12px;font-weight:600;
   transition:background .14s,border-color .14s;
 }
-.mk-esc:hover{background:rgba(212,175,55,.1);border-color:rgba(212,175,55,.55)}
+.mk-esc:hover{background:${escHoverBg};border-color:${escHoverBdr}}
 `
+} // end buildCSS
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 const fmt = (d: Date, lang: Language) =>
@@ -424,6 +444,11 @@ function MilikiAvatar({ size=36, glow=false }: { size?: number; glow?: boolean }
 // ═════════════════════════════════════════════════════════════════════════
 export function SupportChatButton() {
   // ✅ ALL hooks first — zero exceptions
+  const theme       = useTheme()
+  const isDay       = theme.mode === 'day'
+  const C           = makeC(isDay)
+  const GLOBAL_CSS  = buildCSS(isDay)
+
   const router      = useRouter()
   // useRouterState is the correct reactive hook for components outside <Outlet />.
   // useLocation can miss re-renders when the component is rendered in the root
@@ -809,11 +834,15 @@ export function SupportChatButton() {
         >
           <div className="mk-panel" style={{
             width:'100%',maxHeight:'93vh',
-            background:`linear-gradient(180deg,rgba(7,5,0,.97) 0%,rgba(12,10,4,.96) 6%,rgba(12,10,4,.96) 100%)`,
+            background: isDay
+              ? `linear-gradient(180deg,${C.headerBg} 0%,${C.panelBg} 6%,${C.panelBg} 100%)`
+              : `linear-gradient(180deg,rgba(7,5,0,.97) 0%,rgba(12,10,4,.96) 6%,rgba(12,10,4,.96) 100%)`,
             borderRadius:'24px 24px 0 0',
             border:`1px solid ${C.goldBorder}`,borderBottom:'none',
             display:'flex',flexDirection:'column',overflow:'hidden',
-            boxShadow:`0 -24px 80px rgba(0,0,0,.75),inset 0 1px 0 rgba(212,175,55,.18)`,
+            boxShadow: isDay
+              ? `0 -24px 80px rgba(0,0,0,.18),inset 0 1px 0 rgba(139,105,20,.22)`
+              : `0 -24px 80px rgba(0,0,0,.75),inset 0 1px 0 rgba(212,175,55,.18)`,
           }}>
 
             {/* ─── HEADER ─── */}
@@ -849,7 +878,7 @@ export function SupportChatButton() {
                     position:'absolute',top:'110%',right:0,width:238,
                     background:C.menuBg,border:`1px solid ${C.goldBorder}`,
                     borderRadius:16,overflow:'hidden',zIndex:20,
-                    boxShadow:'0 12px 50px rgba(0,0,0,.78)',
+                    boxShadow: isDay ? '0 12px 50px rgba(0,0,0,.18)' : '0 12px 50px rgba(0,0,0,.78)',
                   }}>
                     <div style={{padding:'12px 14px 8px',fontFamily:'Inter,sans-serif',
                       fontSize:10,fontWeight:800,letterSpacing:'.14em',color:C.gold,
@@ -967,7 +996,9 @@ export function SupportChatButton() {
                       </div>
                       <p style={{fontFamily:'Inter,sans-serif',fontWeight:700,fontSize:18,
                         color:C.white,margin:'0 0 6px',
-                        textShadow:'0 0 30px rgba(212,175,55,.14)'}}>
+                        textShadow: isDay
+                          ? '0 0 30px rgba(139,105,20,.18)'
+                          : '0 0 30px rgba(212,175,55,.14)'}}>
                         {t.howHelp}
                       </p>
                       <p style={{fontFamily:'Inter,sans-serif',fontSize:13,color:C.muted,
@@ -987,7 +1018,7 @@ export function SupportChatButton() {
                           <button key={p} className="mk-chip"
                             onClick={()=>sendMessage(p)} disabled={loading}
                             style={{
-                              background:'rgba(255,255,255,.025)',
+                              background: isDay ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.025)',
                               border:`1px solid ${C.goldBorder}`,
                               borderRadius:99,padding:'11px 16px',
                               fontSize:13,fontWeight:500,color:C.white,
@@ -1037,7 +1068,9 @@ export function SupportChatButton() {
                         color:C.white,borderRadius:'3px 16px 16px 16px',
                         padding:'11px 14px',fontSize:13.5,lineHeight:1.68,
                         wordBreak:'break-word',fontFamily:'Inter,sans-serif',
-                        boxShadow:'0 4px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04)',
+                        boxShadow: isDay
+                          ? '0 2px 12px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.6)'
+                          : '0 4px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04)',
                       }}>
                         {msg.content}
                         {msg.escalated&&msg.escalateMailto&&(
@@ -1118,15 +1151,18 @@ export function SupportChatButton() {
                     ?`linear-gradient(135deg,${C.gold},${C.goldDim})`:C.goldFaint,
                   display:'flex',alignItems:'center',justifyContent:'center',
                   cursor:hasInput?'pointer':'not-allowed',flexShrink:0,
-                  boxShadow:hasInput?`0 0 14px rgba(212,175,55,.4)`:'none'}}>
-                <Send size={15} color={hasInput?'#0A0800':'rgba(212,175,55,.3)'} strokeWidth={2.3}/>
+                  boxShadow:hasInput ? isDay
+                    ? `0 0 14px rgba(139,105,20,.35)` : `0 0 14px rgba(212,175,55,.4)` : 'none'}}>
+                <Send size={15} color={hasInput?'#0A0800': isDay ? 'rgba(139,105,20,.3)' : 'rgba(212,175,55,.3)'} strokeWidth={2.3}/>
               </button>
             </div>
 
             {/* ─── WATERMARK ─── */}
             <div style={{background:C.headerBg,flexShrink:0,paddingBottom:10}}>
               <div style={{height:1,margin:'0 18px 8px',
-                background:'linear-gradient(90deg,transparent,rgba(212,175,55,.22),transparent)'}}/>
+                background: isDay
+                  ? 'linear-gradient(90deg,transparent,rgba(139,105,20,.22),transparent)'
+                  : 'linear-gradient(90deg,transparent,rgba(212,175,55,.22),transparent)'}}/>
               <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:6,paddingBottom:1}}>
                 <KenyaFlag/>
                 <span style={{fontFamily:'Inter,sans-serif',fontSize:10.5,fontWeight:700,
@@ -1140,7 +1176,7 @@ export function SupportChatButton() {
                 fontSize:10,color:C.mutedMid}}>
                 {t.needHuman}{' '}
                 <a href={`mailto:${SUPPORT_EMAIL}`}
-                  style={{color:'rgba(212,175,55,.5)',textDecoration:'none'}}>
+                  style={{color: isDay ? 'rgba(139,105,20,.6)' : 'rgba(212,175,55,.5)',textDecoration:'none'}}>
                   {SUPPORT_EMAIL}
                 </a>
               </div>
