@@ -156,3 +156,4 @@ COMMENT ON COLUMN public.profiles.mpesa_sync_enabled IS
 
 COMMENT ON COLUMN public.profiles.mpesa_last_synced_at IS
   'Timestamp of last successful M-Pesa sync. Updated by frontend after each sync run.';
+
