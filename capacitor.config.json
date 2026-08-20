@@ -7,7 +7,13 @@
     "url": "https://app.vtecgroup.co.ke",
     "cleartext": true,
     "allowNavigation": [
-      "app.vtecgroup.co.ke"
+      "app.vtecgroup.co.ke",
+      "*.vtecgroup.co.ke"
     ]
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#D4AF37"
+    }
   }
 }
