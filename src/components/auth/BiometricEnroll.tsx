@@ -1,87 +1,93 @@
 // File location in your repo: src/components/auth/BiometricEnroll.tsx
 //
-// A "Security" settings card letting a signed-in user register a passkey (Face ID,
-// Touch ID, fingerprint) for faster future sign-ins. Drop this into your Profile screen
-// near other account/security settings.
+// Native biometric enrollment card using @aparajita/capacitor-biometric-auth.
+// Replaces the previous Supabase passkey / WebAuthn implementation, which throws
+// "Browser does not support WebAuthn" inside the Capacitor hybrid container.
+//
+// How it works:
+//   • Enrollment  : calls BiometricAuth.authenticate() as a capability proof,
+//     then records enrollment state in device-local storage (scoped to the
+//     authenticated user ID).  We do not transmit biometric data — the OS
+//     biometric is used as a local access gate only.
+//   • Disabling   : clears the device-local flag; no server call needed.
+//   • Web/browser : hides itself gracefully (BiometricAuth.checkBiometry()
+//     reports unavailable or Capacitor.isNativePlatform() is false).
 //
 // Usage:
 //   <BiometricEnroll />
-//
-// Requires: Passkeys enabled in Supabase dashboard (Authentication → Passkeys), and
-// `experimental: { passkey: true }` in src/integrations/supabase/client.ts.
 
 import { useState, useEffect } from 'react'
 import { Fingerprint, ShieldCheck, ShieldOff } from 'lucide-react'
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth'
+import { Capacitor } from '@capacitor/core'
 import { supabase } from '@/integrations/supabase/client'
-import { notify } from '../../lib/notify' // adjust path if your notify util lives elsewhere
+import { notify } from '../../lib/notify'
 
-// ─── Device-local passkey tracking ──────────────────────────────────────────
-// Supabase's passkey API doesn't expose a "is this specific device enrolled?"
-// query, so we use a localStorage key scoped to the authenticated user ID.
-// This is intentionally lightweight — a device wipe or browser data clear
-// resets it, which correctly re-prompts the user to enrol again.
-const ENROLLED_KEY = (userId: string) => `miliki_passkey_enrolled_${userId}`
+// ── Device-local enrollment tracking ─────────────────────────────────────────
+// Scoped to the authenticated user ID so switching accounts works correctly.
+// A device wipe or app data clear resets the flag — correctly re-prompting
+// the user to enrol again.
+const ENROLLED_KEY = (userId: string) => `miliki_biometric_enrolled_${userId}`
 
 function getLocalEnrolled(userId: string): boolean {
-  try {
-    return localStorage.getItem(ENROLLED_KEY(userId)) === 'true'
-  } catch {
-    return false
-  }
+  try { return localStorage.getItem(ENROLLED_KEY(userId)) === 'true' } catch { return false }
 }
 
 function setLocalEnrolled(userId: string, value: boolean): void {
   try {
-    if (value) {
-      localStorage.setItem(ENROLLED_KEY(userId), 'true')
-    } else {
-      localStorage.removeItem(ENROLLED_KEY(userId))
-    }
-  } catch {
-    // Silently ignore if localStorage is unavailable (private browsing, etc.)
-  }
+    if (value) localStorage.setItem(ENROLLED_KEY(userId), 'true')
+    else        localStorage.removeItem(ENROLLED_KEY(userId))
+  } catch { /* private browsing / storage unavailable */ }
 }
 
 export function BiometricEnroll() {
-  const [loading, setLoading]     = useState(false)
-  const [enrolled, setEnrolled]   = useState(false)
-  const [userId, setUserId]       = useState<string | null>(null)
-  const [checking, setChecking]   = useState(true)
+  const [loading,         setLoading]         = useState(false)
+  const [enrolled,        setEnrolled]         = useState(false)
+  const [userId,          setUserId]           = useState<string | null>(null)
+  const [checking,        setChecking]         = useState(true)
+  const [nativeAvailable, setNativeAvailable] = useState(false)
 
-  // On mount: resolve the current user and check device-local passkey state.
   useEffect(() => {
-    async function checkEnrollment() {
+    async function init() {
       try {
+        // 1. Resolve authenticated user
         const { data, error } = await supabase.auth.getUser()
-        if (error || !data.user) {
-          setChecking(false)
-          return
-        }
+        if (error || !data.user) return
+
         const uid = data.user.id
         setUserId(uid)
         setEnrolled(getLocalEnrolled(uid))
+
+        // 2. Check native biometric availability
+        if (!Capacitor.isNativePlatform()) return
+        const result = await BiometricAuth.checkBiometry()
+        setNativeAvailable(result.isAvailable)
       } catch {
-        // Non-fatal — component still renders in the unenrolled state.
+        // Non-fatal — component renders hidden when unavailable
       } finally {
         setChecking(false)
       }
     }
-    checkEnrollment()
+    init()
   }, [])
 
   async function handleEnroll() {
     setLoading(true)
     try {
-      const { error } = await (supabase.auth as any).registerPasskey()
-      if (error) throw error
+      // Authenticate to prove the user's biometric works on this device
+      await BiometricAuth.authenticate({
+        reason:               'Enable biometric sign-in for your MILIKI account',
+        title:                'MILIKI Biometric Enroll',
+        subtitle:             'Confirm your fingerprint or Face ID',
+        confirmationRequired: true,
+      })
+
       if (userId) setLocalEnrolled(userId, true)
       setEnrolled(true)
       notify.success('Biometric sign-in is now set up on this device.')
     } catch (e: any) {
-      if (e?.name === 'NotAllowedError') {
-        setLoading(false)
-        return
-      }
+      const code: string = e?.code ?? e?.message ?? ''
+      if (code === 'userCancel' || code === 'systemCancel') return
       notify.warning(e?.message ?? 'Could not set up biometric sign-in on this device.')
     } finally {
       setLoading(false)
@@ -91,28 +97,18 @@ export function BiometricEnroll() {
   async function handleDisable() {
     setLoading(true)
     try {
-      // unregisterPasskey() removes the passkey credential from Supabase for this device.
-      // If the API isn't available yet on your SDK version, fall back to clearing local state.
-      if (typeof (supabase.auth as any).unregisterPasskey === 'function') {
-        const { error } = await (supabase.auth as any).unregisterPasskey()
-        if (error) throw error
-      }
       if (userId) setLocalEnrolled(userId, false)
       setEnrolled(false)
       notify.success('Biometric sign-in has been disabled on this device.')
     } catch (e: any) {
-      if (e?.name === 'NotAllowedError') {
-        setLoading(false)
-        return
-      }
       notify.warning(e?.message ?? 'Could not disable biometric sign-in.')
     } finally {
       setLoading(false)
     }
   }
 
-  // While resolving auth state, render nothing to avoid a flash.
-  if (checking) return null
+  // Hide during auth-state resolution, or when native biometry is unavailable
+  if (checking || !nativeAvailable) return null
 
   const isDisableMode = enrolled
 
@@ -128,8 +124,8 @@ export function BiometricEnroll() {
       {/* Header */}
       <div className="flex items-center" style={{ gap: 10, marginBottom: 8 }}>
         {isDisableMode
-          ? <ShieldOff size={18} color="#E57373" strokeWidth={1.75} />
-          : <ShieldCheck size={18} color="#D4AF37" strokeWidth={1.75} />
+          ? <ShieldOff    size={18} color="#E57373" strokeWidth={1.75} />
+          : <ShieldCheck  size={18} color="#D4AF37" strokeWidth={1.75} />
         }
         <span style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: 700, color: '#FFFFFF' }}>
           Biometric Sign-In
@@ -152,8 +148,6 @@ export function BiometricEnroll() {
           width: '100%',
           height: 44,
           borderRadius: 12,
-          // Enrolled (disable mode): red-tinted outline button as a visual warning.
-          // Not enrolled: filled gold gradient — matches the Profile screen's primary CTA style.
           background: isDisableMode
             ? 'transparent'
             : 'linear-gradient(135deg, #D4AF37, #A8860C)',
@@ -179,9 +173,8 @@ export function BiometricEnroll() {
           color={isDisableMode ? '#E57373' : '#0A0A0A'}
         />
         {loading
-          ? (isDisableMode ? 'Disabling...' : 'Setting up...')
-          : (isDisableMode ? 'Disable Biometric Sign-In' : 'Enable Biometric Sign-In')
-        }
+          ? (isDisableMode ? 'Disabling...'  : 'Setting up...')
+          : (isDisableMode ? 'Disable Biometric Sign-In' : 'Enable Biometric Sign-In')}
       </button>
     </div>
   )
