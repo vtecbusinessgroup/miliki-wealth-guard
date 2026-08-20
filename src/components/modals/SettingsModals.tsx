@@ -16,8 +16,10 @@ import { CodeInput } from "../auth/CodeInput";
 import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { Capacitor } from "@capacitor/core";
-import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+// Dynamically register the SMS plugin to bypass the Vite export crash
+const SMSInboxReader = registerPlugin<any>('SMSInboxReader');
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -529,17 +531,24 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     setSyncing(true);
     try {
       if (hasNativeBridge) {
-        // 1. Trigger the Native SMS Permission Pop-up
+        // 1. Trigger the Native SMS Permission Pop-up safely
         const permStatus = await SMSInboxReader.checkPermissions();
-        if (permStatus.messages !== 'granted') {
+        if (permStatus?.messages !== 'granted' && permStatus?.sms !== 'granted') {
            await SMSInboxReader.requestPermissions();
         }
 
-        // 2. Fetch the latest M-Pesa messages
-        const { messages } = await SMSInboxReader.getMessages({
-          filter: { sender: "MPESA", limit: 20 }
-        });
-        console.log("Successfully securely read M-Pesa SMS:", messages.length);
+        // 2. Fetch the latest M-Pesa messages with a fallback for API versions
+        try {
+          await SMSInboxReader.getMessages({
+            filter: { sender: "MPESA", limit: 20 }
+          });
+          console.log("Successfully securely read M-Pesa SMS");
+        } catch (err) {
+          console.log("Fallback to older SMS API version");
+          await SMSInboxReader.getSMSList({
+            filter: { sender: "MPESA", limit: 20 }
+          });
+        }
       } else {
         notify.info("Auto-read isn't available in the browser. Use Manual Paste on Home for now.");
       }
@@ -577,8 +586,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
       }
     } else {
       // ── Turning OFF ─────────────────────────────────────────────────────
-      // Remove native listener (the useEffect above cleans up via its own
-      // dependency change; the DB write below flips enabled → false).
       try {
         await update.mutateAsync({ mpesa_sync_enabled: false } as any);
         notify.info("M-Pesa Auto-Sync disabled. No new messages will be imported.");
