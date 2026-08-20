@@ -54,8 +54,6 @@ import { useSubscription } from "@/hooks/useSubscription";
 // All helper functions and sub-components preserved exactly from
 // original HomePlaceholder.tsx (bubbles, greeting, TrendChart,
 // UpcomingBillsStrip, CashFlowForecast, generateMilikiPDF, etc.)
-// Only the MAIN export function body and new subscription-aware
-// components are changed.
 // ─────────────────────────────────────────────────────────────────
 
 const FALLBACK_TIPS = [
