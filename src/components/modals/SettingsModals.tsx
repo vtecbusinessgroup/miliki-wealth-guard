@@ -16,8 +16,8 @@ import { CodeInput } from "../auth/CodeInput";
 import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
+import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';
 
 // ── Native notification permission + push registration ───────────────────────
 // Called whenever the user enables any notification toggle for the first time,
@@ -984,4 +984,3 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
     </BottomSheet>
   );
 }
-
