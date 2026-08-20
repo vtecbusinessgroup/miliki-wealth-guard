@@ -44,6 +44,27 @@ jobs:
           cp public/miliki-icon-512.png assets/icon.png
           bunx @capacitor/assets generate --android
 
+      - name: Inject Financial App Permissions
+        run: |
+          sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a \
+          \    <!-- Notifications -->\n\
+          \    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n\
+          \    <uses-permission android:name="android.permission.VIBRATE" \/>\n\
+          \    <uses-permission android:name="android.permission.WAKE_LOCK" \/>\n\
+          \    <!-- SMS & M-Pesa Auto-Sync -->\n\
+          \    <uses-permission android:name="android.permission.READ_SMS" \/>\n\
+          \    <uses-permission android:name="android.permission.RECEIVE_SMS" \/>\n\
+          \    <!-- Security & Location -->\n\
+          \    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n\
+          \    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n\
+          \    <!-- Biometrics -->\n\
+          \    <uses-permission android:name="android.permission.USE_BIOMETRIC" \/>\n\
+          \    <uses-permission android:name="android.permission.USE_FINGERPRINT" \/>\n\
+          \    <!-- Media & Profile Uploads -->\n\
+          \    <uses-permission android:name="android.permission.CAMERA" \/>\n\
+          \    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" \/>\n\
+          \    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" \/>' android/app/src/main/AndroidManifest.xml
+
       - name: Build Android APK
         run: |
           cd android
