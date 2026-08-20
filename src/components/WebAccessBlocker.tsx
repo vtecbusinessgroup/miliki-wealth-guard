@@ -26,7 +26,6 @@ const BLACK = "#0a0a0a";
 const HEADING_FONT = "'Playfair Display', 'DM Serif Display', Georgia, serif";
 const BODY_FONT = "'Outfit', 'Inter', system-ui, sans-serif";
 
-// Updated to point back to the main corporate website
 const NAV_LINKS = [
   { href: "https://vtecgroup.co.ke/", label: "Home" },
   { href: "https://vtecgroup.co.ke/about-us", label: "About Us" },
@@ -84,7 +83,6 @@ const FAQS = [
   { q: "Can I withdraw my money anytime?", a: "Yes. MILIKI is built on ownership, your assets and your access are always yours, on your terms." },
 ];
 
-// Inline Reveal component to prevent compiler errors
 function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`animate-fade-in ${className}`}>{children}</div>;
 }
@@ -170,14 +168,12 @@ function Verdict({ icon, title, children }: { icon: ReactNode; title: string; ch
 }
 
 function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; visible?: boolean }) {
-  // Directly downloads the latest APK from GitHub
-  const apkUrl = "https://github.com/vtecbusinessgroup/miliki-wealth-guard/releases/latest/download/miliki.apk";
+  const apkUrl = "https://app.vtecgroup.co.ke/miliki.apk";
   
   return (
     <a
       href={apkUrl}
-      target="_blank"
-      rel="noopener noreferrer"
+      download="miliki.apk"
       className={
         fixed
           ? `group fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 overflow-hidden rounded-[10px] px-5 py-3 text-sm font-bold shadow-2xl transition-all duration-300 hover:-translate-y-0.5 ${
@@ -338,7 +334,6 @@ export function WebAccessBlocker() {
             <InstallButton />
           </div>
 
-          {/* Trust badge row */}
           <div className="relative mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs text-white/40">
             <span className="flex items-center gap-1.5">
               <Shield className="h-3.5 w-3.5" style={{ color: GOLD }} /> Built &amp; operated by VTEC Business Group
@@ -436,10 +431,6 @@ export function WebAccessBlocker() {
             Group's flagship digital product: a two-in-one financial co-pilot that fuses everyday budgeting with real
             investing inside a single, transparent dashboard.
           </p>
-          <p>
-            Where most apps force you to choose between tracking your shillings and growing them, MILIKI does both, at
-            the same time, in the same place.
-          </p>
         </QABlock>
 
         <QABlock num="02" icon={<Layers className="h-6 w-6" />} eyebrow="02 — The Problem" title="What Problem Did We Identify?">
@@ -447,11 +438,6 @@ export function WebAccessBlocker() {
             The average Kenyan's financial life is scattered across five different places: M-Pesa for spending, a
             SACCO passbook for savings, a separate portal for Money Market Funds, another app for NSE shares, and a
             WhatsApp group for "hot tips" nobody can verify.
-          </p>
-          <p>
-            No single source of truth exists. And the real damage isn't the clutter, it's the gap between{" "}
-            <em>"I saved something this month"</em> and <em>"that saving is now working for me."</em> That gap is
-            where most Kenyans' wealth quietly goes to die.
           </p>
         </QABlock>
 
@@ -505,13 +491,6 @@ export function WebAccessBlocker() {
             </Verdict>
             <Verdict icon={<Target className="h-4 w-4" />} title="It isn't competing with your budgeting app or your broker.">
               It replaced the need for both, by refusing to be just one of them.
-            </Verdict>
-            <Verdict icon={<TrendingUp className="h-4 w-4" />} title="Every idle shilling is a small, silent loss.">
-              Every month your money sits uninvested is a month your future self quietly pays for. MILIKI exists to
-              close that window.
-            </Verdict>
-            <Verdict icon={<Sparkles className="h-4 w-4" />} title="The best financial tools don't demand your attention.">
-              They work in the background so that ownership becomes your default, not your daily discipline.
             </Verdict>
           </div>
         </QABlock>
@@ -604,7 +583,7 @@ export function WebAccessBlocker() {
           <div className="relative mt-8">
             <InstallButton />
           </div>
-          <p className="relative mt-4 text-xs text-white/40">miliki.vtecgroup.co.ke · A VTEC Business Group product</p>
+          <p className="relative mt-4 text-xs text-white/40">app.vtecgroup.co.ke · A VTEC Business Group product</p>
         </Reveal>
       </section>
 
