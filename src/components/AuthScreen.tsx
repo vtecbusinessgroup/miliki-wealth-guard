@@ -1,4 +1,6 @@
 import { useState, CSSProperties } from "react";
+import { Geolocation } from '@capacitor/geolocation';
+import { Capacitor } from '@capacitor/core';
 import { useNavigate } from "@tanstack/react-router";
 import {
   Crown, ArrowLeft, Eye, EyeOff,
@@ -481,6 +483,14 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
       }
 
       recordTerms.mutate();
+
+      // MILIKI Security: Request Location on successful signup
+      if (Capacitor.isNativePlatform()) {
+        try {
+          await Geolocation.requestPermissions();
+        } catch (e) { /* Silent fallback if user denies */ }
+      }
+
       onSubmitted(email.trim(), fullName.trim());
 
     } catch (e: any) {
@@ -592,6 +602,14 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
     try {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
+
+      // MILIKI Security: Request Location on successful login
+      if (Capacitor.isNativePlatform()) {
+        try {
+          await Geolocation.requestPermissions();
+        } catch (e) { /* Silent fallback if user denies */ }
+      }
+
       notify.success("Welcome back!");
       onDone();
     } catch (e: any) {
