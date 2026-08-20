@@ -19,65 +19,27 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';
 
-// ── Native notification permission + push registration ───────────────────────
-// Called whenever the user enables any notification toggle for the first time,
-// or taps a toggle that is currently off.
-//
-// On native (Capacitor Android/iOS):
-//   1. Requests LocalNotifications permission  (in-app scheduled alerts)
-//   2. Requests PushNotifications permission   (FCM / APNs)
-//   3. Calls PushNotifications.register()      → fires 'registration' event
-//      which is handled by usePushNotifications hook (upserts token to DB)
-//   4. Schedules an initial in-app wealth-tip notification 1 hour out
-//
-// On web: LocalNotifications is a no-op; PushNotifications is skipped entirely.
 async function requestNotificationPermission(): Promise<boolean> {
   try {
-    // ── A. Local (in-app scheduled) notifications ────────────────────────────
+    if (!Capacitor.isNativePlatform()) return true;
+
     const localPerm = await LocalNotifications.requestPermissions();
     if (localPerm.display !== "granted") {
-      console.warn("[Notifications] Local permission denied.");
-      notify.warning("Notifications blocked. Enable them in your device settings to receive alerts.");
+      notify.warning("Notifications blocked. Enable them in your device settings.");
       return false;
     }
 
-    console.log("[Notifications] Local permission granted.");
-
-    if (Capacitor.isNativePlatform()) {
-      // ── B. Push (FCM / APNs) notifications ──────────────────────────────
-      // Check first to avoid re-prompting if already granted.
-      let pushPerm = await PushNotifications.checkPermissions();
-
-      if (pushPerm.receive === "prompt") {
-        pushPerm = await PushNotifications.requestPermissions();
-      }
-
-      if (pushPerm.receive === "granted") {
-        // Triggers the 'registration' event → usePushNotifications upserts
-        // the FCM/APNs token to public.device_tokens automatically.
-        await PushNotifications.register();
-        console.log("[Notifications] Push registration triggered.");
-      } else {
-        // Push denied but local granted — still allow in-app alerts.
-        console.warn("[Notifications] Push permission denied; in-app only.");
-      }
-
-      // ── C. Schedule initial in-app wealth-tip (1 hour from now) ─────────
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            title:        "MILIKI Wealth Tip",
-            body:         "Consistent budgeting today builds financial freedom tomorrow.",
-            id:           1,
-            schedule:     { at: new Date(Date.now() + 1000 * 60 * 60) },
-            sound:        undefined,
-            attachments:  [],
-            actionTypeId: "",
-            extra:        null,
-          },
-        ],
-      });
-    }
+    // Schedule initial in-app wealth-tip (1 hour from now)
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          title: "MILIKI Wealth Tip",
+          body: "Consistent budgeting today builds financial freedom tomorrow.",
+          id: 1,
+          schedule: { at: new Date(Date.now() + 1000 * 60 * 60) },
+        },
+      ],
+    });
 
     return true;
   } catch (error) {
@@ -534,15 +496,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
 /* ============================================================
    CONNECTED ACCOUNTS
    ============================================================ */
-// NOTE: The global Window declaration for MilikiNative now lives in
-// src/hooks/useMpesaSync.ts so it is shared across the whole app.
-// We keep a local ambient augmentation here as a safety fallback so
-// this modal compiles even if the hook file isn't imported yet.
-declare global {
-  interface Window {
-    MilikiNative?: { readMpesaSms?: () => Promise<void> };
-  }
-}
 
 function formatLastSync(iso: string | null | undefined): string {
   if (!iso) return "Never synced";
@@ -570,52 +523,32 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   const [syncing,    setSyncing]    = useState(false);
   const [justSynced, setJustSynced] = useState(false);
 
-  // ── Native bridge detection ────────────────────────────────────────────────
-  // Re-evaluated each render so it reacts if the bridge becomes available
-  // mid-session (e.g. PWA install completing in the background).
-  const hasNativeBridge =
-    typeof window !== "undefined" &&
-    typeof window.MilikiNative?.readMpesaSms === "function";
+  const hasNativeBridge = Capacitor.isNativePlatform();
 
-  // ── Native background listener lifecycle ──────────────────────────────────
-  // When auto-sync is enabled and we are on a native device, keep the
-  // CustomEvent listener alive for the lifetime of this modal.  On web this
-  // effect is a no-op (hasNativeBridge is false).
-  useEffect(() => {
-    if (!open || !enabled || !hasNativeBridge) return;
-
-    const handleIncoming = () => {
-      // Actual message parsing is handled by the useMpesaSync hook inside
-      // MpesaSyncModal.  This listener's only job in Settings is to update
-      // the "last synced" timestamp so the status row feels live.
-      update
-        .mutateAsync({ mpesa_last_synced_at: new Date().toISOString() } as any)
-        .catch(() => { /* non-critical */ });
-    };
-
-    window.addEventListener("onMpesaMessageReceived", handleIncoming);
-    return () => {
-      window.removeEventListener("onMpesaMessageReceived", handleIncoming);
-    };
-  }, [open, enabled, hasNativeBridge]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── runSync ────────────────────────────────────────────────────────────────
   const runSync = async () => {
     setSyncing(true);
     try {
       if (hasNativeBridge) {
-        // Triggers the native permission dialogue + starts background SMS scan.
-        await window.MilikiNative!.readMpesaSms!();
+        // 1. Trigger the Native SMS Permission Pop-up
+        const permStatus = await SMSInboxReader.checkPermissions();
+        if (permStatus.messages !== 'granted') {
+           await SMSInboxReader.requestPermissions();
+        }
+
+        // 2. Fetch the latest M-Pesa messages
+        const { messages } = await SMSInboxReader.getMessages({
+          filter: { sender: "MPESA", limit: 20 }
+        });
+        console.log("Successfully securely read M-Pesa SMS:", messages.length);
       } else {
-        notify.info(
-          "Auto-read isn't available in the browser. " +
-          "Paste your M-Pesa messages from Home → Add Transaction instead."
-        );
+        notify.info("Auto-read isn't available in the browser. Use Manual Paste on Home for now.");
       }
+
       await update.mutateAsync({
         mpesa_sync_enabled: true,
         mpesa_last_synced_at: new Date().toISOString(),
       } as any);
+
       setJustSynced(true);
       setTimeout(() => setJustSynced(false), 2000);
     } catch (e: any) {
