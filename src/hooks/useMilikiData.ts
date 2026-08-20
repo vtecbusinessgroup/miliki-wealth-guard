@@ -66,6 +66,18 @@ export type Profile = {
   miliki_id: string | null;
 };
 
+export type DeviceToken = {
+  id:                 string
+  user_id:            string
+  token:              string
+  platform:           'android' | 'ios' | 'web'
+  device_fingerprint: string
+  is_active:          boolean
+  app_version:        string | null
+  created_at:         string
+  updated_at:         string
+}
+
 // ─── Read hooks ───────────────────────────────────────────────────────────────
 
 /**
@@ -403,6 +415,61 @@ export function useUpsertBudget() {
       qc.invalidateQueries({ queryKey: ["budgets"] });
     },
   });
+}
+
+// ── Push notification / device token hooks ────────────────────────────────────
+
+/**
+ * Upserts an FCM/APNs token for the current user + device fingerprint.
+ * Called by usePushNotifications on every registration event (including
+ * token refreshes).  Uses onConflict: user_id,device_fingerprint so
+ * re-installs update the existing row rather than creating duplicates.
+ */
+export function useUpsertDeviceToken() {
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (input: {
+      token:              string
+      platform:           'android' | 'ios' | 'web'
+      device_fingerprint: string
+      app_version?:       string
+    }) => {
+      if (!user) throw new Error('Not signed in')
+      const { error } = await supabase
+        .from('device_tokens')
+        .upsert(
+          {
+            user_id:            user.id,
+            token:              input.token,
+            platform:           input.platform,
+            device_fingerprint: input.device_fingerprint,
+            is_active:          true,
+            app_version:        input.app_version ?? null,
+          },
+          { onConflict: 'user_id,device_fingerprint' }
+        )
+      if (error) throw error
+    },
+  })
+}
+
+/**
+ * Marks a device token as inactive (e.g. on sign-out or when FCM reports
+ * the token is stale).  Does not delete the row — preserves audit history.
+ */
+export function useDeactivateDeviceToken() {
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (device_fingerprint: string) => {
+      if (!user) throw new Error('Not signed in')
+      const { error } = await supabase
+        .from('device_tokens')
+        .update({ is_active: false })
+        .eq('user_id', user.id)
+        .eq('device_fingerprint', device_fingerprint)
+      if (error) throw error
+    },
+  })
 }
 
 export function useUpdateGoal() {
