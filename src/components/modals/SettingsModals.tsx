@@ -1,24 +1,24 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Bell, TrendingUp, Activity, Star, Landmark,
   ShieldCheck, Lock, Eye, EyeOff, Trash2,
   Smartphone, BookOpen, Users, GraduationCap,
   MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
-  Loader2, Sparkles, Crown, Wallet, AlertTriangle, X,
+  Loader2, Sparkles, Crown, Wallet, AlertTriangle,
 } from "lucide-react";
-import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
+import { BottomSheet, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, type NotificationPrefs } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { APP_VERSION } from "@/lib/version";
 import { CodeInput } from "../auth/CodeInput";
 import { callAccountSecurity } from "@/lib/accountSecurity";
-import { useTheme } from "@/hooks/useTheme";
+import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-// Dynamically register the SMS plugin to bypass the Vite export crash
+// Dynamically register the SMS plugin to bypass Vite compilation errors
 const SMSInboxReader = registerPlugin<any>('SMSInboxReader');
 
 async function requestNotificationPermission(): Promise<boolean> {
@@ -31,7 +31,6 @@ async function requestNotificationPermission(): Promise<boolean> {
       return false;
     }
 
-    // Schedule initial in-app wealth-tip (1 hour from now)
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -52,9 +51,6 @@ async function requestNotificationPermission(): Promise<boolean> {
 
 const BRAND_GOLD = "#D4AF37";
 
-/* ============================================================
-   NOTIFICATIONS
-   ============================================================ */
 const NOTIF_OPTIONS: {
   key: keyof NotificationPrefs; Icon: any; label: string; sub: string; cadence: string;
 }[] = [
@@ -190,9 +186,6 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
               onClick={async () => {
                 const turningOn = !prefs[o.key];
                 if (turningOn) {
-                  // Request native OS notification permission before enabling.
-                  // If the user denies, we keep the pref off so the DB isn't
-                  // updated with a setting the OS will silently suppress.
                   const granted = await requestNotificationPermission();
                   if (!granted) return;
                 }
@@ -235,9 +228,6 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   );
 }
 
-/* ============================================================
-   SECURITY & PRIVACY
-   ============================================================ */
 export function SecurityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const th       = useTheme();
@@ -251,7 +241,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving]   = useState(false);
 
-  /* ── password-visibility toggles ── */
   const [showCur,     setShowCur]     = useState(false);
   const [showNext,    setShowNext]    = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -312,7 +301,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
       <div style={{ paddingBottom: 40 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>CHANGE PASSWORD</p>
         <div className="flex flex-col" style={{ gap: 12 }}>
-          {/* ── helper: renders one themed password field ── */}
           {(
             [
               { key: "cur"     as const, label: "Current Password",     value: cur,     setValue: setCur,     show: showCur,     setShow: setShowCur     },
@@ -321,72 +309,22 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
             ] as const
           ).map(({ key, label, value, setValue, show, setShow }) => {
             const isFocused = focusedPw === key;
-            const borderColor = isFocused
-              ? BRAND_GOLD
-              : isDay ? "rgba(139,105,20,0.25)" : "rgba(255,255,255,0.08)";
+            const borderColor = isFocused ? BRAND_GOLD : isDay ? "rgba(139,105,20,0.25)" : "rgba(255,255,255,0.08)";
             return (
               <div key={key}>
                 <label style={labelStyle}>{label}</label>
-                {/* wrapper — position:relative so icons can sit inside */}
                 <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                  {/* Left: lock icon */}
-                  <Lock
-                    size={15}
-                    color={isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555")}
-                    style={{
-                      position: "absolute",
-                      left: 14,
-                      pointerEvents: "none",
-                      transition: "color 0.2s",
-                      flexShrink: 0,
-                    }}
-                  />
-                  {/* The actual input */}
+                  <Lock size={15} color={isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555")} style={{ position: "absolute", left: 14, pointerEvents: "none", transition: "color 0.2s", flexShrink: 0 }} />
                   <input
                     type={show ? "text" : "password"}
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
                     onFocus={() => setFocusedPw(key)}
                     onBlur={() => setFocusedPw(null)}
-                    style={{
-                      width: "100%",
-                      height: 52,
-                      borderRadius: 12,
-                      border: `1.5px solid ${borderColor}`,
-                      background: isDay ? "rgba(139,105,20,0.06)" : "#111111",
-                      color: textPrimary,
-                      fontFamily: "Inter",
-                      fontSize: 14,
-                      paddingLeft: 42,
-                      paddingRight: 48,
-                      outline: "none",
-                      transition: "border-color 0.2s",
-                      boxSizing: "border-box",
-                    }}
+                    style={{ width: "100%", height: 52, borderRadius: 12, border: `1.5px solid ${borderColor}`, background: isDay ? "rgba(139,105,20,0.06)" : "#111111", color: textPrimary, fontFamily: "Inter", fontSize: 14, paddingLeft: 42, paddingRight: 48, outline: "none", transition: "border-color 0.2s", boxSizing: "border-box" }}
                   />
-                  {/* Right: eye toggle */}
-                  <button
-                    type="button"
-                    onClick={() => setShow(!show)}
-                    style={{
-                      position: "absolute",
-                      right: 14,
-                      background: "transparent",
-                      border: "none",
-                      cursor: "pointer",
-                      padding: 4,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555"),
-                      transition: "color 0.2s",
-                    }}
-                    aria-label={show ? "Hide password" : "Show password"}
-                  >
-                    {show
-                      ? <EyeOff size={16} />
-                      : <Eye    size={16} />
-                    }
+                  <button type="button" onClick={() => setShow(!show)} style={{ position: "absolute", right: 14, background: "transparent", border: "none", cursor: "pointer", padding: 4, display: "flex", alignItems: "center", justifyContent: "center", color: isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555"), transition: "color 0.2s" }}>
+                    {show ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
               </div>
@@ -412,21 +350,13 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         ))}
 
-        <button
-          onClick={() => setDeleteStep("warning")}
-          className="flex items-center w-full"
-          style={{ gap: 12, padding: "14px 0", marginTop: 8, background: "transparent", border: "none", borderTop: `1px solid ${divider}` }}
-        >
+        <button onClick={() => setDeleteStep("warning")} className="flex items-center w-full" style={{ gap: 12, padding: "14px 0", marginTop: 8, background: "transparent", border: "none", borderTop: `1px solid ${divider}` }}>
           <Trash2 size={16} color="#EF4444" />
           <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Delete My Account</span>
         </button>
 
-        {/* Step 1: warning */}
         {deleteStep === "warning" && (
-          <div
-            onClick={() => setDeleteStep("idle")}
-            style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
-          >
+          <div onClick={() => setDeleteStep("idle")} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
             <div onClick={(e) => e.stopPropagation()} style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
               <div className="flex items-center" style={{ gap: 10, marginBottom: 16 }}>
                 <AlertTriangle size={20} color="#EF4444" />
@@ -436,57 +366,30 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                 This will permanently delete your account, all goals, transactions, and financial data after a 30-day grace period. This action cannot be undone.
               </p>
               <div style={{ display: "flex", gap: 10 }}>
-                <button
-                  onClick={() => setDeleteStep("idle")}
-                  style={{ flex: 1, height: 44, background: "#1A1A1A", border: "1px solid #2A2A2A", color: "#FFFFFF", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={requestDeletion}
-                  disabled={sendingCode}
-                  style={{ flex: 1, height: 44, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#EF4444", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}
-                >
-                  {sendingCode ? "Sending..." : "Yes, Delete"}
-                </button>
+                <button onClick={() => setDeleteStep("idle")} style={{ flex: 1, height: 44, background: "#1A1A1A", border: "1px solid #2A2A2A", color: "#FFFFFF", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}>Cancel</button>
+                <button onClick={requestDeletion} disabled={sendingCode} style={{ flex: 1, height: 44, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#EF4444", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}>{sendingCode ? "Sending..." : "Yes, Delete"}</button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Step 2: code */}
         {deleteStep === "code" && (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
             <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
               <h3 style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: "#FFFFFF", marginBottom: 8 }}>Confirm Deletion</h3>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6, marginBottom: 20 }}>
-                Enter the 6-digit code sent to <span style={{ color: BRAND_GOLD }}>{maskedTarget}</span>
-              </p>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6, marginBottom: 20 }}>Enter the 6-digit code sent to <span style={{ color: BRAND_GOLD }}>{maskedTarget}</span></p>
               <CodeInput length={6} onComplete={confirmDeletion} loading={verifyingCode} />
-              <button
-                onClick={() => setDeleteStep("idle")}
-                style={{ marginTop: 16, width: "100%", height: 40, background: "transparent", border: "none", color: "#555555", fontFamily: "Inter", fontSize: 13, cursor: "pointer" }}
-              >
-                Cancel
-              </button>
+              <button onClick={() => setDeleteStep("idle")} style={{ marginTop: 16, width: "100%", height: 40, background: "transparent", border: "none", color: "#555555", fontFamily: "Inter", fontSize: 13, cursor: "pointer" }}>Cancel</button>
             </div>
           </div>
         )}
 
-        {/* Step 3: done */}
         {deleteStep === "done" && (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
             <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", textAlign: "center", border: "1px solid rgba(239,68,68,0.3)" }}>
               <h3 style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: "#FFFFFF", marginBottom: 8 }}>Account Scheduled for Deletion</h3>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6 }}>
-                Your account and all data will be permanently deleted on <span style={{ color: "#EF4444" }}>{scheduledDate}</span>. You have been signed out.
-              </p>
-              <button
-                onClick={() => navigate({ to: "/auth" })}
-                style={{ marginTop: 20, width: "100%", height: 44, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#EF4444", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}
-              >
-                OK
-              </button>
+              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6 }}>Your account and all data will be permanently deleted on <span style={{ color: "#EF4444" }}>{scheduledDate}</span>. You have been signed out.</p>
+              <button onClick={() => navigate({ to: "/auth" })} style={{ marginTop: 20, width: "100%", height: 44, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#EF4444", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}>OK</button>
             </div>
           </div>
         )}
@@ -494,10 +397,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
     </BottomSheet>
   );
 }
-
-/* ============================================================
-   CONNECTED ACCOUNTS
-   ============================================================ */
 
 function formatLastSync(iso: string | null | undefined): string {
   if (!iso) return "Never synced";
@@ -531,20 +430,20 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     setSyncing(true);
     try {
       if (hasNativeBridge) {
-        // 1. Trigger the Native SMS Permission Pop-up safely
-        const permStatus = await SMSInboxReader.checkPermissions();
-        if (permStatus?.messages !== 'granted' && permStatus?.sms !== 'granted') {
-           await SMSInboxReader.requestPermissions();
-        }
-
-        // 2. Fetch the latest M-Pesa messages with a fallback for API versions
         try {
-          await SMSInboxReader.getMessages({
+          const permStatus = await SMSInboxReader.checkPermissions();
+          if (permStatus?.sms !== 'granted' && permStatus?.messages !== 'granted') {
+             await SMSInboxReader.requestPermissions();
+          }
+
+          // Fetch the latest M-Pesa messages
+          const { messages } = await SMSInboxReader.getMessages({
             filter: { sender: "MPESA", limit: 20 }
           });
-          console.log("Successfully securely read M-Pesa SMS");
-        } catch (err) {
-          console.log("Fallback to older SMS API version");
+          console.log("Successfully securely read M-Pesa SMS:", messages?.length);
+        } catch (smsError) {
+          console.error("Modern SMS API failed, trying fallback:", smsError);
+          // Fallback for older plugin API versions
           await SMSInboxReader.getSMSList({
             filter: { sender: "MPESA", limit: 20 }
           });
@@ -560,32 +459,18 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
       setJustSynced(true);
       setTimeout(() => setJustSynced(false), 2000);
+      notify.success("M-Pesa Auto-Sync enabled. New messages will import automatically.");
     } catch (e: any) {
-      notify.warning(e.message ?? "Could not sync right now");
+      notify.warning("SMS Permission denied or plugin failed.");
     } finally {
       setSyncing(false);
     }
   };
 
-  // ── toggleEnabled ──────────────────────────────────────────────────────────
   const toggleEnabled = async () => {
     if (!enabled) {
-      // ── Turning ON ──────────────────────────────────────────────────────
       await runSync();
-
-      if (hasNativeBridge) {
-        notify.success(
-          "M-Pesa Auto-Sync enabled. New messages will import automatically."
-        );
-      } else {
-        notify.success(
-          "M-Pesa Auto-Sync enabled. " +
-          "Auto-Sync is waiting for the native app installation. " +
-          "Use Manual Paste on Home for now."
-        );
-      }
     } else {
-      // ── Turning OFF ─────────────────────────────────────────────────────
       try {
         await update.mutateAsync({ mpesa_sync_enabled: false } as any);
         notify.info("M-Pesa Auto-Sync disabled. No new messages will be imported.");
@@ -608,14 +493,12 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
           into your Home tab budget. No manual entry needed.
         </p>
 
-        {/* ── M-Pesa card ─────────────────────────────────────────────────── */}
         <div style={{
           position: "relative", overflow: "hidden",
           background: enabled ? "linear-gradient(150deg, #0E1A0E, #0A0A0A)" : "#111111",
           border: `1px solid ${enabled ? "rgba(34,197,94,0.4)" : "rgba(255,255,255,0.08)"}`,
           borderRadius: 16, padding: 20,
         }}>
-          {/* Animated sweep overlay when enabled */}
           {enabled && (
             <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
               <div style={{
@@ -626,7 +509,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             </div>
           )}
 
-          {/* Header row */}
           <div className="flex items-center justify-between">
             <div className="flex items-center" style={{ gap: 12 }}>
               <div className="flex items-center justify-center" style={{
@@ -667,11 +549,9 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
               </div>
             </div>
 
-            {/* Toggle — calls the enhanced toggleEnabled above */}
             <Toggle on={enabled} onClick={toggleEnabled} />
           </div>
 
-          {/* Sync Now button (only when enabled) */}
           {enabled && (
             <button
               onClick={runSync}
@@ -689,7 +569,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             </button>
           )}
 
-          {/* Browser fallback note */}
           {!hasNativeBridge && (
             <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "#666666", marginTop: 12, lineHeight: 1.5 }}>
               Running in the browser: auto-read isn't available here, so we'll
@@ -699,7 +578,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
           )}
         </div>
 
-        {/* ── Security note ────────────────────────────────────────────────── */}
         <div className="flex items-center" style={{ gap: 8, marginTop: 20 }}>
           <ShieldCheck size={14} color={isDay ? "#7A6030" : "#555555"} />
           <span style={{ fontFamily: "Inter", fontSize: 11, color: textSub, lineHeight: 1.5 }}>
@@ -712,9 +590,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   );
 }
 
-/* ============================================================
-   FINANCIAL EDUCATION
-   ============================================================ */
 export function EducationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th     = useTheme();
   const isDay  = th.mode === "day";
@@ -725,7 +600,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
   return (
     <BottomSheet open={open} onClose={onClose} title="Financial Education">
       <div style={{ paddingBottom: 40 }}>
-        {/* IMA hero card */}
         <div style={{
           background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
@@ -766,7 +640,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
 
         <div style={{ height: 1, background: divider, margin: "20px 0" }} />
 
-        {/* Updated to reference Financial Free (not "MILIKI PRO") */}
         <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12, fontWeight: 700 }}>
           INCLUDED IN FINANCIAL FREE
         </p>
@@ -786,9 +659,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
-/* ============================================================
-   HELP & SUPPORT
-   ============================================================ */
 function SocialCard({
   onClick, bg, border, circleBg, circleBorder, letter, label, handle, handleColor,
 }: {
@@ -868,9 +738,6 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-/* ============================================================
-   ABOUT MILIKI
-   ============================================================ */
 export function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th     = useTheme();
   const isDay  = th.mode === "day";
@@ -882,7 +749,6 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
-        {/* Dark hero — stays dark in both themes for brand contrast */}
         <div style={{
           background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
