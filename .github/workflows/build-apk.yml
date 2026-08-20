@@ -37,6 +37,13 @@ jobs:
       - name: Add Android Platform
         run: bunx cap add android
 
+      - name: Generate App Icon
+        run: |
+          bun add -D @capacitor/assets
+          mkdir -p assets
+          cp public/miliki-icon-512.png assets/icon.png
+          bunx @capacitor/assets generate --android
+
       - name: Build Android APK
         run: |
           cd android
