@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Toaster } from "sonner";
 
@@ -43,6 +43,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    // Local-only error logging — no external reporting dependency
     console.error("Root error boundary caught:", error);
   }, [error]);
 
@@ -128,20 +129,32 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  
+  // 1. Add state to hold the check until the component mounts
+  const [isNative, setIsNative] = useState<boolean | null>(null);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+    
+    // 2. Safely check platform after mount to avoid bridge injection race conditions
+    setIsNative(Capacitor.isNativePlatform());
   }, []);
 
+  // 3. While checking, render a dark background that matches the splash screen
+  // This completely eliminates the "flash" of the web UI.
+  if (isNative === null) {
+    return <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw" }} />;
+  }
+
   // ── THE NATIVE GATEKEEPER ──────────────────────────────────────────────
-  // If the visitor is on a standard desktop/mobile browser, block the app
-  // and show the download portal.
-  if (!Capacitor.isNativePlatform()) {
+  // If definitely on the web, block access
+  if (!isNative) {
     return <WebAccessBlocker />;
   }
 
+  // Otherwise, load the full native app
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -161,4 +174,3 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
-
