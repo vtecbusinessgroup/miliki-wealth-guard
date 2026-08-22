@@ -141,32 +141,32 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         
-        {/* State 1: Awaiting hardware check (Black Splash) */}
-        {isNative === null ? (
+        {/* 1. We keep Outlet in the tree ALWAYS to prevent TanStack crashes, but hide it if blocked */}
+        <div style={{ display: isNative === true ? "block" : "none", height: "100%", width: "100%" }}>
+          <Outlet />
+          <UpdatePromptModal />
+          <SupportChatButton />
+          <Toaster
+            position="bottom-center"
+            offset={90}
+            gap={8}
+            toastOptions={{
+              unstyled: false,
+              className: "miliki-toast",
+            }}
+          />
+        </div>
+
+        {/* 2. Splash Screen Holder (While checking platform) */}
+        {isNative === null && (
           <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
-        ) 
-        /* State 2: Confirmed Web Browser (Gatekeeper) */
-        : isNative === false ? (
-          <div style={{ position: "absolute", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
+        )}
+
+        {/* 3. Gatekeeper for Web Browsers (If strictly on web) */}
+        {isNative === false && (
+          <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden" }}>
             <WebAccessBlocker />
           </div>
-        ) 
-        /* State 3: Confirmed Native App (Full Dashboard) */
-        : (
-          <>
-            <Outlet />
-            <UpdatePromptModal />
-            <SupportChatButton />
-            <Toaster
-              position="bottom-center"
-              offset={90}
-              gap={8}
-              toastOptions={{
-                unstyled: false,
-                className: "miliki-toast",
-              }}
-            />
-          </>
         )}
 
       </ThemeProvider>
