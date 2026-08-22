@@ -168,16 +168,31 @@ function Verdict({ icon, title, children }: { icon: ReactNode; title: string; ch
 }
 
 function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; visible?: boolean }) {
+  const [isDownloading, setIsDownloading] = useState(false);
   const apkUrl = "https://github.com/vtecbusinessgroup/miliki-wealth-guard/releases/latest/download/miliki.apk";
   
+  const handleDownload = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (isDownloading) return;
+    
+    setIsDownloading(true);
+    
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = apkUrl;
+    document.body.appendChild(iframe);
+    
+    setTimeout(() => {
+      setIsDownloading(false);
+      if (document.body.contains(iframe)) {
+        document.body.removeChild(iframe);
+      }
+    }, 3500);
+  };
+
   return (
-    <a
-      href={apkUrl}
-      onClick={(e) => {
-        // Prevents opening a new tab and forces background download
-        e.preventDefault();
-        window.location.href = apkUrl;
-      }}
+    <button
+      onClick={handleDownload}
       className={
         fixed
           ? `group fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 overflow-hidden rounded-[10px] px-5 py-3 text-sm font-bold shadow-2xl transition-all duration-300 hover:-translate-y-0.5 ${
@@ -190,15 +205,27 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
         color: BLACK,
         fontFamily: BODY_FONT,
         boxShadow: fixed ? "0 10px 30px rgba(201,162,39,0.45)" : "0 8px 24px rgba(201,162,39,0.3)",
-        cursor: "pointer"
+        border: "none",
+        cursor: isDownloading ? "default" : "pointer"
       }}
     >
+      <style>{`@keyframes miliki-spin { 100% { transform: rotate(360deg); } }`}</style>
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -translate-x-full skew-x-[-20deg] bg-white/30 transition-transform duration-700 group-hover:translate-x-full"
       />
-      <Download className="relative h-4 w-4" /> <span className="relative">Download MILIKI APK</span>
-    </a>
+      {isDownloading ? (
+        <>
+          <div style={{ width: 15, height: 15, border: '2px solid #0A0A0A', borderTopColor: 'transparent', borderRadius: '50%', animation: 'miliki-spin 1s linear infinite' }} />
+          <span className="relative">Downloading...</span>
+        </>
+      ) : (
+        <>
+          <Download className="relative h-4 w-4" /> 
+          <span className="relative">Download MILIKI APK</span>
+        </>
+      )}
+    </button>
   );
 }
 
@@ -210,12 +237,25 @@ function MilikiNav() {
     >
       <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5">
         <a href="https://vtecgroup.co.ke" className="flex items-center gap-2.5 group">
-          <img
-            src="/miliki-icon-512.png"
-            alt="MILIKI App"
-            className="h-9 w-9 rounded-xl object-cover"
-            style={{ boxShadow: "0 0 16px rgba(201,162,39,0.35)" }}
-          />
+          <div 
+            style={{ 
+              width: 36, 
+              height: 36, 
+              backgroundColor: "#FFFFFF", 
+              borderRadius: "50%", 
+              display: "flex", 
+              alignItems: "center", 
+              justifyContent: "center", 
+              overflow: "hidden",
+              padding: 2
+            }}
+          >
+            <img
+              src="/vtec-logo.png"
+              alt="VTEC Business Group"
+              style={{ width: "100%", height: "100%", objectFit: "contain" }}
+            />
+          </div>
           <span className="leading-tight">
             <span className="block text-white font-bold text-sm tracking-wide" style={{ fontFamily: BODY_FONT }}>
               MILIKI
@@ -596,3 +636,5 @@ export function WebAccessBlocker() {
     </div>
   );
 }
+
+export default MilikiPage;
