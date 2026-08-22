@@ -177,16 +177,15 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
     
     setIsDownloading(true);
     
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = apkUrl;
-    document.body.appendChild(iframe);
+    const a = document.createElement("a");
+    a.href = apkUrl;
+    a.download = "miliki.apk";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     
     setTimeout(() => {
       setIsDownloading(false);
-      if (document.body.contains(iframe)) {
-        document.body.removeChild(iframe);
-      }
     }, 3500);
   };
 
@@ -636,5 +635,3 @@ export function WebAccessBlocker() {
     </div>
   );
 }
-
-export default MilikiPage;
