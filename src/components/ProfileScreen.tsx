@@ -774,4 +774,3 @@ export function ProfileScreen() {
     </div>
   );
 }
-
