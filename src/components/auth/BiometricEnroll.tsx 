@@ -18,7 +18,7 @@ import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { supabase } from '@/integrations/supabase/client';
-import { notify } from '../../lib/notify';
+import { notify } from "@/lib/notify";  // Changed to absolute alias
 
 // ── Storage helpers (shared with BiometricSignIn via direct import) ────────────
 export const PREF_ENROLLED = (uid: string) => `miliki_bio_enrolled_${uid}`;
