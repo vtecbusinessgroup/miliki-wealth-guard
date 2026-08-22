@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 export function UpdatePromptModal() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [latestVersion, setLatestVersion] = useState("");
+  const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
     // Only check for APK updates on native Android devices
@@ -13,14 +14,12 @@ export function UpdatePromptModal() {
 
     async function checkForUpdate() {
       try {
-        // Fetch from your own public folder instead of the blocked GitHub API
         const res = await fetch(`https://app.vtecgroup.co.ke/version.json?t=${Date.now()}`);
         if (!res.ok) return;
 
         const data = await res.json();
         const remoteVersion = data.version;
 
-        // Compare remote version string with local APP_VERSION
         if (remoteVersion && remoteVersion !== APP_VERSION) {
           setLatestVersion(remoteVersion);
           setUpdateAvailable(true);
@@ -36,6 +35,25 @@ export function UpdatePromptModal() {
   if (!updateAvailable) return null;
 
   const downloadUrl = "https://github.com/vtecbusinessgroup/miliki-wealth-guard/releases/latest/download/miliki.apk";
+
+  const handleUpdate = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (isDownloading) return;
+    
+    setIsDownloading(true);
+    
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = downloadUrl;
+    document.body.appendChild(iframe);
+    
+    setTimeout(() => {
+      setIsDownloading(false);
+      if (document.body.contains(iframe)) {
+        document.body.removeChild(iframe);
+      }
+    }, 3500);
+  };
 
   return (
     <div
@@ -87,13 +105,8 @@ export function UpdatePromptModal() {
           Version <span style={{ color: "#D4AF37", fontWeight: 600 }}>{latestVersion || "new"}</span> of MILIKI is ready. Download the update to get the latest features and security improvements.
         </p>
 
-        <a
-          href={downloadUrl}
-          onClick={(e) => {
-            // Prevents opening a new tab and forces background download
-            e.preventDefault();
-            window.location.href = downloadUrl;
-          }}
+        <button
+          onClick={handleUpdate}
           style={{
             display: "flex",
             alignItems: "center",
@@ -107,14 +120,24 @@ export function UpdatePromptModal() {
             fontFamily: "Inter",
             fontSize: 13,
             fontWeight: 700,
-            textDecoration: "none",
+            border: "none",
             boxShadow: "0 4px 18px rgba(212,175,55,0.3)",
-            cursor: "pointer"
+            cursor: isDownloading ? "default" : "pointer"
           }}
         >
-          <Download size={16} color="#0A0A0A" />
-          Update MILIKI Now
-        </a>
+          <style>{`@keyframes miliki-spin { 100% { transform: rotate(360deg); } }`}</style>
+          {isDownloading ? (
+            <>
+              <div style={{ width: 16, height: 16, border: '2px solid #0A0A0A', borderTopColor: 'transparent', borderRadius: '50%', animation: 'miliki-spin 1s linear infinite' }} />
+              Downloading...
+            </>
+          ) : (
+            <>
+              <Download size={16} color="#0A0A0A" />
+              Update MILIKI Now
+            </>
+          )}
+        </button>
 
         <button
           onClick={() => setUpdateAvailable(false)}
