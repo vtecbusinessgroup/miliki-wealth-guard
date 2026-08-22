@@ -173,6 +173,7 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
   return (
     <a
       href={apkUrl}
+      download="miliki.apk"
       className={
         fixed
           ? `group fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 overflow-hidden rounded-[10px] px-5 py-3 text-sm font-bold shadow-2xl transition-all duration-300 hover:-translate-y-0.5 ${
@@ -590,5 +591,3 @@ export function WebAccessBlocker() {
     </div>
   );
 }
-
-export default MilikiPage;
