@@ -14,7 +14,7 @@ import { PrivacyPolicyModal } from "./auth/PrivacyPolicyModal";
 import { OtpVerification } from "./auth/OtpVerification";
 import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
-import { BiometricSignIn } from "@/components/auth/BiometricSignIn";  // ✅ Updated to absolute alias
+import { BiometricSignIn } from "./auth/BiometricSignIn.tsx";  // ✅ Added .tsx
 import { useTheme, Theme, NIGHT } from "@/hooks/useTheme";
 
 /* ─────────────────────────────────────────────
