@@ -141,31 +141,24 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         
-        {/* 1. We keep Outlet in the tree ALWAYS to prevent TanStack crashes, but hide it if blocked */}
-        <div style={{ display: isNative === true ? "block" : "none", height: "100%", width: "100%" }}>
-          <Outlet />
-          <UpdatePromptModal />
-          <SupportChatButton />
-          <Toaster
-            position="bottom-center"
-            offset={90}
-            gap={8}
-            toastOptions={{
-              unstyled: false,
-              className: "miliki-toast",
-            }}
-          />
-        </div>
+        {/* 1. We keep Outlet ALWAYS rendered to prevent TanStack routing crashes */}
+        <Outlet />
+        <UpdatePromptModal />
+        <SupportChatButton />
+        <Toaster
+          position="bottom-center"
+          offset={90}
+          gap={8}
+          toastOptions={{
+            unstyled: false,
+            className: "miliki-toast",
+          }}
+        />
 
-        {/* 2. Splash Screen Holder (While checking platform) */}
-        {isNative === null && (
-          <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
-        )}
-
-        {/* 3. Gatekeeper for Web Browsers (If strictly on web) */}
-        {isNative === false && (
+        {/* 2. OVERLAY GATEKEEPER - Hides the app entirely if on the web or loading */}
+        {isNative !== true && (
           <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden" }}>
-            <WebAccessBlocker />
+            {isNative === false && <WebAccessBlocker />}
           </div>
         )}
 
