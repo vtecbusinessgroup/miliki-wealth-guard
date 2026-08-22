@@ -43,7 +43,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    // Local-only error logging — no external reporting dependency
     console.error("Root error boundary caught:", error);
   }, [error]);
 
@@ -129,47 +128,47 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  
-  // 1. Add state to hold the check until the component mounts
   const [isNative, setIsNative] = useState<boolean | null>(null);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-    
-    // 2. Safely check platform after mount to avoid bridge injection race conditions
     setIsNative(Capacitor.isNativePlatform());
   }, []);
 
-  // 3. While checking, render a dark background that matches the splash screen
-  // This completely eliminates the "flash" of the web UI.
-  if (isNative === null) {
-    return <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw" }} />;
-  }
-
-  // ── THE NATIVE GATEKEEPER ──────────────────────────────────────────────
-  // If definitely on the web, block access
-  if (!isNative) {
-    return <WebAccessBlocker />;
-  }
-
-  // Otherwise, load the full native app
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <Outlet />
-        <UpdatePromptModal />
-        <SupportChatButton />
-        <Toaster
-          position="bottom-center"
-          offset={90}
-          gap={8}
-          toastOptions={{
-            unstyled: false,
-            className: "miliki-toast",
-          }}
-        />
+        
+        {/* We keep Outlet in the React tree to prevent Router crashes, but hide it if blocked */}
+        <div style={{ display: isNative === true ? "block" : "none", height: "100%", width: "100%" }}>
+          <Outlet />
+          <UpdatePromptModal />
+          <SupportChatButton />
+          <Toaster
+            position="bottom-center"
+            offset={90}
+            gap={8}
+            toastOptions={{
+              unstyled: false,
+              className: "miliki-toast",
+            }}
+          />
+        </div>
+
+        {/* 1. Splash Screen Holder (While checking platform) */}
+        {isNative === null && (
+          <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
+        )}
+
+        {/* 2. Gatekeeper for Web Browsers (If strictly on web) */}
+        {isNative === false && (
+          <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden" }}>
+            <WebAccessBlocker />
+          </div>
+        )}
+
       </ThemeProvider>
     </QueryClientProvider>
   );
