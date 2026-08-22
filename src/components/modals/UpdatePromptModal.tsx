@@ -42,16 +42,15 @@ export function UpdatePromptModal() {
     
     setIsDownloading(true);
     
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = downloadUrl;
-    document.body.appendChild(iframe);
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.download = "miliki.apk";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     
     setTimeout(() => {
       setIsDownloading(false);
-      if (document.body.contains(iframe)) {
-        document.body.removeChild(iframe);
-      }
     }, 3500);
   };
 
