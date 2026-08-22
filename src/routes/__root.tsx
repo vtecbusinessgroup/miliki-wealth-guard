@@ -137,11 +137,26 @@ function RootComponent() {
     setIsNative(Capacitor.isNativePlatform());
   }, []);
 
+  // 1. Splash Screen Holder (While checking platform)
+  if (isNative === null) {
+    return <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw" }} />;
+  }
+
+  // 2. Gatekeeper for Web Browsers (Bypasses app rendering completely to prevent crashes)
+  if (isNative === false) {
+    return (
+      <ThemeProvider>
+        <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw", overflowX: "hidden" }}>
+          <WebAccessBlocker />
+        </div>
+      </ThemeProvider>
+    );
+  }
+
+  // 3. Full Native App Mount
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        
-        {/* 1. We keep Outlet ALWAYS rendered to prevent TanStack routing crashes */}
         <Outlet />
         <UpdatePromptModal />
         <SupportChatButton />
@@ -154,14 +169,6 @@ function RootComponent() {
             className: "miliki-toast",
           }}
         />
-
-        {/* 2. OVERLAY GATEKEEPER - Hides the app entirely if on the web or loading */}
-        {isNative !== true && (
-          <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden" }}>
-            {isNative === false && <WebAccessBlocker />}
-          </div>
-        )}
-
       </ThemeProvider>
     </QueryClientProvider>
   );
