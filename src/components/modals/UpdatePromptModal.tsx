@@ -9,7 +9,6 @@ export function UpdatePromptModal() {
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
-    // Only check for APK updates on native Android devices
     if (!Capacitor.isNativePlatform()) return;
 
     async function checkForUpdate() {
@@ -43,6 +42,10 @@ export function UpdatePromptModal() {
     }
     
     setIsDownloading(true);
+    
+    // Natively trigger download without opening a new tab
+    window.location.assign(downloadUrl);
+    
     setTimeout(() => setIsDownloading(false), 5000);
   };
 
