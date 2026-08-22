@@ -36,24 +36,6 @@ export function UpdatePromptModal() {
 
   const downloadUrl = "https://github.com/vtecbusinessgroup/miliki-wealth-guard/releases/latest/download/miliki.apk";
 
-  const handleUpdate = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (isDownloading) return;
-    
-    setIsDownloading(true);
-    
-    const a = document.createElement("a");
-    a.href = downloadUrl;
-    a.download = "miliki.apk";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    
-    setTimeout(() => {
-      setIsDownloading(false);
-    }, 3500);
-  };
-
   return (
     <div
       style={{
@@ -104,8 +86,13 @@ export function UpdatePromptModal() {
           Version <span style={{ color: "#D4AF37", fontWeight: 600 }}>{latestVersion || "new"}</span> of MILIKI is ready. Download the update to get the latest features and security improvements.
         </p>
 
-        <button
-          onClick={handleUpdate}
+        <a
+          href={downloadUrl}
+          download="miliki.apk"
+          onClick={() => {
+            setIsDownloading(true);
+            setTimeout(() => setIsDownloading(false), 4000);
+          }}
           style={{
             display: "flex",
             alignItems: "center",
@@ -119,24 +106,23 @@ export function UpdatePromptModal() {
             fontFamily: "Inter",
             fontSize: 13,
             fontWeight: 700,
-            border: "none",
+            textDecoration: "none",
             boxShadow: "0 4px 18px rgba(212,175,55,0.3)",
-            cursor: isDownloading ? "default" : "pointer"
           }}
         >
           <style>{`@keyframes miliki-spin { 100% { transform: rotate(360deg); } }`}</style>
           {isDownloading ? (
             <>
               <div style={{ width: 16, height: 16, border: '2px solid #0A0A0A', borderTopColor: 'transparent', borderRadius: '50%', animation: 'miliki-spin 1s linear infinite' }} />
-              Downloading...
+              <span style={{ color: "#0A0A0A" }}>Downloading...</span>
             </>
           ) : (
             <>
               <Download size={16} color="#0A0A0A" />
-              Update MILIKI Now
+              <span style={{ color: "#0A0A0A" }}>Update MILIKI Now</span>
             </>
           )}
-        </button>
+        </a>
 
         <button
           onClick={() => setUpdateAvailable(false)}
