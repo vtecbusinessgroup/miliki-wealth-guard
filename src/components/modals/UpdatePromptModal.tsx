@@ -89,8 +89,7 @@ export function UpdatePromptModal() {
 
         <a
           href={downloadUrl}
-          target="_blank"
-          rel="noreferrer"
+          download="miliki.apk"
           style={{
             display: "flex",
             alignItems: "center",
