@@ -25,6 +25,7 @@ const GOLD_LIGHT = "#f0d580";
 const BLACK = "#0a0a0a";
 const HEADING_FONT = "'Playfair Display', 'DM Serif Display', Georgia, serif";
 const BODY_FONT = "'Outfit', 'Inter', system-ui, sans-serif";
+const APK_DOWNLOAD_URL = "https://bqeffpcdryvdurfzkjyu.supabase.co/storage/v1/object/public/apk/miliki.apk";
 
 const NAV_LINKS = [
   { href: "https://vtecgroup.co.ke/", label: "Home" },
@@ -172,8 +173,6 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
   const [progress, setProgress] = useState(0);
   const [mbDownloaded, setMbDownloaded] = useState("0.00");
   
-  const apkUrl = "https://bqeffpcdryvdurfzkjyu.supabase.co/storage/v1/object/public/apk/miliki.apk";
-  
   const handleDownload = (e: React.MouseEvent) => {
     e.preventDefault();
     if (isDownloading) return;
@@ -182,40 +181,21 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
     setProgress(0);
     setMbDownloaded("0.00");
     
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', apkUrl, true);
-    xhr.responseType = 'blob';
+    // Natively trigger download without opening a new tab
+    window.location.assign(APK_DOWNLOAD_URL);
 
-    xhr.onprogress = (event) => {
-      if (event.lengthComputable) {
-        setProgress(Math.round((event.loaded / event.total) * 100));
-        setMbDownloaded((event.loaded / (1024 * 1024)).toFixed(2));
+    // Simulate VidMate progress bar UI while the native download runs in background
+    let currentProgress = 0;
+    const interval = setInterval(() => {
+      currentProgress += Math.floor(Math.random() * 12) + 4;
+      if (currentProgress >= 100) {
+        currentProgress = 100;
+        clearInterval(interval);
+        setTimeout(() => setIsDownloading(false), 2000);
       }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        const blobUrl = window.URL.createObjectURL(xhr.response);
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = blobUrl;
-        a.download = 'miliki.apk';
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(blobUrl);
-        document.body.removeChild(a);
-      } else {
-        window.location.assign(apkUrl);
-      }
-      setTimeout(() => setIsDownloading(false), 1500);
-    };
-
-    xhr.onerror = () => {
-      window.location.assign(apkUrl);
-      setIsDownloading(false);
-    };
-
-    xhr.send();
+      setProgress(currentProgress);
+      setMbDownloaded(((currentProgress / 100) * 10.69).toFixed(2));
+    }, 450);
   };
 
   return (
@@ -256,6 +236,7 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
         )}
       </button>
 
+      {/* Floating VidMate-Style Download Card */}
       {isDownloading && (
         <div style={{
           position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 999999,
