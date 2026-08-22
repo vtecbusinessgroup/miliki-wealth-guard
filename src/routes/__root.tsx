@@ -128,64 +128,47 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const [mounted, setMounted] = useState(false);
   const [isNative, setIsNative] = useState<boolean | null>(null);
 
   useEffect(() => {
-    setMounted(true);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-    
-    const checkNative = Capacitor.isNativePlatform();
-    setIsNative(checkNative);
-
-    // Force M-Pesa SMS Permission prompt on native app install/launch
-    if (checkNative) {
-      setTimeout(() => {
-        try {
-          // Dynamic import prevents web crashes
-          import("@capacitor/core").then(({ registerPlugin }) => {
-            const SMSInboxReader = registerPlugin<any>("SMSInboxReader");
-            SMSInboxReader.requestPermissions().catch(() => {});
-          });
-        } catch (e) {}
-      }, 1500);
-    }
+    setIsNative(Capacitor.isNativePlatform());
   }, []);
 
+  // 1. Splash Screen Holder (While checking platform)
+  if (isNative === null) {
+    return <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw" }} />;
+  }
+
+  // 2. Gatekeeper for Web Browsers (Bypasses app rendering completely to prevent crashes)
+  if (isNative === false) {
+    return (
+      <ThemeProvider>
+        <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw", overflowX: "hidden" }}>
+          <WebAccessBlocker />
+        </div>
+      </ThemeProvider>
+    );
+  }
+
+  // 3. Full Native App Mount
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        
-        {/* We ALWAYS render Outlet to prevent TanStack Router hydration crashes, but hide it if web */}
-        <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
-          <Outlet />
-          <UpdatePromptModal />
-          <SupportChatButton />
-          <Toaster
-            position="bottom-center"
-            offset={90}
-            gap={8}
-            toastOptions={{
-              unstyled: false,
-              className: "miliki-toast",
-            }}
-          />
-        </div>
-
-        {/* Gatekeeper for Web Browsers */}
-        {mounted && isNative === false && (
-          <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
-            <WebAccessBlocker />
-          </div>
-        )}
-
-        {/* Splash Screen Holder (While checking platform/hydrating) */}
-        {!mounted && (
-          <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
-        )}
-
+        <Outlet />
+        <UpdatePromptModal />
+        <SupportChatButton />
+        <Toaster
+          position="bottom-center"
+          offset={90}
+          gap={8}
+          toastOptions={{
+            unstyled: false,
+            className: "miliki-toast",
+          }}
+        />
       </ThemeProvider>
     </QueryClientProvider>
   );
