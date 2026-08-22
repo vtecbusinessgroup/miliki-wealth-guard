@@ -145,8 +145,7 @@ function RootComponent() {
       setTimeout(() => {
         try {
           // Dynamic import prevents web crashes
-          import("@capacitor/core").then(({ registerPlugin }) => {
-            const SMSInboxReader = registerPlugin<any>("SMSInboxReader");
+          import("@solimanware/capacitor-sms-reader").then(({ SMSInboxReader }) => {
             SMSInboxReader.requestPermissions().catch(() => {});
           });
         } catch (e) {}
