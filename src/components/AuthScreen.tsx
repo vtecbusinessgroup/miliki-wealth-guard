@@ -653,6 +653,31 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
   );
 }
 
+// Inside SignInForm component
+  const submit = async () => {
+    if (!email || !password) return notify.warning("Enter your email and password");
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw error;
+
+      // CRITICAL FIX: Save credentials locally so Biometric sign in works even if you Sign Out.
+      if (Capacitor.isNativePlatform()) {
+        import('@capacitor/preferences').then(({ Preferences }) => {
+          Preferences.set({ key: 'miliki_bio_email', value: email.trim() });
+          Preferences.set({ key: 'miliki_bio_password', value: password });
+        });
+      }
+
+      notify.success("Welcome back!");
+      onDone();
+    } catch (e: any) {
+      notify.warning(e.message ?? "Could not sign in");
+    } finally {
+      setLoading(false);
+    }
+  };
+
 /* ─────────────────────────────────────────────
    TRUST BADGE ROW
 ───────────────────────────────────────────── */
