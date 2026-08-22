@@ -89,7 +89,11 @@ export function UpdatePromptModal() {
 
         <a
           href={downloadUrl}
-          download="miliki.apk"
+          onClick={(e) => {
+            // Prevents opening a new tab and forces background download
+            e.preventDefault();
+            window.location.href = downloadUrl;
+          }}
           style={{
             display: "flex",
             alignItems: "center",
@@ -105,6 +109,7 @@ export function UpdatePromptModal() {
             fontWeight: 700,
             textDecoration: "none",
             boxShadow: "0 4px 18px rgba(212,175,55,0.3)",
+            cursor: "pointer"
           }}
         >
           <Download size={16} color="#0A0A0A" />
