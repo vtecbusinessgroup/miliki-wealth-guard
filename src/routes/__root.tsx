@@ -137,32 +137,38 @@ function RootComponent() {
     setIsNative(Capacitor.isNativePlatform());
   }, []);
 
-  // 1. Splash Screen Holder (While checking platform to prevent flash)
-  if (isNative === null) {
-    return <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw" }} />;
-  }
-
-  // 2. Gatekeeper for Web Browsers (Renders ONLY the blocker)
-  if (isNative === false) {
-    return <WebAccessBlocker />;
-  }
-
-  // 3. Native App Rendering (Safe to load charts and UI)
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <Outlet />
-        <UpdatePromptModal />
-        <SupportChatButton />
-        <Toaster
-          position="bottom-center"
-          offset={90}
-          gap={8}
-          toastOptions={{
-            unstyled: false,
-            className: "miliki-toast",
-          }}
-        />
+        
+        {/* State 1: Awaiting hardware check (Black Splash) */}
+        {isNative === null ? (
+          <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
+        ) 
+        /* State 2: Confirmed Web Browser (Gatekeeper) */
+        : isNative === false ? (
+          <div style={{ position: "absolute", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
+            <WebAccessBlocker />
+          </div>
+        ) 
+        /* State 3: Confirmed Native App (Full Dashboard) */
+        : (
+          <>
+            <Outlet />
+            <UpdatePromptModal />
+            <SupportChatButton />
+            <Toaster
+              position="bottom-center"
+              offset={90}
+              gap={8}
+              toastOptions={{
+                unstyled: false,
+                className: "miliki-toast",
+              }}
+            />
+          </>
+        )}
+
       </ThemeProvider>
     </QueryClientProvider>
   );
