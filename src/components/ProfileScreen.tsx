@@ -15,7 +15,7 @@ import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
 } from "./modals/SettingsModals";
-import { BiometricEnroll } from "@/components/auth/BiometricEnroll";  // Changed to absolute alias
+import { BiometricEnroll } from "./auth/BiometricEnroll.tsx";  // ✅ Changed to strict relative path
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import {
   BRAND_GOLD, PLAN_RANK_MAP,
