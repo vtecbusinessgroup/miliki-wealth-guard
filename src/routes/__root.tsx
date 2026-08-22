@@ -137,38 +137,32 @@ function RootComponent() {
     setIsNative(Capacitor.isNativePlatform());
   }, []);
 
+  // 1. Splash Screen Holder (While checking platform to prevent flash)
+  if (isNative === null) {
+    return <div style={{ backgroundColor: "#0A0A0A", minHeight: "100vh", width: "100vw" }} />;
+  }
+
+  // 2. Gatekeeper for Web Browsers (Renders ONLY the blocker)
+  if (isNative === false) {
+    return <WebAccessBlocker />;
+  }
+
+  // 3. Native App Rendering (Safe to load charts and UI)
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        
-        {/* We keep Outlet in the React tree to prevent Router crashes, but hide it if blocked */}
-        <div style={{ display: isNative === true ? "block" : "none", height: "100%", width: "100%" }}>
-          <Outlet />
-          <UpdatePromptModal />
-          <SupportChatButton />
-          <Toaster
-            position="bottom-center"
-            offset={90}
-            gap={8}
-            toastOptions={{
-              unstyled: false,
-              className: "miliki-toast",
-            }}
-          />
-        </div>
-
-        {/* 1. Splash Screen Holder (While checking platform) */}
-        {isNative === null && (
-          <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
-        )}
-
-        {/* 2. Gatekeeper for Web Browsers (If strictly on web) */}
-        {isNative === false && (
-          <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden" }}>
-            <WebAccessBlocker />
-          </div>
-        )}
-
+        <Outlet />
+        <UpdatePromptModal />
+        <SupportChatButton />
+        <Toaster
+          position="bottom-center"
+          offset={90}
+          gap={8}
+          toastOptions={{
+            unstyled: false,
+            className: "miliki-toast",
+          }}
+        />
       </ThemeProvider>
     </QueryClientProvider>
   );
