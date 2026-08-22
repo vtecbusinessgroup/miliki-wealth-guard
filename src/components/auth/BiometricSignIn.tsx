@@ -21,8 +21,8 @@ import { Fingerprint } from 'lucide-react';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
-import { notify } from '../../lib/notify';
-import { BiometricStore, PREF_SESSION, PREF_ENROLLED } from './BiometricEnroll';
+import { notify } from '@/lib/notify';  // Changed to absolute alias
+import { BiometricStore, PREF_SESSION, PREF_ENROLLED } from "@/components/auth/BiometricEnroll";  // Changed to absolute alias
 
 // Extra key: we persist the uid at enrolment so we can look up PREF_SESSION on cold start
 const PREF_USER_ID = 'miliki_bio_last_uid';
