@@ -9,6 +9,7 @@ export function UpdatePromptModal() {
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
+    // Only check for APK updates on native Android devices
     if (!Capacitor.isNativePlatform()) return;
 
     async function checkForUpdate() {
@@ -33,42 +34,16 @@ export function UpdatePromptModal() {
 
   if (!updateAvailable) return null;
 
-  const downloadUrl = "https://release-assets.githubusercontent.com/github-production-release-asset/1264472098/a1f435c4-2314-41b5-9a0f-3f9df12238d0?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-08-22T07%3A27%3A57Z&rscd=attachment%3B+filename%3Dmiliki.apk&rsct=application%2Fvnd.android.package-archive&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-08-22T06%3A27%3A34Z&ske=2026-08-22T07%3A27%3A57Z&sks=b&skv=2018-11-09&sig=FTMxh%2FGtLU90dBlfNxkDJtcFFbrjF3AQi9Gh8CgVdaw%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc4NzM4MTg1NCwibmJmIjoxNzg3MzgwMDU0LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.gQa02nrEePeWpMM7Z9vnEupGLb0EtxilI-4z5sDIY5c";
+  const downloadUrl = "https://bqeffpcdryvdurfzkjyu.supabase.co/storage/v1/object/public/apk/miliki.apk";
 
   const handleUpdate = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (isDownloading) return;
+    if (isDownloading) {
+      e.preventDefault();
+      return;
+    }
     
     setIsDownloading(true);
-    
-    // Background XHR download to prevent breaking out of the native app context
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', downloadUrl, true);
-    xhr.responseType = 'blob';
-
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        const blobUrl = window.URL.createObjectURL(xhr.response);
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = blobUrl;
-        a.download = 'miliki.apk';
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(blobUrl);
-        document.body.removeChild(a);
-      } else {
-        window.location.assign(downloadUrl);
-      }
-      setTimeout(() => setIsDownloading(false), 1500);
-    };
-
-    xhr.onerror = () => {
-      window.location.assign(downloadUrl);
-      setIsDownloading(false);
-    };
-
-    xhr.send();
+    setTimeout(() => setIsDownloading(false), 5000);
   };
 
   return (
@@ -121,7 +96,8 @@ export function UpdatePromptModal() {
           Version <span style={{ color: "#D4AF37", fontWeight: 600 }}>{latestVersion || "new"}</span> of MILIKI is ready. Download the update to get the latest features and security improvements.
         </p>
 
-        <button
+        <a
+          href={downloadUrl}
           onClick={handleUpdate}
           style={{
             display: "flex",
@@ -136,7 +112,7 @@ export function UpdatePromptModal() {
             fontFamily: "Inter",
             fontSize: 13,
             fontWeight: 700,
-            border: "none",
+            textDecoration: "none",
             boxShadow: "0 4px 18px rgba(212,175,55,0.3)",
             cursor: isDownloading ? "default" : "pointer"
           }}
@@ -153,7 +129,7 @@ export function UpdatePromptModal() {
               <span style={{ color: "#0A0A0A" }}>Update MILIKI Now</span>
             </>
           )}
-        </button>
+        </a>
 
         <button
           onClick={() => setUpdateAvailable(false)}
