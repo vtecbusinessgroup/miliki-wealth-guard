@@ -17,7 +17,7 @@ import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
-import { SMSInboxReader } from "@solimanware/capacitor-sms-reader";  // Official static import added
+import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';  // ✅ Official static import added
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
