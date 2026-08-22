@@ -172,7 +172,7 @@ function InstallButton({ fixed = false, visible = true }: { fixed?: boolean; vis
   const [progress, setProgress] = useState(0);
   const [mbDownloaded, setMbDownloaded] = useState("0.00");
   
-  const apkUrl = "https://release-assets.githubusercontent.com/github-production-release-asset/1264472098/a1f435c4-2314-41b5-9a0f-3f9df12238d0?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-08-22T07%3A27%3A57Z&rscd=attachment%3B+filename%3Dmiliki.apk&rsct=application%2Fvnd.android.package-archive&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-08-22T06%3A27%3A34Z&ske=2026-08-22T07%3A27%3A57Z&sks=b&skv=2018-11-09&sig=FTMxh%2FGtLU90dBlfNxkDJtcFFbrjF3AQi9Gh8CgVdaw%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc4NzM4MTg1NCwibmJmIjoxNzg3MzgwMDU0LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.gQa02nrEePeWpMM7Z9vnEupGLb0EtxilI-4z5sDIY5c&response-content-disposition=attachment%3B%20filename%3Dmiliki.apk&response-content-type=application%2Fvnd.android.package-archive";
+  const apkUrl = "https://bqeffpcdryvdurfzkjyu.supabase.co/storage/v1/object/public/apk/miliki.apk";
   
   const handleDownload = (e: React.MouseEvent) => {
     e.preventDefault();
