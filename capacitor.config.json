@@ -1,6 +1,6 @@
 {
   "appId": "com.vtecgroup.miliki",
-  "appName": "MILIKI",
+  "appName": "MILIKI Co-Pilot",
   "webDir": "dist/client",
   "bundledWebRuntime": false,
   "server": {
