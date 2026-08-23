@@ -19,7 +19,7 @@ import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
 import { useTheme, Theme, NIGHT } from "@/hooks/useTheme";
 
-// ── INLINED BIOMETRIC LOGIC ───────────────────────────────────────
+// ── INLINED BIOMETRIC SIGN-IN ─────────────────────────────────────────
 const BiometricStore = {
   async set(key: string, value: string): Promise<void> {
     if (Capacitor.isNativePlatform()) {
