@@ -14,12 +14,6 @@
   "plugins": {
     "LocalNotifications": {
       "iconColor": "#D4AF37"
-    },
-    "SMSInboxReader": {
-      "android": {
-        "name": "com.capacitor.sms.reader.SMSInboxReaderPlugin"
-      }
     }
   }
 }
-
