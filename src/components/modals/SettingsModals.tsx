@@ -5,7 +5,7 @@ import {
   ShieldCheck, Lock, Eye, EyeOff, Trash2,
   Smartphone, BookOpen, Users, GraduationCap,
   MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
-  Loader2, Sparkles, Crown, Wallet, AlertTriangle,
+  Loader2, Sparkles, Crown, Wallet, AlertTriangle, X,
 } from "lucide-react";
 import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, useAddTransaction, type NotificationPrefs } from "@/hooks/useMilikiData";
@@ -71,16 +71,14 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
     <button
       onClick={onClick}
       style={{
-        width: 42, height: 24, borderRadius: 999,
-        background: on
-          ? "linear-gradient(135deg, #D4AF37, #A8860C)"
-          : (isDay ? "rgba(0,0,0,0.18)" : "#333333"),
+        width: 44, height: 26, borderRadius: 999,
+        background: on ? "linear-gradient(135deg, #22C55E, #16A34A)" : (isDay ? "rgba(0,0,0,0.18)" : "#333333"),
         border: "none", position: "relative", cursor: "pointer", flexShrink: 0,
         transition: "background 0.2s ease",
       }}
     >
       <span style={{
-        position: "absolute", top: 2, left: on ? 20 : 2,
+        position: "absolute", top: 3, left: on ? 21 : 3,
         width: 20, height: 20, borderRadius: "50%", background: "#FFFFFF",
         transition: "left 0.2s", boxShadow: "0 1px 4px rgba(0,0,0,0.3)",
       }} />
