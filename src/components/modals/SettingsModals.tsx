@@ -16,9 +16,11 @@ import { CodeInput } from "../auth/CodeInput";
 import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
-import { SMSInboxReader } from "@solimanware/capacitor-sms-reader";
+
+// Safe plugin registration to bypass "already registered" native crashes and Vite Rollup errors
+const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -772,6 +774,7 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
+        {/* Dark hero — stays dark in both themes for brand contrast */}
         <div style={{
           background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
