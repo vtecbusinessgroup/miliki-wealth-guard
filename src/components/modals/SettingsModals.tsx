@@ -19,7 +19,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
 // Safe plugin registration to bypass "already registered" native crashes
-const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
+const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || (Capacitor.Plugins.SmsInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -462,7 +462,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
       }
     } catch (e: any) {
       console.error("[M-Pesa Sync] Error:", e);
-      notify.warning("Could not sync SMS automatically. Try again later.");
+      notify.warning("Could not automatically read messages. Please use the Manual Import feature.");
     } finally {
       setSyncing(false);
     }
@@ -472,12 +472,8 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     if (!enabled) {
       if (Capacitor.isNativePlatform()) {
         try {
-          // 1. Immediately pop the permission dialog before any sync logic runs
-          let perm = await SMSInboxReader.checkPermissions().catch(() => ({}));
-          
-          if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
-            perm = await SMSInboxReader.requestPermissions();
-          }
+          // 1. Instantly pop the native permission dialog bypassing "checkPermissions"
+          const perm = await SMSInboxReader.requestPermissions();
           
           // 2. Abort if user denies the permission popup
           if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
@@ -486,12 +482,13 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
           }
         } catch (e: any) {
           console.error("Perm Error", e);
-          notify.error("Native SMS Plugin missing. Please install the latest APK update.");
+          // Changed to notify.warning to permanently fix the TypeError UI crash
+          notify.warning("Please ensure SMS permissions are fully granted in your Android Settings.");
           return;
         }
       }
       
-      // 3. Only sync if permissions were granted
+      // 3. Only sync if permissions were explicitly granted
       await executeMpesaSync();
     } else {
       try {
@@ -732,6 +729,7 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
+        {/* Dark hero — stays dark in both themes for brand contrast */}
         <div style={{
           background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
