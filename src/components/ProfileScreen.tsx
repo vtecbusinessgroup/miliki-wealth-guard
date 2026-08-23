@@ -4,6 +4,7 @@ import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
   Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut,
   Crown, Sun, Moon, Flame, Sparkles, Gift, Timer, Zap,
+  Fingerprint, ShieldCheck, ShieldOff
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +16,6 @@ import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
 } from "./modals/SettingsModals";
-import { BiometricEnroll } from "./auth/BiometricEnroll";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import {
   BRAND_GOLD, PLAN_RANK_MAP,
@@ -24,7 +24,131 @@ import {
 import { APP_VERSION } from "@/lib/version";
 import { useSubscription } from "@/hooks/useSubscription";
 
-// ── Rank ladder ────────────────────────────────────────────────────
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
+import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
+
+// ── INLINED BIOMETRIC LOGIC ──────────────────────────────────────────
+const BiometricStore = {
+  async set(key: string, value: string): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.set({ key, value });
+    } else {
+      try { localStorage.setItem(key, value); } catch {}
+    }
+  },
+  async get(key: string): Promise<string | null> {
+    if (Capacitor.isNativePlatform()) {
+      const { value } = await Preferences.get({ key });
+      return value;
+    }
+    try { return localStorage.getItem(key); } catch { return null; }
+  },
+  async remove(key: string): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.remove({ key });
+    } else {
+      try { localStorage.removeItem(key); } catch {}
+    }
+  },
+};
+
+const PREF_ENROLLED = (uid: string) => `miliki_bio_enrolled_${uid}`;
+const PREF_SESSION  = (uid: string) => `miliki_bio_session_${uid}`;
+
+function BiometricEnroll() {
+  const [loading,  setLoading]  = useState(false);
+  const [enrolled, setEnrolled] = useState(false);
+  const [userId,   setUserId]   = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return;
+      setUserId(data.user.id);
+      const flag = await BiometricStore.get(PREF_ENROLLED(data.user.id));
+      setEnrolled(flag === 'true');
+    })();
+  }, []);
+
+  if (!Capacitor.isNativePlatform()) return null;
+
+  const isDisableMode = enrolled;
+
+  async function handleEnroll() {
+    setLoading(true);
+    try {
+      const check = await BiometricAuth.checkBiometry();
+      if (!check.isAvailable) {
+        notify.warning('No biometric hardware found. Set up a fingerprint in your device Settings first.');
+        return;
+      }
+
+      await BiometricAuth.authenticate({
+        reason:               'Enable biometric sign-in for your MILIKI account',
+        title:                'MILIKI Biometric Enroll',
+        subtitle:             'Confirm your fingerprint or Face ID',
+        confirmationRequired: true,
+      });
+
+      const { data: sData, error: sErr } = await supabase.auth.getSession();
+      if (sErr || !sData.session) {
+        notify.warning('Session not found. Please sign in again and retry.');
+        return;
+      }
+
+      const { access_token, refresh_token } = sData.session;
+      const uid = userId ?? sData.session.user.id;
+
+      await BiometricStore.set(PREF_SESSION(uid), JSON.stringify({ access_token, refresh_token }));
+      await BiometricStore.set(PREF_ENROLLED(uid), 'true');
+      await BiometricStore.set('miliki_bio_last_uid', uid);
+
+      setEnrolled(true);
+      notify.success('Biometric sign-in is now active on this device.');
+    } catch (e: any) {
+      if (e?.code !== 'userCancel' && e?.code !== 'systemCancel') {
+        notify.warning('Could not set up biometric sign-in. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDisable() {
+    if (!userId) return;
+    await BiometricStore.remove(PREF_SESSION(userId));
+    await BiometricStore.remove(PREF_ENROLLED(userId));
+    setEnrolled(false);
+    notify.success('Biometric sign-in has been disabled.');
+  }
+
+  return (
+    <div style={{ background: '#111111', border: '1px solid rgba(212,175,55,0.15)', borderRadius: 16, padding: 20 }}>
+      <div className="flex items-center" style={{ gap: 10, marginBottom: 8 }}>
+        {isDisableMode ? <ShieldOff size={18} color="#E57373" /> : <ShieldCheck size={18} color="#D4AF37" />}
+        <span style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: 700, color: '#FFFFFF' }}>Biometric Sign-In</span>
+      </div>
+      <p style={{ fontFamily: 'Inter', fontSize: 12, color: '#A0A0A0', lineHeight: 1.6, marginBottom: 14 }}>
+        {isDisableMode ? 'This device is enrolled for biometric sign-in. Tap below to disable it.' : 'Enroll your fingerprint or Face ID to unlock your account in 1 tap.'}
+      </p>
+      <button
+        onClick={isDisableMode ? handleDisable : handleEnroll}
+        disabled={loading}
+        style={{
+          width: '100%', height: 44, borderRadius: 12, border: 'none',
+          background: isDisableMode ? 'rgba(239,68,68,0.1)' : 'linear-gradient(135deg, #D4AF37, #A8860C)',
+          color: isDisableMode ? '#EF4444' : '#0A0A0A',
+          fontFamily: 'Inter', fontSize: 13, fontWeight: 700, cursor: 'pointer'
+        }}
+      >
+        {loading ? 'Verifying Hardware…' : isDisableMode ? 'Disable Biometrics' : 'Enroll Biometrics Now'}
+      </button>
+    </div>
+  );
+}
+// ──────────────────────────────────────────────────────────────────
+
 const ALL_RANKS = ["Starter", "Wealth Builder", "Financial Free"];
 
 const PLAN_LABEL: Record<string, string> = {
@@ -39,7 +163,6 @@ const PLAN_COLOR: Record<string, string> = {
   financial_free: "#D4AF37",
 };
 
-// ── Rank progress config ───────────────────────────────────────────
 const RANK_REQUIREMENTS: Record<string, { label: string; metric: string; target: number }> = {
   "Starter":       { label: "Progress to Wealth Builder", metric: "usage",   target: 100   },
   "Wealth Builder":{ label: "Progress to Financial Free",  metric: "savings", target: 50000 },
@@ -80,7 +203,6 @@ function formatJoinDate(dateStr: string | null | undefined): string {
   catch { return "2025"; }
 }
 
-// ── Theme toggle ───────────────────────────────────────────────────
 function ThemeToggleRow() {
   const { theme, setMode } = useThemeControls();
   const isDay = theme.mode === "day";
@@ -107,7 +229,6 @@ function ThemeToggleRow() {
   );
 }
 
-// ── Streak calculator ──────────────────────────────────────────────
 function useStreak(transactions: any[]) {
   const [streak, setStreak] = useState(0);
   useEffect(() => {
@@ -129,7 +250,6 @@ function useStreak(transactions: any[]) {
   return streak;
 }
 
-// ── TrialStatusCard ───────────────────────────────────────────
 function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
   daysLeft: number; insightValue: string; joinDate: string; onUpgrade: () => void;
 }) {
@@ -186,7 +306,6 @@ function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
   );
 }
 
-// ── MILIKI Status card (non-trial) ────────────────────────────────
 function MilikiStatusCard({ plan, planColor, joinDate }: { plan: string; planColor: string; joinDate: string }) {
   const navigate = useNavigate();
   const copy    = STATUS_COPY[plan] ?? STATUS_COPY.starter;
@@ -225,7 +344,6 @@ function MilikiStatusCard({ plan, planColor, joinDate }: { plan: string; planCol
   );
 }
 
-// ── Main screen ────────────────────────────────────────────────────
 export function ProfileScreen() {
   useRequireAuth();
   const navigate   = useNavigate();
@@ -730,7 +848,6 @@ export function ProfileScreen() {
       <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
       <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
       <CelebrationModal   planKey={celebratingPlan}            onDone={() => setCelebratingPlan(null)} />
-      
       <BottomNav />
     </div>
   );
