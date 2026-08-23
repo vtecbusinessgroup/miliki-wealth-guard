@@ -15,7 +15,7 @@ import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
 } from "./modals/SettingsModals";
-import { BiometricEnroll } from "./auth/BiometricEnroll.tsx";  // ✅ Changed to strict relative path
+import { BiometricEnroll } from "./auth/BiometricEnroll";  // ✅ Removed .tsx and alias
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import {
   BRAND_GOLD, PLAN_RANK_MAP,
@@ -40,7 +40,6 @@ const PLAN_COLOR: Record<string, string> = {
 };
 
 // ── Rank progress config ───────────────────────────────────────────
-// For Starter: progress is driven by plan usage (goals + tx), not a hard metric
 const RANK_REQUIREMENTS: Record<string, { label: string; metric: string; target: number }> = {
   "Starter":       { label: "Progress to Wealth Builder", metric: "usage",   target: 100   },
   "Wealth Builder":{ label: "Progress to Financial Free",  metric: "savings", target: 50000 },
@@ -131,7 +130,6 @@ function useStreak(transactions: any[]) {
 }
 
 // ── NEW: TrialStatusCard ───────────────────────────────────────────
-// Shown instead of the regular MILIKI Status card while trial is active
 function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
   daysLeft: number; insightValue: string; joinDate: string; onUpgrade: () => void;
 }) {
@@ -245,7 +243,6 @@ export function ProfileScreen() {
 
   const fullName   = profile?.full_name || "Friend";
   const initial    = fullName[0]?.toUpperCase() ?? "M";
-  // Use stored plan for label/color (not effective plan) so it's honest post-trial
   const storedPlan = (profile?.plan ?? "starter") as string;
   const joinDate   = formatJoinDate(profile?.created_at);
   const planColor  = PLAN_COLOR[storedPlan] ?? BRAND_GOLD;
@@ -259,17 +256,13 @@ export function ProfileScreen() {
   const expense        = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
   const streak         = useStreak(txns);
 
-  // ── Dynamic rank progress for Starter: driven by plan usage ────
-  // Starter progress bar = composite of (goals used / goal limit) + (tx used / tx limit)
-  // averaged, so it genuinely reflects how close they are to the ceiling.
+  // ── Dynamic rank progress for Starter ──────────────────────────
   const req = RANK_REQUIREMENTS[rank] ?? RANK_REQUIREMENTS["Starter"];
-
   let progressPct = 0;
   let progressLabel = "";
   let progressSub = "";
 
   if (rank === "Starter") {
-    // Usage-based progress: how full is the Starter plan?
     const goalPct = sub.goalLimit ? Math.min(100, Math.round((activeGoals / sub.goalLimit) * 100)) : 0;
     const txPct   = sub.txLimit   ? Math.min(100, Math.round((sub.monthlyTxCount / sub.txLimit) * 100)) : 0;
     progressPct   = Math.round((goalPct + txPct) / 2);
@@ -300,7 +293,6 @@ export function ProfileScreen() {
     navigate({ to: "/auth" });
   };
 
-  // Plan pill content: trial → golden pill with days; paid → actual plan; starter post-trial → "Starter"
   const planPillLabel = sub.isTrialActive
     ? `14-Day Premium Trial · ${sub.trialDaysLeft}d left`
     : `✦ ${planLabel.toUpperCase()}`;
@@ -317,35 +309,15 @@ export function ProfileScreen() {
         <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Profile</h1>
       </div>
 
-      {/* ── Profile card — premium redesign ──────────────────────── */}
+      {/* ── Profile card ─────────────────────────────────────────── */}
       <style>{`
-        @keyframes card-shimmer {
-          0%   { transform: translateX(-120%) skewX(-15deg); }
-          100% { transform: translateX(220%)  skewX(-15deg); }
-        }
-        @keyframes avatar-ring-pulse {
-          0%, 100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 3px rgba(212,175,55,0.12); }
-          50%       { box-shadow: 0 0 0 4px rgba(212,175,55,0.18), 0 0 0 8px rgba(212,175,55,0.05); }
-        }
-        @keyframes id-glow {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); }
-          50%       { box-shadow: 0 0 10px 1px rgba(212,175,55,0.15); }
-        }
-        @keyframes fade-up {
-          from { opacity: 0; transform: translateY(8px); }
-          to   { opacity: 1; transform: translateY(0);   }
-        }
-        .profile-stat-col:hover .profile-stat-value {
-          color: #D4AF37 !important;
-          transition: color 0.2s ease;
-        }
-        .edit-profile-btn:active {
-          transform: scale(0.98) !important;
-          background: rgba(212,175,55,0.05) !important;
-        }
-        .id-copy-btn:active {
-          opacity: 0.7;
-        }
+        @keyframes card-shimmer { 0% { transform: translateX(-120%) skewX(-15deg); } 100% { transform: translateX(220%) skewX(-15deg); } }
+        @keyframes avatar-ring-pulse { 0%,100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 3px rgba(212,175,55,0.12); } 50% { box-shadow: 0 0 0 4px rgba(212,175,55,0.18), 0 0 0 8px rgba(212,175,55,0.05); } }
+        @keyframes id-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); } 50% { box-shadow: 0 0 10px 1px rgba(212,175,55,0.15); } }
+        @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .profile-stat-col:hover .profile-stat-value { color: #D4AF37 !important; transition: color 0.2s ease; }
+        .edit-profile-btn:active { transform: scale(0.98) !important; background: rgba(212,175,55,0.05) !important; }
+        .id-copy-btn:active { opacity: 0.7; }
       `}</style>
 
       <div className="px-5" style={{ marginTop: 14 }}>
@@ -357,8 +329,6 @@ export function ProfileScreen() {
           boxShadow: "0 6px 32px rgba(212,175,55,0.10), 0 2px 8px rgba(0,0,0,0.6)",
           animation: "fade-up 0.5s ease both",
         }}>
-
-          {/* Shimmer sweep */}
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 0 }}>
             <div style={{
               position: "absolute", top: 0, bottom: 0, width: "30%",
@@ -367,15 +337,12 @@ export function ProfileScreen() {
             }} />
           </div>
 
-          {/* Top accent line */}
           <div style={{
             position: "absolute", top: 0, left: "20%", right: "20%", height: 1,
             background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.55), transparent)",
           }} />
 
           <div style={{ position: "relative", zIndex: 1, padding: "16px 18px 16px" }}>
-
-            {/* ── YOUR ACCOUNT label — top center ── */}
             <p style={{
               fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.55)",
               letterSpacing: 2, fontWeight: 600, textAlign: "center", marginBottom: 10,
@@ -383,10 +350,7 @@ export function ProfileScreen() {
               YOUR ACCOUNT
             </p>
 
-            {/* ── Avatar + name + plan centered ── */}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-
-              {/* Avatar — 70px */}
               <button
                 onClick={() => setEditOpen(true)}
                 style={{ position: "relative", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", marginBottom: 10 }}
@@ -403,7 +367,6 @@ export function ProfileScreen() {
                     {!profile?.avatar_url && initial}
                   </div>
                 </div>
-                {/* Camera badge — 20px */}
                 <div className="flex items-center justify-center" style={{
                   position: "absolute", bottom: 1, right: 1,
                   width: 20, height: 20, borderRadius: "50%",
@@ -414,12 +377,10 @@ export function ProfileScreen() {
                 </div>
               </button>
 
-              {/* Name */}
               <h2 className="font-display" style={{ fontSize: 19, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.2, margin: 0 }}>
                 {fullName}
               </h2>
 
-              {/* Plan badge */}
               <span style={{
                 display: "inline-flex", alignItems: "center", gap: 5, marginTop: 6,
                 background: sub.isTrialActive ? "rgba(212,175,55,0.12)" : "rgba(212,175,55,0.1)",
@@ -437,7 +398,6 @@ export function ProfileScreen() {
               </p>
             </div>
 
-            {/* ── Account ID block — tappable, compact ── */}
             {profile?.miliki_id && (
               <button
                 className="id-copy-btn"
@@ -491,7 +451,6 @@ export function ProfileScreen() {
               </button>
             )}
 
-            {/* ── Stats row — compressed ── */}
             <div style={{
               display: "flex", alignItems: "stretch",
               marginTop: 10,
@@ -532,7 +491,6 @@ export function ProfileScreen() {
               ))}
             </div>
 
-            {/* ── Edit Profile button — slim ── */}
             <button
               className="edit-profile-btn"
               onClick={() => setEditOpen(true)}
@@ -556,7 +514,7 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {/* ── Status card — trial or regular ───────────────────────── */}
+      {/* ── Status card ─────────────────────────────────────────── */}
       {sub.isTrialActive ? (
         <TrialStatusCard
           daysLeft={sub.trialDaysLeft}
@@ -568,7 +526,7 @@ export function ProfileScreen() {
         <MilikiStatusCard plan={storedPlan} planColor={planColor} joinDate={joinDate} />
       )}
 
-      {/* ── Rank card ─────────────────────────────────────────────── */}
+      {/* ── Rank card ───────────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
         <div style={{ background: "#111111", border: `1px solid ${BRAND_GOLD}33`, borderRadius: 16, padding: 20 }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
@@ -589,7 +547,6 @@ export function ProfileScreen() {
             {RANK_DESC[rank]}
           </p>
 
-          {/* Dynamic progress bar */}
           {rank !== "Financial Free" && (
             <>
               <div className="flex items-center justify-between" style={{ marginTop: 16 }}>
@@ -608,7 +565,6 @@ export function ProfileScreen() {
             </>
           )}
 
-          {/* Rank ladder */}
           <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
             {ALL_RANKS.map((r) => {
               const isCurrent = r === rank;
@@ -627,7 +583,6 @@ export function ProfileScreen() {
             })}
           </div>
 
-          {/* ── "You've earned Wealth Builder" — only when progress is 100% ── */}
           {qualifiesToClaim && (
             <button
               onClick={() => navigate({ to: "/subscription" })}
@@ -647,7 +602,6 @@ export function ProfileScreen() {
             </button>
           )}
 
-          {/* Standard upgrade CTA if not at top and not yet qualifying */}
           {storedPlan !== "financial_free" && !qualifiesToClaim && (
             <button
               onClick={() => navigate({ to: "/subscription" })}
