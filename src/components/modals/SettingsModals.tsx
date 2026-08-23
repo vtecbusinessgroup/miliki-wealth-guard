@@ -4,8 +4,7 @@ import {
   Bell, TrendingUp, Activity, Star, Landmark,
   ShieldCheck, Lock, Eye, EyeOff, Trash2,
   Smartphone, BookOpen, Users, GraduationCap,
-  MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
-  Loader2, Sparkles, Crown, Wallet, AlertTriangle, X,
+  MessageCircle, Mail, Clock, RefreshCw, AlertTriangle, Crown, Sparkles, Wallet
 } from "lucide-react";
 import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, useAddTransaction, type NotificationPrefs } from "@/hooks/useMilikiData";
@@ -19,7 +18,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
-// Safe plugin registration to bypass "already registered" native crashes and Vite Rollup errors
+// Safe plugin registration to bypass "already registered" native crashes
 const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
@@ -32,7 +31,6 @@ async function requestNotificationPermission(): Promise<boolean> {
       return false;
     }
 
-    // Schedule initial in-app wealth-tip (1 hour from now)
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -104,38 +102,10 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
     goal_reminders: true, wealth_tips: true, transaction_alerts: true,
     miliki_updates: true, investment_alerts: true,
   });
-  const [recent, setRecent] = useState<{ id: string; title: string; body: string; created_at: string; read: boolean }[]>([]);
-  const [loadingRecent, setLoadingRecent] = useState(false);
 
   useEffect(() => {
     if (profile?.notification_preferences && open) setPrefs(profile.notification_preferences);
   }, [profile, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      setLoadingRecent(true);
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-        const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-        const { data, error } = await supabase
-          .from("app_notifications")
-          .select("id, title, body, created_at, read")
-          .eq("user_id", user.id)
-          .gte("created_at", cutoff)
-          .order("created_at", { ascending: false })
-          .limit(4);
-        if (!error && data && !cancelled) setRecent(data as any);
-      } catch {
-        /* table not yet deployed — safe to ignore */
-      } finally {
-        if (!cancelled) setLoadingRecent(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [open]);
 
   const save = async () => {
     try {
@@ -157,8 +127,7 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
         }}>
           <Mail size={15} color={BRAND_GOLD} style={{ marginTop: 1, flexShrink: 0 }} />
           <p style={{ fontFamily: "Inter", fontSize: 11.5, color: textMuted, lineHeight: 1.5 }}>
-            Every alert below reaches you instantly in the app, and by email from{" "}
-            <span style={{ color: BRAND_GOLD, fontWeight: 600 }}>info@vtecgroup.co.ke</span>.
+            Every alert below reaches you instantly in the app, and by email.
           </p>
         </div>
 
@@ -201,31 +170,6 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
         <button onClick={save} disabled={update.isPending} style={{ ...goldButton, height: 48, marginTop: 20 }}>
           {update.isPending ? "Saving..." : "Save Preferences"}
         </button>
-
-        <div style={{ height: 1, background: isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.15)", margin: "24px 0 16px" }} />
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>RECENT</p>
-        {loadingRecent ? (
-          <div className="flex items-center" style={{ gap: 8, padding: "8px 0" }}>
-            <Loader2 size={14} color={textSub} className="animate-spin" />
-            <span style={{ fontFamily: "Inter", fontSize: 12, color: textSub }}>Loading...</span>
-          </div>
-        ) : recent.length === 0 ? (
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: textSub }}>Nothing sent yet. You're all caught up.</p>
-        ) : (
-          recent.map((n) => (
-            <div key={n.id} className="flex items-start" style={{ gap: 10, padding: "10px 0", borderBottom: `1px solid ${divider}` }}>
-              <span style={{
-                width: 6, height: 6, borderRadius: "50%",
-                background: n.read ? (isDay ? "rgba(0,0,0,0.2)" : "#333333") : BRAND_GOLD,
-                marginTop: 6, flexShrink: 0,
-              }} />
-              <div>
-                <p style={{ fontFamily: "Inter", fontSize: 12.5, color: textPrimary, fontWeight: n.read ? 400 : 700 }}>{n.title}</p>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: textSub, marginTop: 1 }}>{n.body}</p>
-              </div>
-            </div>
-          ))
-        )}
       </div>
     </BottomSheet>
   );
@@ -470,7 +414,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
   const enabled = !!(profile as any)?.mpesa_sync_enabled;
   const [syncing, setSyncing] = useState(false);
-  const [justSynced, setJustSynced] = useState(false);
 
   // Core M-Pesa Native Auto Sync Engine
   const executeMpesaSync = async () => {
@@ -479,16 +422,12 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
     try {
       if (Capacitor.isNativePlatform()) {
-        const perm = await SMSInboxReader.requestPermissions();
-        if (perm.sms !== "granted" && perm.permission !== "granted") {
-          notify.warning("SMS permission is required to read M-Pesa statements.");
-          setSyncing(false);
-          return;
-        }
-
-        const { messages } = await SMSInboxReader.getMessages({
+        // Safe fallback for parsing between different plugin version outputs
+        const result = await SMSInboxReader.getMessages({
           filter: { sender: "MPESA", limit: 50 },
-        });
+        }).catch((e: any) => SMSInboxReader.getSMSList({ filter: { sender: "MPESA", limit: 50 } }));
+
+        const messages = result?.messages || result?.smsList || [];
 
         if (messages && messages.length > 0) {
           const fullBlob = messages.map((m: any) => m.body).join("\n\n");
@@ -516,9 +455,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
         mpesa_last_synced_at: new Date().toISOString(),
       } as any);
 
-      setJustSynced(true);
-      setTimeout(() => setJustSynced(false), 3000);
-
       if (importedCount > 0) {
         notify.success(`Auto-Imported ${importedCount} transactions from M-Pesa!`);
       } else {
@@ -526,7 +462,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
       }
     } catch (e: any) {
       console.error("[M-Pesa Sync] Error:", e);
-      notify.warning("Could not sync SMS automatically. Verify SMS permissions in Settings.");
+      notify.warning("Could not sync SMS automatically. Try again later.");
     } finally {
       setSyncing(false);
     }
@@ -534,6 +470,28 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
   const toggleEnabled = async () => {
     if (!enabled) {
+      if (Capacitor.isNativePlatform()) {
+        try {
+          // 1. Immediately pop the permission dialog before any sync logic runs
+          let perm = await SMSInboxReader.checkPermissions().catch(() => ({}));
+          
+          if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
+            perm = await SMSInboxReader.requestPermissions();
+          }
+          
+          // 2. Abort if user denies the permission popup
+          if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
+            notify.warning("SMS permission is required to read M-Pesa statements.");
+            return; 
+          }
+        } catch (e: any) {
+          console.error("Perm Error", e);
+          notify.error("Native SMS Plugin missing. Please install the latest APK update.");
+          return;
+        }
+      }
+      
+      // 3. Only sync if permissions were granted
       await executeMpesaSync();
     } else {
       try {
@@ -774,7 +732,6 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
-        {/* Dark hero — stays dark in both themes for brand contrast */}
         <div style={{
           background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
