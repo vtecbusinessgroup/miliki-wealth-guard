@@ -8,7 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -16,6 +16,9 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
+
+// Safe, fallback-based registration to prevent undefined type errors and plugin collisions
+const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 function NotFoundComponent() {
   return (
@@ -140,14 +143,11 @@ function RootComponent() {
     const checkNative = Capacitor.isNativePlatform();
     setIsNative(checkNative);
 
-    // Force M-Pesa SMS Permission prompt on native app install/launch safely
+    // Force M-Pesa SMS Permission prompt on native app install/launch securely
     if (checkNative) {
       setTimeout(() => {
         try {
-          // Official dynamic import to prevent web crashes and avoid double-registration
-          import("@solimanware/capacitor-sms-reader").then(({ SMSInboxReader }) => {
-            SMSInboxReader.requestPermissions().catch(() => {});
-          });
+          SMSInboxReader.requestPermissions().catch(() => {});
         } catch (e) {}
       }, 1500);
     }
