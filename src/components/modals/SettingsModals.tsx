@@ -741,7 +741,7 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
             Most apps track your money after it's gone. MILIKI is built to change that: a private, disciplined system for watching your wealth grow, built in Kenya, for how Kenyans actually earn, save, and invest.
           </p>
           <p style={{ fontFamily: "Inter", fontSize: 13, color: "#C0C0C0", lineHeight: 1.65, marginTop: 10 }}>
-            Every shilling you log is a rank point toward a status that's yours alone. Regulated investment partners are coming. The earlier you build your record, the further ahead youll already be.
+            Every shilling you log is a rank point toward a status that's yours alone. Regulated investment partners are coming. The earlier you build your record, the further ahead you'll already be.
           </p>
         </div>
 
