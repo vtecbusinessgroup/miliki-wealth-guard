@@ -18,8 +18,8 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
-// Safe plugin registration handling both casing scenarios
-const SmsInboxReader = (Capacitor.Plugins.SmsInboxReader as any) || (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SmsInboxReader");
+// Safe plugin registration with STRICT exact casing for the Java package
+const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -421,9 +421,9 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
     try {
       if (Capacitor.isNativePlatform()) {
-        const result = await SmsInboxReader.getMessages({
+        const result = await SMSInboxReader.getMessages({
           filter: { sender: "MPESA", limit: 50 },
-        }).catch((e: any) => SmsInboxReader.getSMSList({ filter: { sender: "MPESA", limit: 50 } }));
+        }).catch((e: any) => SMSInboxReader.getSMSList({ filter: { sender: "MPESA", limit: 50 } }));
 
         const messages = result?.messages || result?.smsList || [];
 
@@ -469,7 +469,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
       if (Capacitor.isNativePlatform()) {
         try {
           // Immediately pop the native permission dialog bypassing "checkPermissions"
-          let perm = await SmsInboxReader.requestPermissions();
+          let perm = await SMSInboxReader.requestPermissions();
           
           if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
             notify.warning("SMS permission is required to read M-Pesa statements.");
@@ -741,7 +741,7 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
             Most apps track your money after it's gone. MILIKI is built to change that: a private, disciplined system for watching your wealth grow, built in Kenya, for how Kenyans actually earn, save, and invest.
           </p>
           <p style={{ fontFamily: "Inter", fontSize: 13, color: "#C0C0C0", lineHeight: 1.65, marginTop: 10 }}>
-            Every shilling you log is a rank point toward a status that's yours alone. Regulated investment partners are coming. The earlier you build your record, the further ahead you'll already be.
+            Every shilling you log is a rank point toward a status that's yours alone. Regulated investment partners are coming. The earlier you build your record, the further ahead youll already be.
           </p>
         </div>
 
