@@ -1,11 +1,14 @@
 import { useState, CSSProperties } from "react";
 import { Geolocation } from '@capacitor/geolocation';
 import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { useNavigate } from "@tanstack/react-router";
 import {
   Crown, ArrowLeft, Eye, EyeOff,
   Mail, Lock, User, Smartphone,
   Shield, Zap, BarChart2, Target, Brain, TrendingUp,
+  Fingerprint
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
@@ -14,21 +17,140 @@ import { PrivacyPolicyModal } from "./auth/PrivacyPolicyModal";
 import { OtpVerification } from "./auth/OtpVerification";
 import { ForgotPassword } from "./auth/ForgotPassword";
 import { useRecordTermsAcceptance } from "@/hooks/useMilikiData";
-import { BiometricSignIn } from "./auth/BiometricSignIn";
-import { BiometricStore } from "./auth/BiometricEnroll";
 import { useTheme, Theme, NIGHT } from "@/hooks/useTheme";
 
-/* ─────────────────────────────────────────────
-   STATIC BRAND COLORS (non-theme, intentional)
-───────────────────────────────────────────── */
+// ── INLINED BIOMETRIC LOGIC ───────────────────────────────────────
+const BiometricStore = {
+  async set(key: string, value: string): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.set({ key, value });
+    } else {
+      try { localStorage.setItem(key, value); } catch {}
+    }
+  },
+  async get(key: string): Promise<string | null> {
+    if (Capacitor.isNativePlatform()) {
+      const { value } = await Preferences.get({ key });
+      return value;
+    }
+    try { return localStorage.getItem(key); } catch { return null; }
+  },
+};
+
+const PREF_ENROLLED = (uid: string) => `miliki_bio_enrolled_${uid}`;
+const PREF_SESSION  = (uid: string) => `miliki_bio_session_${uid}`;
+const PREF_USER_ID  = 'miliki_bio_last_uid';
+
+function BiometricSignIn({ onDone, isDay = false }: { onDone: () => void; isDay?: boolean }) {
+  const [loading, setLoading] = useState(false);
+
+  if (!Capacitor.isNativePlatform()) return null;
+
+  async function handleBiometricSignIn() {
+    setLoading(true);
+    try {
+      const { data: liveSesh } = await supabase.auth.getSession();
+      let storedRaw: string | null = null;
+      let uid: string | null = null;
+
+      if (liveSesh?.session?.user?.id) {
+        uid = liveSesh.session.user.id;
+        storedRaw = await BiometricStore.get(PREF_SESSION(uid));
+      } else {
+        uid = await BiometricStore.get(PREF_USER_ID);
+        if (uid) storedRaw = await BiometricStore.get(PREF_SESSION(uid));
+      }
+
+      if (!storedRaw && !liveSesh?.session) {
+        notify.info('Please sign in with your email and password first to link your biometrics.');
+        setLoading(false);
+        return;
+      }
+
+      if (uid) {
+        const enrolled = await BiometricStore.get(PREF_ENROLLED(uid));
+        if (enrolled !== 'true' && !liveSesh?.session) {
+          notify.info('Please sign in with your email and password first to link your biometrics.');
+          setLoading(false);
+          return;
+        }
+      }
+
+      await BiometricAuth.authenticate({
+        reason: 'Authenticate to access your MILIKI secure financial vault',
+        title: 'MILIKI Biometric Sign-In',
+        subtitle: 'Use your fingerprint or Face ID',
+        confirmationRequired: true,
+      });
+
+      if (liveSesh?.session) {
+        notify.success('Welcome back!');
+        onDone();
+        return;
+      }
+
+      let parsed: { access_token: string; refresh_token: string } | null = null;
+      try { parsed = JSON.parse(storedRaw!); } catch {
+        notify.warning('Stored credentials are corrupted. Please sign in with password.');
+        setLoading(false);
+        return;
+      }
+
+      const { data, error } = await supabase.auth.setSession({
+        access_token: parsed.access_token,
+        refresh_token: parsed.refresh_token,
+      });
+
+      if (error || !data.session) {
+        notify.warning('Session expired. Please sign in with password to re-link biometrics.');
+        setLoading(false);
+        return;
+      }
+
+      notify.success('Welcome back!');
+      onDone();
+    } catch (e: any) {
+      if (e?.code !== 'userCancel' && e?.code !== 'systemCancel') {
+        notify.warning('Biometric authentication failed.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <button
+      onClick={handleBiometricSignIn}
+      disabled={loading}
+      type="button"
+      style={{
+        width: '100%',
+        background: 'rgba(212,175,55,0.08)',
+        border: '1.5px solid rgba(212,175,55,0.4)',
+        color: '#D4AF37',
+        fontFamily: 'Inter',
+        fontWeight: 700,
+        fontSize: 13,
+        borderRadius: 14,
+        padding: '13px 0',
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+      }}
+    >
+      <Fingerprint size={18} color="#D4AF37" />
+      {loading ? 'Verifying Hardware…' : 'Sign In with Biometrics'}
+    </button>
+  );
+}
+// ──────────────────────────────────────────────────────────────────
+
 const GREEN  = "#22C55E";
 const BLUE   = "#3B82F6";
 const PURPLE = "#A855F7";
 
-/* ─────────────────────────────────────────────
-   DYNAMIC STYLE FACTORIES
-   Use these in any component that calls useTheme()
-───────────────────────────────────────────── */
 export const makeLabelStyle = (theme: Theme): CSSProperties => ({
   display: "block",
   fontFamily: "Inter, sans-serif",
@@ -42,8 +164,6 @@ export const makeLabelStyle = (theme: Theme): CSSProperties => ({
 
 export const makeInputStyle = (isDay: boolean, theme: Theme): CSSProperties => ({
   width: "100%",
-  /* Light mode: bright warm beige so inputs pop clearly off the white card.
-     Night mode: classic translucent dark glass.                              */
   background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
   border: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}`,
   borderRadius: 12,
@@ -64,22 +184,18 @@ export const makeGoldButton = (isDay: boolean, theme: Theme): CSSProperties => (
   border: "none",
   borderRadius: 14,
   padding: "15px 0",
-  /* White text on dark-gold in cream; near-black text on bright gold in night */
   color: isDay ? "#FFFFFF" : "#0A0A05",
   fontFamily: "Inter, sans-serif",
   fontWeight: 700,
   fontSize: 15,
   cursor: "pointer",
   letterSpacing: "0.02em",
-  /* Light: stronger, punchy shadow. Night: glowy, diffuse. */
   boxShadow: isDay
     ? "0 4px 16px rgba(139,105,20,0.25)"
     : "0 4px 28px rgba(212,175,55,0.15)",
   transition: "opacity 0.2s ease, transform 0.15s ease",
 });
 
-/* Solid card helper — the key upgrade for light mode.
-   Replaces glassmorphism on cream, keeps glass in night. */
 export const makeCardStyle = (isDay: boolean): CSSProperties => ({
   background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.03)",
   backdropFilter: isDay ? "none" : "blur(12px)",
@@ -90,18 +206,10 @@ export const makeCardStyle = (isDay: boolean): CSSProperties => ({
   boxShadow: isDay ? "0 4px 20px rgba(0,0,0,0.04)" : "none",
 });
 
-/* ─────────────────────────────────────────────
-   LEGACY EXPORTS — dark-mode defaults for backward
-   compat with OtpVerification, ForgotPassword, etc.
-   TODO: Update those child files to use the make* factories above.
-───────────────────────────────────────────── */
 export const labelStyle: CSSProperties = makeLabelStyle(NIGHT);
 export const inputStyle: CSSProperties = makeInputStyle(false, NIGHT);
 export const goldButton: CSSProperties = makeGoldButton(false, NIGHT);
 
-/* ─────────────────────────────────────────────
-   KEYFRAMES  (unchanged — color tokens not used here)
-───────────────────────────────────────────── */
 const KEYFRAMES = `
 @keyframes fadeSlideUp {
   from { opacity: 0; transform: translateY(22px); }
@@ -151,9 +259,6 @@ const KEYFRAMES = `
 
 type Mode = "landing" | "signup" | "signin" | "otp" | "forgot";
 
-/* ─────────────────────────────────────────────
-   ICON INPUT
-───────────────────────────────────────────── */
 function IconInput({
   icon, label, type = "text", placeholder, value, onChange, invalid = false,
 }: {
@@ -168,9 +273,7 @@ function IconInput({
   const borderColor   = invalid ? "#EF4444" : focused ? theme.gold : defaultBorder;
   const shadow        = focused && !invalid ? `0 0 0 3px ${theme.goldGlow}` : "none";
 
-  /* Icon: gold-tinted in light mode for visibility; muted grey in night */
   const iconColor = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
-
   const dynLabel = makeLabelStyle(theme);
   const dynInput = makeInputStyle(isDay, theme);
 
@@ -197,9 +300,6 @@ function IconInput({
   );
 }
 
-/* ─────────────────────────────────────────────
-   PASSWORD FIELD
-───────────────────────────────────────────── */
 function PasswordField({
   label, placeholder, value, onChange, invalid = false,
 }: {
@@ -216,7 +316,6 @@ function PasswordField({
   const shadow        = focused && !invalid ? `0 0 0 3px ${theme.goldGlow}` : "none";
 
   const iconColor = focused ? theme.gold : (isDay ? theme.goldDim : theme.textMuted);
-
   const dynLabel = makeLabelStyle(theme);
   const dynInput = makeInputStyle(isDay, theme);
 
@@ -257,9 +356,6 @@ function PasswordField({
   );
 }
 
-/* ─────────────────────────────────────────────
-   SECURE BADGE (inside forms)
-───────────────────────────────────────────── */
 function SecureBadge() {
   const theme = useTheme();
   const isDay = theme.mode === "day";
@@ -281,9 +377,6 @@ function SecureBadge() {
   );
 }
 
-/* ─────────────────────────────────────────────
-   INLINE FIELD ERROR
-───────────────────────────────────────────── */
 function FieldError({ message }: { message: string }) {
   return (
     <div style={{
@@ -300,41 +393,16 @@ function FieldError({ message }: { message: string }) {
   );
 }
 
-// ── Kenyan phone utilities ────────────────────────────────────────────────────
-// Supports both 07XX (Safaricom/Airtel/Telkom/Equitel) and
-//              01XX (Safaricom home, Airtel) series.
-// Returns E.164 "+254XXXXXXXXX" or null if the number is not valid Kenyan.
-
 function normalisePhone(raw: string): string | null {
   if (!raw) return null;
-  // Strip everything except digits and a possible leading +
   let cleaned = raw.replace(/[^0-9+]/g, "");
-
-  // Already +254 E.164
   if (/^\+254[71][0-9]{8}$/.test(cleaned)) return cleaned;
-
-  // 254XXXXXXXXX (no +)
   if (/^254[71][0-9]{8}$/.test(cleaned)) return "+" + cleaned;
-
-  // Local 10-digit: 07XXXXXXXX or 01XXXXXXXX
   if (/^0[71][0-9]{8}$/.test(cleaned)) return "+254" + cleaned.slice(1);
-
-  // 9-digit starting with 7 or 1 (user omitted leading 0)
   if (/^[71][0-9]{8}$/.test(cleaned)) return "+254" + cleaned;
-
-  return null; // not a valid Kenyan number
+  return null;
 }
 
-function isValidKenyanPhone(raw: string): boolean {
-  return normalisePhone(raw) !== null;
-}
-
-// Human-readable hint shown under the phone field
-const PHONE_HINT = "Kenyan number: 07XX XXX XXX or 01XX XXX XXX";
-
-/* ─────────────────────────────────────────────
-   SIGN UP FORM
-───────────────────────────────────────────── */
 function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: string) => void }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
@@ -347,7 +415,6 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const [loading, setLoading]   = useState(false);
   const [tried, setTried]       = useState(false);
 
-  // ── Real-time duplicate state ──────────────────────────────
   const [emailTaken, setEmailTaken]     = useState(false);
   const [phoneTaken, setPhoneTaken]     = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
@@ -357,7 +424,6 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   const cardStyle     = makeCardStyle(isDay);
   const dynGoldButton = makeGoldButton(isDay, theme);
 
-  // ── Debounced email availability check ───────────────────
   const emailTimeout = useState<ReturnType<typeof setTimeout> | null>(null);
   const handleEmailChange = (val: string) => {
     setEmail(val);
@@ -373,16 +439,13 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
           p_phone: null,
         });
         setEmailTaken(data?.email_taken === true);
-      } catch { /* silent */ }
+      } catch { }
       finally { setCheckingEmail(false); }
     }, 600);
     emailTimeout[1](t);
   };
 
-  // ── Phone state ───────────────────────────────────────────
   const [phoneInvalid, setPhoneInvalid] = useState(false);
-
-  // ── Debounced phone availability check ───────────────────
   const phoneTimeout = useState<ReturnType<typeof setTimeout> | null>(null);
   const handlePhoneChange = (val: string) => {
     setPhone(val);
@@ -390,12 +453,10 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
     setPhoneInvalid(false);
     if (phoneTimeout[0]) clearTimeout(phoneTimeout[0]);
 
-    // Don't bother checking until something meaningful is typed
     if (val.replace(/[^0-9]/g, "").length < 9) return;
 
     const normalised = normalisePhone(val);
     if (!normalised) {
-      // Show format error after a short pause so we're not annoying mid-type
       const t = setTimeout(() => setPhoneInvalid(true), 800);
       phoneTimeout[1](t);
       return;
@@ -410,13 +471,12 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         });
         setPhoneTaken(data?.phone_taken === true);
         setPhoneInvalid(data?.phone_invalid === true);
-      } catch { /* silent */ }
+      } catch { }
       finally { setCheckingPhone(false); }
     }, 600);
     phoneTimeout[1](t);
   };
 
-  // ── Submit ────────────────────────────────────────────────
   const submit = async () => {
     setTried(true);
     if (!fullName.trim())       return notify.warning("Enter your full name");
@@ -429,10 +489,9 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
 
     setLoading(true);
     try {
-      // ── Final server-side availability check before signup ──
       const { data: availability } = await supabase.rpc("check_identifier_availability", {
         p_email: email.trim(),
-        p_phone: phone ? normalisePhone(phone) : null,   // null if empty or invalid — RPC handles it
+        p_phone: phone ? normalisePhone(phone) : null,
       });
 
       if (availability?.email_taken) {
@@ -454,10 +513,8 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
         return;
       }
 
-      // ── Normalise phone before storing ────────────────────
       const normalisedPhone = phone ? normalisePhone(phone) : null;
 
-      // ── Supabase Auth signup ───────────────────────────────
       const { error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -471,7 +528,6 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
       });
 
       if (error) {
-        // Handle Supabase Auth-level duplicate (auth.users table)
         if (
           error.message?.toLowerCase().includes("already registered") ||
           error.message?.toLowerCase().includes("user already exists")
@@ -485,11 +541,8 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
 
       recordTerms.mutate();
 
-      // MILIKI Security: Request Location on successful signup
       if (Capacitor.isNativePlatform()) {
-        try {
-          await Geolocation.requestPermissions();
-        } catch (e) { /* Silent fallback if user denies */ }
+        try { await Geolocation.requestPermissions(); } catch (e) { }
       }
 
       onSubmitted(email.trim(), fullName.trim());
@@ -506,13 +559,10 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
   return (
     <div style={cardStyle}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-
-        {/* Full Name */}
         <IconInput icon={<User size={16} />} label="Full Name"
           placeholder="e.g. John Doe" value={fullName} onChange={setFullName}
           invalid={tried && !fullName.trim()} />
 
-        {/* Email + real-time feedback */}
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           <div style={{ position: "relative" }}>
             <IconInput icon={<Mail size={16} />} label="Email" type="email"
@@ -528,7 +578,6 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
           {emailTaken && <FieldError message="Email already registered — sign in instead." />}
         </div>
 
-        {/* Phone + real-time feedback */}
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           <div style={{ position: "relative" }}>
             <IconInput icon={<Smartphone size={16} />} label="Phone" type="tel"
@@ -542,12 +591,8 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
               }}>checking…</span>
             )}
           </div>
-          {/* Format hint — shown when field has content but no error */}
           {phone && !phoneTaken && !phoneInvalid && !checkingPhone && (
-            <span style={{
-              fontFamily: "Inter", fontSize: 10, color: theme.textMuted,
-              paddingLeft: 2,
-            }}>
+            <span style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, paddingLeft: 2 }}>
               ✓ Accepts Safaricom (07XX) &amp; Airtel/Telkom (01XX)
             </span>
           )}
@@ -555,23 +600,15 @@ function SignUpForm({ onSubmitted }: { onSubmitted: (email: string, fullName: st
           {phoneTaken   && <FieldError message="Phone number already linked to another account." />}
         </div>
 
-        {/* Passwords */}
         <PasswordField label="Password" placeholder="Min 8 characters"
           value={password} onChange={setPassword} invalid={tried && password.length < 8} />
         <PasswordField label="Confirm Password" placeholder="Re-enter password"
           value={confirm} onChange={setConfirm} invalid={tried && confirm !== password} />
 
-        {/* Submit */}
         <div style={{ marginTop: 4 }}>
           <button
             onClick={submit} disabled={isBlocked}
-            style={{
-              ...dynGoldButton,
-              opacity: isBlocked ? 0.6 : 1,
-              cursor: isBlocked ? "not-allowed" : "pointer",
-            }}
-            onMouseEnter={(e) => { if (!isBlocked) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
-            onMouseLeave={(e) => { if (!isBlocked) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
+            style={{ ...dynGoldButton, opacity: isBlocked ? 0.6 : 1, cursor: isBlocked ? "not-allowed" : "pointer" }}
           >
             {loading ? "Creating account…" : "Create My Account"}
           </button>
@@ -604,14 +641,10 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
 
-      // MILIKI Security: Request Location on successful login
       if (Capacitor.isNativePlatform()) {
-        try {
-          await Geolocation.requestPermissions();
-        } catch (e) { /* Silent fallback if user denies */ }
+        try { await Geolocation.requestPermissions(); } catch (e) { }
       }
 
-      // Save credentials for Biometric Unlock seamlessly after manual login
       await BiometricStore.set('miliki_biometric_email', email.trim());
       await BiometricStore.set('miliki_biometric_key', password);
 
@@ -635,8 +668,6 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
           <button
             onClick={submit} disabled={loading}
             style={{ ...dynGoldButton, opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
-            onMouseEnter={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
-            onMouseLeave={(e) => { if (!loading) (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
           >
             {loading ? "Signing in…" : "Sign In"}
           </button>
@@ -676,7 +707,6 @@ function TrustBadges() {
       {badges.map((b, i) => (
         <div key={i} style={{
           flex: 1,
-          /* Solid white in light; glass in night */
           background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.03)",
           border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.06)"}`,
           boxShadow: isDay ? "0 4px 12px rgba(0,0,0,0.05)" : "none",
@@ -738,7 +768,6 @@ function ValueProps() {
 
   return (
     <div style={{ marginTop: 24 }}>
-      {/* Section label */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
         <span style={{
@@ -753,7 +782,6 @@ function ValueProps() {
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {props.map((p, i) => (
           <div key={i} style={{
-            /* Solid white card in light; glass in night */
             background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.02)",
             border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)"}`,
             boxShadow: isDay ? "0 2px 8px rgba(0,0,0,0.03)" : "none",
@@ -764,7 +792,6 @@ function ValueProps() {
           }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10, flexShrink: 0,
-              /* Warm beige tint on white card; glass on dark */
               background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
@@ -833,7 +860,6 @@ function BackButton({ onPress }: { onPress: () => void }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
 
-  /* Solid white circle in light; translucent in night */
   const baseBg  = isDay ? "#FFFFFF"                  : "rgba(255,255,255,0.05)";
   const hoverBg = isDay ? "rgba(255,255,255,0.85)"   : "rgba(255,255,255,0.09)";
   const shadow  = isDay ? "0 2px 8px rgba(0,0,0,0.08)" : "none";
@@ -849,8 +875,6 @@ function BackButton({ onPress }: { onPress: () => void }) {
         boxShadow: shadow,
         transition: "background 0.2s ease, box-shadow 0.2s ease",
       }}
-      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = hoverBg; }}
-      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = baseBg; }}
     >
       <ArrowLeft size={18} color={theme.gold} />
     </button>
@@ -876,7 +900,6 @@ export function AuthScreen() {
     setMode(next);
   };
 
-  /* Hero copy per mode */
   const heroData: Record<string, { title: string; subtitle: string }> = {
     landing: {
       title:    "Own Your Wealth.",
@@ -889,13 +912,9 @@ export function AuthScreen() {
   const showHero = mode !== "otp" && mode !== "forgot";
   const showBack = mode !== "landing" && mode !== "otp" && mode !== "forgot";
 
-  /* ── CTA button ── */
   const dynGoldButton = makeGoldButton(isDay, theme);
-
-
-  /* ── Page background: rich radial gradient for night, warm cream for day ── */
   const pageBg = isDay
-    ? theme.pageBg   // "#EDE0C4"
+    ? theme.pageBg
     : "radial-gradient(ellipse at top center, #1A1A00 0%, #0A0A05 60%, #050505 100%)";
 
   return (
@@ -933,10 +952,8 @@ export function AuthScreen() {
               {/* Trust badges */}
               <TrustBadges />
 
-              {/* CTAs — side-by-side psychological layout */}
+              {/* CTAs */}
               <div style={{ display: "flex", flexDirection: "row", gap: 10, width: "100%" }}>
-
-                {/* Primary CTA */}
                 <button
                   className="cta-primary"
                   onClick={() => setTermsOpen(true)}
@@ -962,7 +979,6 @@ export function AuthScreen() {
                   </span>
                 </button>
 
-                {/* Secondary CTA */}
                 <button
                   className="cta-secondary"
                   onClick={() => changeMode("signin")}
@@ -983,7 +999,6 @@ export function AuthScreen() {
                 >
                   Sign In
                 </button>
-
               </div>
 
               {/* Value props */}
@@ -1043,4 +1058,3 @@ export function AuthScreen() {
     </>
   );
 }
-
