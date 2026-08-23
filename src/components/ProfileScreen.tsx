@@ -15,7 +15,7 @@ import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
 } from "./modals/SettingsModals";
-import { BiometricEnroll } from "./auth/BiometricEnroll";  // ✅ Removed .tsx and alias
+import { BiometricEnroll } from "./auth/BiometricEnroll";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import {
   BRAND_GOLD, PLAN_RANK_MAP,
@@ -129,7 +129,7 @@ function useStreak(transactions: any[]) {
   return streak;
 }
 
-// ── NEW: TrialStatusCard ───────────────────────────────────────────
+// ── TrialStatusCard ───────────────────────────────────────────
 function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
   daysLeft: number; insightValue: string; joinDate: string; onUpgrade: () => void;
 }) {
@@ -139,7 +139,6 @@ function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
     <div className="px-5" style={{ marginTop: 16 }}>
       <style>{`@keyframes trial-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
       <div style={{ position: "relative", overflow: "hidden", background: "linear-gradient(150deg, #1A1000, #0A0A0A)", border: `1px solid ${urgencyColor}55`, borderRadius: 18, padding: "18px 20px", boxShadow: `0 0 24px ${urgencyColor}18` }}>
-        {/* shimmer */}
         <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
           <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${urgencyColor}22, transparent)`, animation: "trial-card-shimmer 3.2s ease-in-out infinite" }} />
         </div>
@@ -159,7 +158,6 @@ function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
           You've unlocked <span style={{ color: "#22C55E", fontWeight: 700 }}>{insightValue}</span> in financial insights.
         </p>
 
-        {/* Countdown bar */}
         <div style={{ marginTop: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
             <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>
@@ -238,7 +236,6 @@ export function ProfileScreen() {
   const [editOpen,   setEditOpen]   = useState(false);
   const [openModal,  setOpenModal]  = useState<SettingKey | null>(null);
 
-  // ── Subscription state ─────────────────────────────────────────
   const sub = useSubscription();
 
   const fullName   = profile?.full_name || "Friend";
@@ -256,8 +253,8 @@ export function ProfileScreen() {
   const expense        = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
   const streak         = useStreak(txns);
 
-  // ── Dynamic rank progress for Starter ──────────────────────────
   const req = RANK_REQUIREMENTS[rank] ?? RANK_REQUIREMENTS["Starter"];
+
   let progressPct = 0;
   let progressLabel = "";
   let progressSub = "";
@@ -303,21 +300,39 @@ export function ProfileScreen() {
       className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in"
       style={{ paddingTop: 20, background: theme.pageBg, transition: "background 0.3s ease" }}
     >
-      {/* ── Page title ──────────────────────────────────────────── */}
       <div className="px-5 pt-2">
         <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 3 }}>YOUR ACCOUNT</p>
         <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Profile</h1>
       </div>
 
-      {/* ── Profile card ─────────────────────────────────────────── */}
       <style>{`
-        @keyframes card-shimmer { 0% { transform: translateX(-120%) skewX(-15deg); } 100% { transform: translateX(220%) skewX(-15deg); } }
-        @keyframes avatar-ring-pulse { 0%,100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 3px rgba(212,175,55,0.12); } 50% { box-shadow: 0 0 0 4px rgba(212,175,55,0.18), 0 0 0 8px rgba(212,175,55,0.05); } }
-        @keyframes id-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); } 50% { box-shadow: 0 0 10px 1px rgba(212,175,55,0.15); } }
-        @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-        .profile-stat-col:hover .profile-stat-value { color: #D4AF37 !important; transition: color 0.2s ease; }
-        .edit-profile-btn:active { transform: scale(0.98) !important; background: rgba(212,175,55,0.05) !important; }
-        .id-copy-btn:active { opacity: 0.7; }
+        @keyframes card-shimmer {
+          0%   { transform: translateX(-120%) skewX(-15deg); }
+          100% { transform: translateX(220%)  skewX(-15deg); }
+        }
+        @keyframes avatar-ring-pulse {
+          0%, 100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 3px rgba(212,175,55,0.12); }
+          50%       { box-shadow: 0 0 0 4px rgba(212,175,55,0.18), 0 0 0 8px rgba(212,175,55,0.05); }
+        }
+        @keyframes id-glow {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); }
+          50%       { box-shadow: 0 0 10px 1px rgba(212,175,55,0.15); }
+        }
+        @keyframes fade-up {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0);   }
+        }
+        .profile-stat-col:hover .profile-stat-value {
+          color: #D4AF37 !important;
+          transition: color 0.2s ease;
+        }
+        .edit-profile-btn:active {
+          transform: scale(0.98) !important;
+          background: rgba(212,175,55,0.05) !important;
+        }
+        .id-copy-btn:active {
+          opacity: 0.7;
+        }
       `}</style>
 
       <div className="px-5" style={{ marginTop: 14 }}>
@@ -514,7 +529,6 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {/* ── Status card ─────────────────────────────────────────── */}
       {sub.isTrialActive ? (
         <TrialStatusCard
           daysLeft={sub.trialDaysLeft}
@@ -526,7 +540,6 @@ export function ProfileScreen() {
         <MilikiStatusCard plan={storedPlan} planColor={planColor} joinDate={joinDate} />
       )}
 
-      {/* ── Rank card ───────────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
         <div style={{ background: "#111111", border: `1px solid ${BRAND_GOLD}33`, borderRadius: 16, padding: 20 }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
@@ -620,7 +633,6 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {/* ── Streak card ──────────────────────────────────────────── */}
       {streak > 0 && (
         <div className="px-5" style={{ marginTop: 16 }}>
           <div style={{ background: "linear-gradient(135deg, #1A0A00, #111111)", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 14, padding: 16, display: "flex", alignItems: "center", gap: 14 }}>
@@ -636,7 +648,6 @@ export function ProfileScreen() {
         </div>
       )}
 
-      {/* ── Financial snapshot ───────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
         <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: 20 }}>
           <div className="flex items-center" style={{ gap: 8 }}>
@@ -660,12 +671,10 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {/* ── Biometric ─────────────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 16 }}>
         <BiometricEnroll />
       </div>
 
-      {/* ── Settings ──────────────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 24 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
         <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
@@ -689,7 +698,6 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {/* ── Sign out ──────────────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 24 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#EF4444", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
         <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
@@ -700,7 +708,6 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {/* ── Footer ───────────────────────────────────────────────── */}
       <div className="flex flex-col items-center text-center" style={{ marginTop: 24, paddingBottom: 4 }}>
         <div className="flex items-center justify-center" style={{ gap: 14 }}>
           <div style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", flexShrink: 0, border: "1px solid rgba(212,175,55,0.3)" }}>
@@ -715,7 +722,6 @@ export function ProfileScreen() {
         <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
       </div>
 
-      {/* ── Modals ───────────────────────────────────────────────── */}
       <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
       <NotificationsModal open={openModal === "notifications"} onClose={() => setOpenModal(null)} />
       <SecurityModal      open={openModal === "security"}      onClose={() => setOpenModal(null)} />
@@ -724,6 +730,7 @@ export function ProfileScreen() {
       <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
       <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
       <CelebrationModal   planKey={celebratingPlan}            onDone={() => setCelebratingPlan(null)} />
+      
       <BottomNav />
     </div>
   );
