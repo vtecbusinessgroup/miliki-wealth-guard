@@ -157,7 +157,6 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         
-        {/* We ALWAYS render Outlet to prevent TanStack Router hydration crashes, but hide it if web */}
         <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
           <Outlet />
           <UpdatePromptModal />
@@ -173,14 +172,12 @@ function RootComponent() {
           />
         </div>
 
-        {/* Gatekeeper for Web Browsers */}
         {mounted && isNative === false && (
           <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
             <WebAccessBlocker />
           </div>
         )}
 
-        {/* Splash Screen Holder (While checking platform/hydrating) */}
         {!mounted && (
           <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
         )}
