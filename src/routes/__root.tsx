@@ -17,8 +17,8 @@ import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
 
-// Safe, fallback-based registration to prevent undefined type errors and plugin collisions
-const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
+// Safe, fallback-based registration handling both casing scenarios
+const SmsInboxReader = (Capacitor.Plugins.SmsInboxReader as any) || (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SmsInboxReader");
 
 function NotFoundComponent() {
   return (
@@ -143,11 +143,10 @@ function RootComponent() {
     const checkNative = Capacitor.isNativePlatform();
     setIsNative(checkNative);
 
-    // Force M-Pesa SMS Permission prompt on native app install/launch securely
     if (checkNative) {
       setTimeout(() => {
         try {
-          SMSInboxReader.requestPermissions().catch(() => {});
+          SmsInboxReader.requestPermissions().catch(() => {});
         } catch (e) {}
       }, 1500);
     }
@@ -157,7 +156,6 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         
-        {/* We ALWAYS render Outlet to prevent TanStack Router hydration crashes, but hide it if web */}
         <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
           <Outlet />
           <UpdatePromptModal />
@@ -173,14 +171,12 @@ function RootComponent() {
           />
         </div>
 
-        {/* Gatekeeper for Web Browsers */}
         {mounted && isNative === false && (
           <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
             <WebAccessBlocker />
           </div>
         )}
 
-        {/* Splash Screen Holder (While checking platform/hydrating) */}
         {!mounted && (
           <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
         )}
