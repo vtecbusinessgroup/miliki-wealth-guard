@@ -17,7 +17,7 @@ import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
-import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';  // ✅ Official static import added
+import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';  // ✅ Official import added
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -29,7 +29,6 @@ async function requestNotificationPermission(): Promise<boolean> {
       return false;
     }
 
-    // Schedule initial in-app wealth-tip (1 hour from now)
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -50,9 +49,6 @@ async function requestNotificationPermission(): Promise<boolean> {
 
 const BRAND_GOLD = "#D4AF37";
 
-/* ============================================================
-   NOTIFICATIONS
-   ============================================================ */
 const NOTIF_OPTIONS: {
   key: keyof NotificationPrefs; Icon: any; label: string; sub: string; cadence: string;
 }[] = [
@@ -188,9 +184,6 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
               onClick={async () => {
                 const turningOn = !prefs[o.key];
                 if (turningOn) {
-                  // Request native OS notification permission before enabling.
-                  // If the user denies, we keep the pref off so the DB isn't
-                  // updated with a setting the OS will silently suppress.
                   const granted = await requestNotificationPermission();
                   if (!granted) return;
                 }
@@ -233,9 +226,6 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   );
 }
 
-/* ============================================================
-   SECURITY & PRIVACY
-   ============================================================ */
 export function SecurityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const th       = useTheme();
@@ -249,7 +239,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving]   = useState(false);
 
-  /* ── password-visibility toggles ── */
   const [showCur,     setShowCur]     = useState(false);
   const [showNext,    setShowNext]    = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -310,7 +299,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
       <div style={{ paddingBottom: 40 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12 }}>CHANGE PASSWORD</p>
         <div className="flex flex-col" style={{ gap: 12 }}>
-          {/* ── helper: renders one themed password field ── */}
           {(
             [
               { key: "cur"     as const, label: "Current Password",     value: cur,     setValue: setCur,     show: showCur,     setShow: setShowCur     },
@@ -325,9 +313,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
             return (
               <div key={key}>
                 <label style={labelStyle}>{label}</label>
-                {/* wrapper — position:relative so icons can sit inside */}
                 <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                  {/* Left: lock icon */}
                   <Lock
                     size={15}
                     color={isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555")}
@@ -339,7 +325,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                       flexShrink: 0,
                     }}
                   />
-                  {/* The actual input */}
                   <input
                     type={show ? "text" : "password"}
                     value={value}
@@ -362,7 +347,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                       boxSizing: "border-box",
                     }}
                   />
-                  {/* Right: eye toggle */}
                   <button
                     type="button"
                     onClick={() => setShow(!show)}
@@ -381,10 +365,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                     }}
                     aria-label={show ? "Hide password" : "Show password"}
                   >
-                    {show
-                      ? <EyeOff size={16} />
-                      : <Eye    size={16} />
-                    }
+                    {show ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
               </div>
@@ -419,7 +400,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
           <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Delete My Account</span>
         </button>
 
-        {/* Step 1: warning */}
         {deleteStep === "warning" && (
           <div
             onClick={() => setDeleteStep("idle")}
@@ -452,7 +432,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         )}
 
-        {/* Step 2: code */}
         {deleteStep === "code" && (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
             <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
@@ -471,7 +450,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         )}
 
-        {/* Step 3: done */}
         {deleteStep === "done" && (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
             <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", textAlign: "center", border: "1px solid rgba(239,68,68,0.3)" }}>
@@ -492,10 +470,6 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
     </BottomSheet>
   );
 }
-
-/* ============================================================
-   CONNECTED ACCOUNTS
-   ============================================================ */
 
 function formatLastSync(iso: string | null | undefined): string {
   if (!iso) return "Never synced";
@@ -529,9 +503,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     setSyncing(true);
     try {
       if (Capacitor.isNativePlatform()) {
-        // SMS plugin is optional — it UNIMPLEMENTED on most Android 12+ devices.
-        // We wrap requestPermissions AND getMessages in separate try/catch blocks
-        // so a crash at either step doesn't prevent the toggle from being saved.
         try {
           await SMSInboxReader.requestPermissions();
           try {
@@ -543,14 +514,12 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             console.warn("[M-Pesa] getMessages failed (plugin not supported on this device):", readErr);
           }
         } catch (permErr) {
-          // requestPermissions() itself threw UNIMPLEMENTED — silently continue
           console.warn("[M-Pesa] requestPermissions UNIMPLEMENTED — falling back to manual paste:", permErr);
         }
       } else {
         notify.info("Auto-read isn't available in the browser. Use Manual Paste on Home for now.");
       }
 
-      // ALWAYS force the toggle to save as enabled
       await update.mutateAsync({
         mpesa_sync_enabled: true,
         mpesa_last_synced_at: new Date().toISOString(),
@@ -566,27 +535,16 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     }
   };
 
-  // ── toggleEnabled ──────────────────────────────────────────────────────────
   const toggleEnabled = async () => {
     if (!enabled) {
-      // ── Turning ON ──────────────────────────────────────────────────────
       await runSync();
 
       if (hasNativeBridge) {
-        notify.success(
-          "M-Pesa Auto-Sync enabled. New messages will import automatically."
-        );
+        notify.success("M-Pesa Auto-Sync enabled. New messages will import automatically.");
       } else {
-        notify.success(
-          "M-Pesa Auto-Sync enabled. " +
-          "Auto-Sync is waiting for the native app installation. " +
-          "Use Manual Paste on Home for now."
-        );
+        notify.success("M-Pesa Auto-Sync enabled. Auto-Sync is waiting for the native app installation. Use Manual Paste on Home for now.");
       }
     } else {
-      // ── Turning OFF ─────────────────────────────────────────────────────
-      // Remove native listener (the useEffect above cleans up via its own
-      // dependency change; the DB write below flips enabled → false).
       try {
         await update.mutateAsync({ mpesa_sync_enabled: false } as any);
         notify.info("M-Pesa Auto-Sync disabled. No new messages will be imported.");
@@ -609,14 +567,12 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
           into your Home tab budget. No manual entry needed.
         </p>
 
-        {/* ── M-Pesa card ─────────────────────────────────────────────────── */}
         <div style={{
           position: "relative", overflow: "hidden",
           background: enabled ? "linear-gradient(150deg, #0E1A0E, #0A0A0A)" : "#111111",
           border: `1px solid ${enabled ? "rgba(34,197,94,0.4)" : "rgba(255,255,255,0.08)"}`,
           borderRadius: 16, padding: 20,
         }}>
-          {/* Animated sweep overlay when enabled */}
           {enabled && (
             <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
               <div style={{
@@ -627,7 +583,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             </div>
           )}
 
-          {/* Header row */}
           <div className="flex items-center justify-between">
             <div className="flex items-center" style={{ gap: 12 }}>
               <div className="flex items-center justify-center" style={{
@@ -668,11 +623,9 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
               </div>
             </div>
 
-            {/* Toggle — calls the enhanced toggleEnabled above */}
             <Toggle on={enabled} onClick={toggleEnabled} />
           </div>
 
-          {/* Sync Now button (only when enabled) */}
           {enabled && (
             <button
               onClick={runSync}
@@ -690,7 +643,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
             </button>
           )}
 
-          {/* Browser fallback note */}
           {!hasNativeBridge && (
             <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "#666666", marginTop: 12, lineHeight: 1.5 }}>
               Running in the browser: auto-read isn't available here, so we'll
@@ -700,7 +652,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
           )}
         </div>
 
-        {/* ── Security note ────────────────────────────────────────────────── */}
         <div className="flex items-center" style={{ gap: 8, marginTop: 20 }}>
           <ShieldCheck size={14} color={isDay ? "#7A6030" : "#555555"} />
           <span style={{ fontFamily: "Inter", fontSize: 11, color: textSub, lineHeight: 1.5 }}>
@@ -713,9 +664,6 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   );
 }
 
-/* ============================================================
-   FINANCIAL EDUCATION
-   ============================================================ */
 export function EducationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th     = useTheme();
   const isDay  = th.mode === "day";
@@ -726,7 +674,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
   return (
     <BottomSheet open={open} onClose={onClose} title="Financial Education">
       <div style={{ paddingBottom: 40 }}>
-        {/* IMA hero card */}
         <div style={{
           background: "linear-gradient(135deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
@@ -767,7 +714,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
 
         <div style={{ height: 1, background: divider, margin: "20px 0" }} />
 
-        {/* Updated to reference Financial Free (not "MILIKI PRO") */}
         <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12, fontWeight: 700 }}>
           INCLUDED IN FINANCIAL FREE
         </p>
@@ -787,9 +733,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
-/* ============================================================
-   HELP & SUPPORT
-   ============================================================ */
 function SocialCard({
   onClick, bg, border, circleBg, circleBorder, letter, label, handle, handleColor,
 }: {
@@ -869,9 +812,6 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-/* ============================================================
-   ABOUT MILIKI
-   ============================================================ */
 export function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th     = useTheme();
   const isDay  = th.mode === "day";
@@ -883,7 +823,6 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <BottomSheet open={open} onClose={onClose} title="About MILIKI">
       <div style={{ paddingBottom: 40 }}>
-        {/* Dark hero — stays dark in both themes for brand contrast */}
         <div style={{
           background: "linear-gradient(150deg, #1A1A0A, #0A0A0A)",
           border: "1px solid rgba(212,175,55,0.3)",
