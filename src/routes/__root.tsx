@@ -17,8 +17,8 @@ import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
 
-// Safe, fallback-based registration handling both casing scenarios
-const SmsInboxReader = (Capacitor.Plugins.SmsInboxReader as any) || (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SmsInboxReader");
+// Safe, fallback-based registration with STRICT exact casing for the Java package
+const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 function NotFoundComponent() {
   return (
@@ -146,7 +146,7 @@ function RootComponent() {
     if (checkNative) {
       setTimeout(() => {
         try {
-          SmsInboxReader.requestPermissions().catch(() => {});
+          SMSInboxReader.requestPermissions().catch(() => {});
         } catch (e) {}
       }, 1500);
     }
