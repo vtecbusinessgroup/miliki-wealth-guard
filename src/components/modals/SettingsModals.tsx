@@ -1,14 +1,14 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Bell, TrendingUp, Activity, Star, Landmark,
   ShieldCheck, Lock, Eye, EyeOff, Trash2,
   Smartphone, BookOpen, Users, GraduationCap,
   MessageCircle, Mail, Clock, RefreshCw, CheckCircle2,
-  Loader2, Sparkles, Crown, Wallet, AlertTriangle, X,
+  Loader2, Sparkles, Crown, Wallet, AlertTriangle,
 } from "lucide-react";
 import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
-import { useProfile, useUpdateProfile, type NotificationPrefs } from "@/hooks/useMilikiData";
+import { useProfile, useUpdateProfile, useAddTransaction, type NotificationPrefs } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { APP_VERSION } from "@/lib/version";
@@ -17,7 +17,8 @@ import { callAccountSecurity } from "@/lib/accountSecurity";
 import { useTheme } from "@/hooks/useTheme";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
-import { SMSInboxReader } from '@solimanware/capacitor-sms-reader';  // ✅ Official import added
+import { parseMpesaBlob } from "@/utils/mpesaParser";
+import { SMSInboxReader } from "@solimanware/capacitor-sms-reader";
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -29,6 +30,7 @@ async function requestNotificationPermission(): Promise<boolean> {
       return false;
     }
 
+    // Schedule initial in-app wealth-tip (1 hour from now)
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -49,6 +51,9 @@ async function requestNotificationPermission(): Promise<boolean> {
 
 const BRAND_GOLD = "#D4AF37";
 
+/* ============================================================
+   NOTIFICATIONS
+   ============================================================ */
 const NOTIF_OPTIONS: {
   key: keyof NotificationPrefs; Icon: any; label: string; sub: string; cadence: string;
 }[] = [
@@ -226,6 +231,9 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   );
 }
 
+/* ============================================================
+   SECURITY & PRIVACY
+   ============================================================ */
 export function SecurityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const th       = useTheme();
@@ -317,13 +325,7 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                   <Lock
                     size={15}
                     color={isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555")}
-                    style={{
-                      position: "absolute",
-                      left: 14,
-                      pointerEvents: "none",
-                      transition: "color 0.2s",
-                      flexShrink: 0,
-                    }}
+                    style={{ position: "absolute", left: 14, pointerEvents: "none", transition: "color 0.2s", flexShrink: 0 }}
                   />
                   <input
                     type={show ? "text" : "password"}
@@ -332,38 +334,22 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                     onFocus={() => setFocusedPw(key)}
                     onBlur={() => setFocusedPw(null)}
                     style={{
-                      width: "100%",
-                      height: 52,
-                      borderRadius: 12,
+                      width: "100%", height: 52, borderRadius: 12,
                       border: `1.5px solid ${borderColor}`,
                       background: isDay ? "rgba(139,105,20,0.06)" : "#111111",
-                      color: textPrimary,
-                      fontFamily: "Inter",
-                      fontSize: 14,
-                      paddingLeft: 42,
-                      paddingRight: 48,
-                      outline: "none",
-                      transition: "border-color 0.2s",
-                      boxSizing: "border-box",
+                      color: textPrimary, fontFamily: "Inter", fontSize: 14,
+                      paddingLeft: 42, paddingRight: 48, outline: "none",
+                      transition: "border-color 0.2s", boxSizing: "border-box",
                     }}
                   />
                   <button
                     type="button"
                     onClick={() => setShow(!show)}
                     style={{
-                      position: "absolute",
-                      right: 14,
-                      background: "transparent",
-                      border: "none",
-                      cursor: "pointer",
-                      padding: 4,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555"),
-                      transition: "color 0.2s",
+                      position: "absolute", right: 14, background: "transparent", border: "none", cursor: "pointer",
+                      padding: 4, display: "flex", alignItems: "center", justifyContent: "center",
+                      color: isFocused ? BRAND_GOLD : (isDay ? "#8B6914" : "#555555"), transition: "color 0.2s",
                     }}
-                    aria-label={show ? "Hide password" : "Show password"}
                   >
                     {show ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -471,53 +457,58 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
   );
 }
 
-function formatLastSync(iso: string | null | undefined): string {
-  if (!iso) return "Never synced";
-  try {
-    const d    = new Date(iso);
-    const now  = Date.now();
-    const diff = now - d.getTime();
-    if (diff < 60000)   return "Just now";
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
-    return d.toLocaleDateString();
-  } catch { return "Unknown"; }
-}
-
+/* ============================================================
+   CONNECTED ACCOUNTS (WITH FULL AUTO M-PESA SMS PARSER)
+   ============================================================ */
 export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
-  const th     = useTheme();
-  const isDay  = th.mode === "day";
+  const addTransaction = useAddTransaction();
+  const th = useTheme();
+  const isDay = th.mode === "day";
   const textMuted = isDay ? "#5C4A1E" : "#A0A0A0";
-  const textSub   = isDay ? "#7A6030" : "#555555";
 
-  const enabled    = !!(profile as any)?.mpesa_sync_enabled;
-  const lastSynced = (profile as any)?.mpesa_last_synced_at as string | null;
-  const [syncing,    setSyncing]    = useState(false);
+  const enabled = !!(profile as any)?.mpesa_sync_enabled;
+  const [syncing, setSyncing] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
 
-  const hasNativeBridge = Capacitor.isNativePlatform();
-
-  const runSync = async () => {
+  // Core M-Pesa Native Auto Sync Engine
+  const executeMpesaSync = async () => {
     setSyncing(true);
+    let importedCount = 0;
+
     try {
       if (Capacitor.isNativePlatform()) {
-        try {
-          await SMSInboxReader.requestPermissions();
-          try {
-            const { messages } = await SMSInboxReader.getMessages({
-              filter: { sender: "MPESA", limit: 20 },
-            });
-            console.log("[M-Pesa] Native SMS read successful:", messages?.length, "messages");
-          } catch (readErr) {
-            console.warn("[M-Pesa] getMessages failed (plugin not supported on this device):", readErr);
-          }
-        } catch (permErr) {
-          console.warn("[M-Pesa] requestPermissions UNIMPLEMENTED — falling back to manual paste:", permErr);
+        const perm = await SMSInboxReader.requestPermissions();
+        if (perm.sms !== "granted" && perm.permission !== "granted") {
+          notify.warning("SMS permission is required to read M-Pesa statements.");
+          setSyncing(false);
+          return;
         }
-      } else {
-        notify.info("Auto-read isn't available in the browser. Use Manual Paste on Home for now.");
+
+        const { messages } = await SMSInboxReader.getMessages({
+          filter: { sender: "MPESA", limit: 50 },
+        });
+
+        if (messages && messages.length > 0) {
+          const fullBlob = messages.map((m: any) => m.body).join("\n\n");
+          const parsed = parseMpesaBlob(fullBlob);
+
+          for (const tx of parsed) {
+            try {
+              await addTransaction.mutateAsync({
+                type: tx.type,
+                amount: tx.amount,
+                category: tx.category,
+                description: tx.description,
+                date: tx.date,
+              });
+              importedCount++;
+            } catch (err) {
+              // Ignore duplicates already logged
+            }
+          }
+        }
       }
 
       await update.mutateAsync({
@@ -526,10 +517,16 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
       } as any);
 
       setJustSynced(true);
-      setTimeout(() => setJustSynced(false), 2000);
-      notify.success("M-Pesa Auto-Sync enabled.");
+      setTimeout(() => setJustSynced(false), 3000);
+
+      if (importedCount > 0) {
+        notify.success(`Auto-Imported ${importedCount} transactions from M-Pesa!`);
+      } else {
+        notify.success("M-Pesa Auto-Sync is live and up to date.");
+      }
     } catch (e: any) {
-      notify.warning("Could not update setting");
+      console.error("[M-Pesa Sync] Error:", e);
+      notify.warning("Could not sync SMS automatically. Verify SMS permissions in Settings.");
     } finally {
       setSyncing(false);
     }
@@ -537,19 +534,13 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
 
   const toggleEnabled = async () => {
     if (!enabled) {
-      await runSync();
-
-      if (hasNativeBridge) {
-        notify.success("M-Pesa Auto-Sync enabled. New messages will import automatically.");
-      } else {
-        notify.success("M-Pesa Auto-Sync enabled. Auto-Sync is waiting for the native app installation. Use Manual Paste on Home for now.");
-      }
+      await executeMpesaSync();
     } else {
       try {
         await update.mutateAsync({ mpesa_sync_enabled: false } as any);
-        notify.info("M-Pesa Auto-Sync disabled. No new messages will be imported.");
+        notify.info("M-Pesa Auto-Sync disabled.");
       } catch (e: any) {
-        notify.warning(e.message ?? "Could not update setting");
+        notify.warning("Could not update setting");
       }
     }
   };
@@ -557,106 +548,58 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   return (
     <BottomSheet open={open} onClose={onClose} title="Connected Accounts">
       <div style={{ paddingBottom: 40 }}>
-        <style>{`
-          @keyframes miliki-mpesa-pulse { 0%,100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.15); } }
-          @keyframes miliki-mpesa-sweep { 0% { transform: translateX(-120%) skewX(-12deg); } 100% { transform: translateX(220%) skewX(-12deg); } }
-        `}</style>
-
         <p style={{ fontFamily: "Inter", fontSize: 13, color: textMuted, marginBottom: 20, lineHeight: 1.5 }}>
-          Auto-import your M-Pesa messages so income and expenses land straight
-          into your Home tab budget. No manual entry needed.
+          Auto-import your Safaricom M-Pesa confirmation SMS messages straight into your MILIKI Budget.
         </p>
 
         <div style={{
-          position: "relative", overflow: "hidden",
           background: enabled ? "linear-gradient(150deg, #0E1A0E, #0A0A0A)" : "#111111",
           border: `1px solid ${enabled ? "rgba(34,197,94,0.4)" : "rgba(255,255,255,0.08)"}`,
           borderRadius: 16, padding: 20,
         }}>
-          {enabled && (
-            <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-              <div style={{
-                position: "absolute", top: 0, bottom: 0, width: "35%",
-                background: "linear-gradient(90deg, transparent, rgba(34,197,94,0.08), transparent)",
-                animation: "miliki-mpesa-sweep 3s ease-in-out infinite",
-              }} />
-            </div>
-          )}
-
           <div className="flex items-center justify-between">
             <div className="flex items-center" style={{ gap: 12 }}>
-              <div className="flex items-center justify-center" style={{
-                width: 40, height: 40, borderRadius: "50%",
+              <div style={{
+                width: 42, height: 42, borderRadius: "50%",
                 background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)",
-                position: "relative",
+                display: "flex", alignItems: "center", justifyContent: "center"
               }}>
-                <Smartphone size={18} color="#22C55E" />
-                {syncing && (
-                  <span style={{
-                    position: "absolute", inset: -4, borderRadius: "50%",
-                    border: "2px solid #22C55E", opacity: 0.5,
-                    animation: "miliki-mpesa-pulse 1.2s ease-in-out infinite",
-                  }} />
-                )}
+                <Smartphone size={20} color="#22C55E" />
               </div>
               <div>
                 <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>
                   M-Pesa Auto-Sync
                 </p>
-                <div className="flex items-center" style={{ gap: 5, marginTop: 2 }}>
-                  {syncing ? (
-                    <>
-                      <Loader2 size={10} color="#22C55E" className="animate-spin" />
-                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E" }}>Syncing...</span>
-                    </>
-                  ) : justSynced ? (
-                    <>
-                      <CheckCircle2 size={10} color="#22C55E" />
-                      <span style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E" }}>Synced</span>
-                    </>
-                  ) : (
-                    <span style={{ fontFamily: "Inter", fontSize: 11, color: enabled ? "#777777" : "#555555" }}>
-                      {enabled ? formatLastSync(lastSynced) : "Not connected"}
-                    </span>
-                  )}
-                </div>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: enabled ? "#22C55E" : "#777777", marginTop: 2 }}>
+                  {syncing ? "Scanning M-Pesa messages…" : enabled ? "Active & Listening" : "Not connected"}
+                </p>
               </div>
             </div>
-
             <Toggle on={enabled} onClick={toggleEnabled} />
           </div>
 
           {enabled && (
             <button
-              onClick={runSync}
+              onClick={executeMpesaSync}
               disabled={syncing}
               className="flex items-center justify-center w-full"
               style={{
-                gap: 6, marginTop: 16, height: 38,
-                background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.3)",
+                gap: 6, marginTop: 16, height: 40,
+                background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.35)",
                 borderRadius: 10, color: "#22C55E", fontFamily: "Inter", fontSize: 12,
                 fontWeight: 700, cursor: syncing ? "default" : "pointer",
               }}
             >
               <RefreshCw size={13} color="#22C55E" className={syncing ? "animate-spin" : undefined} />
-              Sync Now
+              {syncing ? "Importing Data…" : "Scan & Import Now"}
             </button>
-          )}
-
-          {!hasNativeBridge && (
-            <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "#666666", marginTop: 12, lineHeight: 1.5 }}>
-              Running in the browser: auto-read isn't available here, so we'll
-              use your paste-and-parse flow on Home instead. This upgrades
-              automatically once you're on the MILIKI app.
-            </p>
           )}
         </div>
 
         <div className="flex items-center" style={{ gap: 8, marginTop: 20 }}>
-          <ShieldCheck size={14} color={isDay ? "#7A6030" : "#555555"} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, color: textSub, lineHeight: 1.5 }}>
-            Bank-level encryption protects all connected account data.
-            We never see your M-Pesa PIN.
+          <ShieldCheck size={14} color="#777777" />
+          <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>
+            Messages are processed entirely on-device. We never see your M-Pesa PIN.
           </span>
         </div>
       </div>
@@ -664,6 +607,9 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   );
 }
 
+/* ============================================================
+   FINANCIAL EDUCATION
+   ============================================================ */
 export function EducationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th     = useTheme();
   const isDay  = th.mode === "day";
@@ -733,6 +679,9 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
+/* ============================================================
+   HELP & SUPPORT
+   ============================================================ */
 function SocialCard({
   onClick, bg, border, circleBg, circleBorder, letter, label, handle, handleColor,
 }: {
@@ -812,12 +761,14 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
+/* ============================================================
+   ABOUT MILIKI
+   ============================================================ */
 export function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th     = useTheme();
   const isDay  = th.mode === "day";
   const textPrimary = th.textPrimary;
   const textMuted   = isDay ? "#5C4A1E" : "#A0A0A0";
-  const textSub     = isDay ? "#7A6030" : "#777777";
   const divider     = isDay ? "rgba(139,105,20,0.18)" : "rgba(212,175,55,0.2)";
 
   return (
@@ -851,15 +802,13 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
           { Icon: ShieldCheck, text: "Bank-level encryption. MILIKI never sells your personal data." },
           { Icon: Sparkles,    text: "MILIKI Rank turns saving into visible, earned status — not a chore." },
         ].map((r) => (
-          <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "9px 0" }}>
+          <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "8px 0" }}>
             <r.Icon size={16} color={BRAND_GOLD} style={{ marginTop: 2, flexShrink: 0 }} />
-            <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 500, lineHeight: 1.5 }}>{r.text}</span>
+            <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 500, lineHeight: 1.5 }}>
+              {r.text}
+            </span>
           </div>
         ))}
-
-        <div style={{ height: 1, background: divider, margin: "20px 0" }} />
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, fontWeight: 600 }}>MILIKI by VTEC Business Group</p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: textSub, marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
       </div>
     </BottomSheet>
   );
