@@ -28,7 +28,7 @@ import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
-// ── INLINED BIOMETRIC LOGIC ──────────────────────────────────────────
+// ── INLINED BIOMETRIC ENROLLMENT ─────────────────────────────────────────
 const BiometricStore = {
   async set(key: string, value: string): Promise<void> {
     if (Capacitor.isNativePlatform()) {
@@ -137,7 +137,7 @@ function BiometricEnroll() {
         disabled={loading}
         style={{
           width: '100%', height: 44, borderRadius: 12, border: 'none',
-          background: isDisableMode ? 'rgba(239,68,68,0.1)' : 'linear-gradient(135deg, #D4AF37, #A8860C)',
+          background: isDisableMode ? 'rgba(239,68,68,0.15)' : 'linear-gradient(135deg, #D4AF37, #A8860C)',
           color: isDisableMode ? '#EF4444' : '#0A0A0A',
           fontFamily: 'Inter', fontSize: 13, fontWeight: 700, cursor: 'pointer'
         }}
@@ -147,7 +147,7 @@ function BiometricEnroll() {
     </div>
   );
 }
-// ──────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────
 
 const ALL_RANKS = ["Starter", "Wealth Builder", "Financial Free"];
 
