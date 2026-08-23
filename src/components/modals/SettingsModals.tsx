@@ -18,8 +18,8 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
-// Safe plugin registration to bypass "already registered" native crashes
-const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || (Capacitor.Plugins.SmsInboxReader as any) || registerPlugin<any>("SMSInboxReader");
+// Safe plugin registration handling both casing scenarios
+const SmsInboxReader = (Capacitor.Plugins.SmsInboxReader as any) || (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SmsInboxReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -415,17 +415,15 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   const enabled = !!(profile as any)?.mpesa_sync_enabled;
   const [syncing, setSyncing] = useState(false);
 
-  // Core M-Pesa Native Auto Sync Engine
   const executeMpesaSync = async () => {
     setSyncing(true);
     let importedCount = 0;
 
     try {
       if (Capacitor.isNativePlatform()) {
-        // Safe fallback for parsing between different plugin version outputs
-        const result = await SMSInboxReader.getMessages({
+        const result = await SmsInboxReader.getMessages({
           filter: { sender: "MPESA", limit: 50 },
-        }).catch((e: any) => SMSInboxReader.getSMSList({ filter: { sender: "MPESA", limit: 50 } }));
+        }).catch((e: any) => SmsInboxReader.getSMSList({ filter: { sender: "MPESA", limit: 50 } }));
 
         const messages = result?.messages || result?.smsList || [];
 
@@ -443,9 +441,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
                 date: tx.date,
               });
               importedCount++;
-            } catch (err) {
-              // Ignore duplicates already logged
-            }
+            } catch (err) {}
           }
         }
       }
@@ -472,23 +468,20 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     if (!enabled) {
       if (Capacitor.isNativePlatform()) {
         try {
-          // 1. Instantly pop the native permission dialog bypassing "checkPermissions"
-          const perm = await SMSInboxReader.requestPermissions();
+          // Immediately pop the native permission dialog bypassing "checkPermissions"
+          let perm = await SmsInboxReader.requestPermissions();
           
-          // 2. Abort if user denies the permission popup
           if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
             notify.warning("SMS permission is required to read M-Pesa statements.");
             return; 
           }
         } catch (e: any) {
           console.error("Perm Error", e);
-          // Changed to notify.warning to permanently fix the TypeError UI crash
           notify.warning("Please ensure SMS permissions are fully granted in your Android Settings.");
           return;
         }
       }
       
-      // 3. Only sync if permissions were explicitly granted
       await executeMpesaSync();
     } else {
       try {
