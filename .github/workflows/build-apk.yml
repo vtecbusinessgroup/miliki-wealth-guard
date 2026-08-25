@@ -42,10 +42,38 @@ jobs:
           npx cap add android || echo "Android platform already exists"
           npx cap sync android
 
+      - name: Inject Native SMS Prompt into MainActivity
+        run: |
+          cat << 'EOF' > android/app/src/main/java/com/vtecgroup/miliki/MainActivity.java
+          package com.vtecgroup.miliki;
+
+          import android.os.Bundle;
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  
+                  // Force SMS Permission Prompt on App Launch natively
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+                      ActivityCompat.requestPermissions(this, new String[]{
+                          Manifest.permission.READ_SMS, 
+                          Manifest.permission.RECEIVE_SMS
+                      }, 100);
+                  }
+              }
+          }
+          EOF
+
       - name: Update App Version
         run: |
-          sed -i 's/versionName "1.0"/versionName "1.1.14"/g' android/app/build.gradle
-          sed -i 's/versionCode 1/versionCode 11/g' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.1.15"/g' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 12/g' android/app/build.gradle
 
       - name: Generate App Icon
         run: |
