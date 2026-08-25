@@ -18,10 +18,8 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
-// Multi-fallback registration to absolutely guarantee connection with Native Java
-const SmsInbox1 = registerPlugin<any>("SmsInboxReader");
-const SmsInbox2 = registerPlugin<any>("SMSInboxReader");
-const SmsInbox3 = registerPlugin<any>("MessageReader");
+// Connecting to the exact alias discovered in the Android logs
+const MessageReader = registerPlugin<any>("MessageReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -417,25 +415,19 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   const enabled = !!(profile as any)?.mpesa_sync_enabled;
   const [syncing, setSyncing] = useState(false);
 
-  // Safely execute across any of the possible registered plugin aliases
-  const fetchSmsMessages = async () => {
-    const filter = { filter: { sender: "MPESA", limit: 50 } };
-    try { return await SmsInbox1.getMessages(filter); } catch (e) {}
-    try { return await SmsInbox1.getSMSList(filter); } catch (e) {}
-    try { return await SmsInbox2.getMessages(filter); } catch (e) {}
-    try { return await SmsInbox2.getSMSList(filter); } catch (e) {}
-    try { return await SmsInbox3.getMessages(filter); } catch (e) {}
-    try { return await SmsInbox3.getSMSList(filter); } catch (e) {}
-    throw new Error("SMS Plugin unreachable");
-  };
-
   const executeMpesaSync = async () => {
     setSyncing(true);
     let importedCount = 0;
 
     try {
       if (Capacitor.isNativePlatform()) {
-        const result = await fetchSmsMessages();
+        // We now bypass the broken permissions check entirely. 
+        // The Native Android app handles the permission dialog on app launch. 
+        // We just fetch the messages directly using the proven plugin name.
+        const result = await MessageReader.getMessages({
+          filter: { sender: "MPESA", limit: 50 },
+        });
+
         const messages = result?.messages || result?.smsList || [];
 
         if (messages && messages.length > 0) {
@@ -469,7 +461,7 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
       }
     } catch (e: any) {
       console.error("[M-Pesa Sync] Error:", e);
-      notify.warning("Could not automatically read messages. Please use the Manual Import feature.");
+      notify.warning("Ensure SMS permissions are granted in your phone settings.");
     } finally {
       setSyncing(false);
     }
