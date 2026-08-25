@@ -13,4 +13,4 @@
 //   MINOR (1.1.5 -> 1.2.0): new features, backward compatible
 //   MAJOR (1.1.5 -> 2.0.0): breaking changes to data, auth, or API shape
 // Prerelease builds in between: 1.2.0-rc.1, 1.2.0-beta.1, etc.
-export const APP_VERSION = "1.1.5";
+export const APP_VERSION = "1.1.15";
