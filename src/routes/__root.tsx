@@ -8,7 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -16,9 +16,6 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
-
-// Safe, fallback-based registration with STRICT exact casing for the Java package
-const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
 
 function NotFoundComponent() {
   return (
@@ -142,14 +139,6 @@ function RootComponent() {
     
     const checkNative = Capacitor.isNativePlatform();
     setIsNative(checkNative);
-
-    if (checkNative) {
-      setTimeout(() => {
-        try {
-          SMSInboxReader.requestPermissions().catch(() => {});
-        } catch (e) {}
-      }, 1500);
-    }
   }, []);
 
   return (
