@@ -18,7 +18,6 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
-// Connecting to the exact alias discovered in the Android logs
 const MessageReader = registerPlugin<any>("MessageReader");
 
 async function requestNotificationPermission(): Promise<boolean> {
@@ -341,21 +340,21 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
                 <h3 style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: "#EF4444" }}>Delete Account?</h3>
               </div>
               <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6, marginBottom: 20 }}>
-                This will permanently delete your account, all goals, transactions, and financial data after a 30-day grace period. This action cannot be undone.
+                This will permanently delete all your data. You will receive a confirmation email with a code to verify this action.
               </p>
               <div style={{ display: "flex", gap: 10 }}>
                 <button
                   onClick={() => setDeleteStep("idle")}
-                  style={{ flex: 1, height: 44, background: "#1A1A1A", border: "1px solid #2A2A2A", color: "#FFFFFF", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}
+                  style={{ flex: 1, height: 44, borderRadius: 10, background: "transparent", border: "1px solid #333", color: "#FFF", fontFamily: "Inter", fontSize: 14, cursor: "pointer" }}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={requestDeletion}
                   disabled={sendingCode}
-                  style={{ flex: 1, height: 44, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#EF4444", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}
+                  style={{ flex: 1, height: 44, borderRadius: 10, background: "#EF4444", border: "none", color: "#FFF", fontFamily: "Inter", fontSize: 14, fontWeight: 700, cursor: "pointer" }}
                 >
-                  {sendingCode ? "Sending..." : "Yes, Delete"}
+                  {sendingCode ? "Sending…" : "Send Code"}
                 </button>
               </div>
             </div>
@@ -363,36 +362,29 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
         )}
 
         {deleteStep === "code" && (
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-            <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
-              <h3 style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: "#FFFFFF", marginBottom: 8 }}>Confirm Deletion</h3>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6, marginBottom: 20 }}>
-                Enter the 6-digit code sent to <span style={{ color: BRAND_GOLD }}>{maskedTarget}</span>
+          <div
+            onClick={() => setDeleteStep("idle")}
+            style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
+          >
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
+              <h3 style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: "#EF4444", marginBottom: 8 }}>Enter Verification Code</h3>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginBottom: 20 }}>
+                A 6-digit code was sent to {maskedTarget}
               </p>
               <CodeInput length={6} onComplete={confirmDeletion} loading={verifyingCode} />
-              <button
-                onClick={() => setDeleteStep("idle")}
-                style={{ marginTop: 16, width: "100%", height: 40, background: "transparent", border: "none", color: "#555555", fontFamily: "Inter", fontSize: 13, cursor: "pointer" }}
-              >
-                Cancel
-              </button>
             </div>
           </div>
         )}
 
         {deleteStep === "done" && (
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-            <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", textAlign: "center", border: "1px solid rgba(239,68,68,0.3)" }}>
-              <h3 style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: "#FFFFFF", marginBottom: 8 }}>Account Scheduled for Deletion</h3>
+          <div
+            style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
+          >
+            <div style={{ background: "#161616", borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", border: "1px solid rgba(239,68,68,0.3)" }}>
+              <h3 style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: "#FFFFFF", marginBottom: 8 }}>Account Deletion Scheduled</h3>
               <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.6 }}>
-                Your account and all data will be permanently deleted on <span style={{ color: "#EF4444" }}>{scheduledDate}</span>. You have been signed out.
+                Your account is scheduled for deletion on {scheduledDate}. You have been signed out.
               </p>
-              <button
-                onClick={() => navigate({ to: "/auth" })}
-                style={{ marginTop: 20, width: "100%", height: 44, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#EF4444", fontFamily: "Inter", fontSize: 13, fontWeight: 700, borderRadius: 10, cursor: "pointer" }}
-              >
-                OK
-              </button>
             </div>
           </div>
         )}
@@ -402,9 +394,29 @@ export function SecurityModal({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 /* ============================================================
-   CONNECTED ACCOUNTS (WITH FULL AUTO M-PESA SMS PARSER)
+   CONNECTED ACCOUNTS (M-Pesa Auto-Sync)
    ============================================================ */
-export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+
+/**
+ * Classifies Claude's backend error thrown during transaction insert.
+ */
+function classifyInsertError(err: unknown): "LIMIT_EXCEEDED" | "DUPLICATE" | "OTHER" {
+  const msg = (err as any)?.message ?? "";
+  const code = (err as any)?.code ?? "";
+
+  if (msg.includes("LIMIT_EXCEEDED")) return "LIMIT_EXCEEDED";
+  if (code === "23505" || msg.toLowerCase().includes("unique")) return "DUPLICATE";
+
+  return "OTHER";
+}
+
+export function ConnectedAccountsModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
   const addTransaction = useAddTransaction();
@@ -418,19 +430,17 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
   const executeMpesaSync = async () => {
     setSyncing(true);
     let importedCount = 0;
+    let limitHit = false;
 
     try {
       if (Capacitor.isNativePlatform()) {
-        // We now bypass the broken permissions check entirely. 
-        // The Native Android app handles the permission dialog on app launch. 
-        // We just fetch the messages directly using the proven plugin name.
         const result = await MessageReader.getMessages({
           filter: { sender: "MPESA", limit: 50 },
         });
 
-        const messages = result?.messages || result?.smsList || [];
+        const messages: any[] = result?.messages ?? result?.smsList ?? [];
 
-        if (messages && messages.length > 0) {
+        if (messages.length > 0) {
           const fullBlob = messages.map((m: any) => m.body).join("\n\n");
           const parsed = parseMpesaBlob(fullBlob);
 
@@ -442,25 +452,42 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
                 category: tx.category,
                 description: tx.description,
                 date: tx.date,
-              });
+                receipt_number: tx.receipt_number,
+              } as any);
               importedCount++;
-            } catch (err) {}
+            } catch (err: unknown) {
+              const kind = classifyInsertError(err);
+
+              if (kind === "LIMIT_EXCEEDED") {
+                notify.warning("Plan limit reached. Upgrade to import more.");
+                limitHit = true;
+                break;
+              }
+
+              if (kind === "DUPLICATE") {
+                continue;
+              }
+
+              console.error("[M-Pesa Sync] Insert error:", err);
+            }
           }
         }
       }
 
-      await update.mutateAsync({
-        mpesa_sync_enabled: true,
-        mpesa_last_synced_at: new Date().toISOString(),
-      } as any);
+      if (!limitHit) {
+        await update.mutateAsync({
+          mpesa_sync_enabled: true,
+          mpesa_last_synced_at: new Date().toISOString(),
+        } as any);
+      }
 
       if (importedCount > 0) {
-        notify.success(`Auto-Imported ${importedCount} transactions from M-Pesa!`);
-      } else {
+        notify.success(`Imported ${importedCount} new M-Pesa transaction${importedCount > 1 ? "s" : ""}!`);
+      } else if (!limitHit) {
         notify.success("M-Pesa Auto-Sync is live and up to date.");
       }
     } catch (e: any) {
-      console.error("[M-Pesa Sync] Error:", e);
+      console.error("[M-Pesa Sync] Fatal error:", e);
       notify.warning("Ensure SMS permissions are granted in your phone settings.");
     } finally {
       setSyncing(false);
