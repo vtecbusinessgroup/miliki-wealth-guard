@@ -11,11 +11,52 @@ export interface ParsedTransaction {
 export type ParsedTx = ParsedTransaction;
 
 export function guessCategoryFromDescription(desc: string): string {
-  const lower = desc.toLowerCase();
-  if (lower.includes("safcom") || lower.includes("airtime") || lower.includes("safaricom")) return "Airtime & Data";
-  if (lower.includes("kplc") || lower.includes("token") || lower.includes("water")) return "Utilities";
-  if (lower.includes("food") || lower.includes("restaurant") || lower.includes("supermarket") || lower.includes("naivas") || lower.includes("quickmart")) return "Food & Groceries";
-  if (lower.includes("fuel") || lower.includes("shell") || lower.includes("total") || lower.includes("rubis")) return "Transport";
+  const s = desc.toLowerCase();
+
+  // ── Airtime & Data ────────────────────────────────────────────────
+  if (/safaricom|safcom|airtime|bundles?|airtel|telkom|faiba|data plan/.test(s))
+    return "Airtime & Data";
+
+  // ── Utilities ─────────────────────────────────────────────────────
+  if (/kplc|kenya power|token|units|nairobi water|nawasco|zuku|jtl|postpay|prepay|stima|electricity|water bill/.test(s))
+    return "Utilities";
+
+  // ── Food & Groceries ─────────────────────────────────────────────
+  if (/naivas|quickmart|carrefour|chandarana|cleanshelf|tuskys|food(\s|$)|groceries|butchery|kfc|java|artcaffe|chicken inn|pizza|burger|restaurant|cafe|canteen|mama mboga|hotel|chips|ugali|nyama|mkate/.test(s))
+    return "Food & Groceries";
+
+  // ── Transport ─────────────────────────────────────────────────────
+  if (/shell|total energies|rubis|ola energy|kenol|kobil|fuel|petrol|diesel|uber|bolt|little|indriver|matatu|bus\s|boda|expressway|sgr|railway|taxi/.test(s))
+    return "Transport";
+
+  // ── Rent & Housing ───────────────────────────────────────────────
+  if (/rent|landlord|caretaker|bedsitter|apartment|house\s|nyumba|estate/.test(s))
+    return "Rent";
+
+  // ── Health ────────────────────────────────────────────────────────
+  if (/pharmacy|chemist|hospital|clinic|aga khan|gertrudes|kenyatta|mater|goodlife|mydawa|dawa|doctor|lab|nhif|sha |health/.test(s))
+    return "Health";
+
+  // ── Entertainment ─────────────────────────────────────────────────
+  if (/netflix|dstv|showmax|startimes|youtube premium|spotify|ticket|cinema|nu metro|imax|lounge|bar |club |karaoke/.test(s))
+    return "Entertainment";
+
+  // ── Shopping ──────────────────────────────────────────────────────
+  if (/jumia|kilimall|jiji|mall|clothing|shoes|fashion|garments|beauty|salon|barber|cosmetic|hardware|electronics/.test(s))
+    return "Shopping";
+
+  // ── Education ─────────────────────────────────────────────────────
+  if (/school|college|university|tuition|fees|books|stationery|knec|kcse|kcpe|helb/.test(s))
+    return "Education";
+
+  // ── Loans & Savings ───────────────────────────────────────────────
+  if (/fuliza|m-shwari|mshwari|kcb mpesa|hustler fund|equity|co-op|stanbic|absa|ncba|faulu|loan|repay|saving/.test(s))
+    return "Loans & Savings";
+
+  // ── Send Money (person-to-person) ─────────────────────────────────
+  if (/sent to|send money|transfer/.test(s))
+    return "Transfer";
+
   return "Other";
 }
 
