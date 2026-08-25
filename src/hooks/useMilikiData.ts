@@ -24,6 +24,7 @@ export type Transaction = {
   category: string;
   description: string | null;
   date: string;
+  receipt_number?: string | null; // Added to capture M-Pesa receipt codes
   created_at: string;
 };
 
@@ -235,11 +236,12 @@ export function useAddTransaction() {
       category: string;
       description?: string;
       date: string;
+      receipt_number?: string | null; // Passed securely to backend
     }) => {
       if (!user) throw new Error("Not signed in");
       const { error } = await supabase.from("transactions").insert({
         user_id: user.id,
-        ...input,
+        ...input, // receipt_number automatically injected into Supabase payload
       });
       if (error) throw error;
     },
