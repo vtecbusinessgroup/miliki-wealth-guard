@@ -37,10 +37,6 @@ const BiometricStore = {
   },
 };
 
-const PREF_ENROLLED = (uid: string) => `miliki_bio_enrolled_${uid}`;
-const PREF_SESSION  = (uid: string) => `miliki_bio_session_${uid}`;
-const PREF_USER_ID  = 'miliki_bio_last_uid';
-
 function BiometricSignIn({ onDone, isDay = false }: { onDone: () => void; isDay?: boolean }) {
   const [loading, setLoading] = useState(false);
 
@@ -49,33 +45,27 @@ function BiometricSignIn({ onDone, isDay = false }: { onDone: () => void; isDay?
   async function handleBiometricSignIn() {
     setLoading(true);
     try {
-      const { data: liveSesh } = await supabase.auth.getSession();
-      let storedRaw: string | null = null;
-      let uid: string | null = null;
+      // 1. Verify the user is actually enrolled via the Profile Screen
+      const uid = await BiometricStore.get('miliki_bio_last_uid');
+      const enrolled = uid ? await BiometricStore.get(`miliki_bio_enrolled_${uid}`) : null;
 
-      if (liveSesh?.session?.user?.id) {
-        uid = liveSesh.session.user.id;
-        storedRaw = await BiometricStore.get(PREF_SESSION(uid));
-      } else {
-        uid = await BiometricStore.get(PREF_USER_ID);
-        if (uid) storedRaw = await BiometricStore.get(PREF_SESSION(uid));
-      }
-
-      if (!storedRaw && !liveSesh?.session) {
+      if (enrolled !== 'true') {
         notify.info('Please sign in with your email and password first to link your biometrics.');
         setLoading(false);
         return;
       }
 
-      if (uid) {
-        const enrolled = await BiometricStore.get(PREF_ENROLLED(uid));
-        if (enrolled !== 'true' && !liveSesh?.session) {
-          notify.info('Please sign in with your email and password first to link your biometrics.');
-          setLoading(false);
-          return;
-        }
+      // 2. Grab the raw credentials saved during manual login
+      const savedEmail = await BiometricStore.get('miliki_biometric_email');
+      const savedPassword = await BiometricStore.get('miliki_biometric_key');
+
+      if (!savedEmail || !savedPassword) {
+        notify.info('Credentials not found. Please sign in with password to re-link.');
+        setLoading(false);
+        return;
       }
 
+      // 3. Trigger native hardware prompt
       await BiometricAuth.authenticate({
         reason: 'Authenticate to access your MILIKI secure financial vault',
         title: 'MILIKI Biometric Sign-In',
@@ -83,26 +73,14 @@ function BiometricSignIn({ onDone, isDay = false }: { onDone: () => void; isDay?
         confirmationRequired: true,
       });
 
-      if (liveSesh?.session) {
-        notify.success('Welcome back!');
-        onDone();
-        return;
-      }
-
-      let parsed: { access_token: string; refresh_token: string } | null = null;
-      try { parsed = JSON.parse(storedRaw!); } catch {
-        notify.warning('Stored credentials are corrupted. Please sign in with password.');
-        setLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase.auth.setSession({
-        access_token: parsed.access_token,
-        refresh_token: parsed.refresh_token,
+      // 4. Hardware passed! Perform a fresh login to bypass dead tokens from sign-out
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: savedEmail,
+        password: savedPassword,
       });
 
       if (error || !data.session) {
-        notify.warning('Session expired. Please sign in with password to re-link biometrics.');
+        notify.warning('Your credentials expired. Please sign in with your password to re-link biometrics.');
         setLoading(false);
         return;
       }
