@@ -18,8 +18,8 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { parseMpesaBlob } from "@/utils/mpesaParser";
 
-// Safe plugin registration with STRICT exact casing for the Java package
-const SMSInboxReader = (Capacitor.Plugins.SMSInboxReader as any) || registerPlugin<any>("SMSInboxReader");
+// Standard registration (now safely hardwired in MainActivity.java)
+const SMSInboxReader = registerPlugin<any>("SMSInboxReaderPlugin");
 
 async function requestNotificationPermission(): Promise<boolean> {
   try {
@@ -468,16 +468,20 @@ export function ConnectedAccountsModal({ open, onClose }: { open: boolean; onClo
     if (!enabled) {
       if (Capacitor.isNativePlatform()) {
         try {
-          // Immediately pop the native permission dialog bypassing "checkPermissions"
-          let perm = await SMSInboxReader.requestPermissions();
+          // Immediately pop the native permission dialog on tap
+          let perm = await SMSInboxReader.checkPermissions().catch(() => ({}));
           
-          if (perm.sms !== 'granted' && perm.messages !== 'granted' && perm.permission !== 'granted') {
+          if (perm.sms !== 'granted' && perm.messages !== 'granted') {
+            perm = await SMSInboxReader.requestPermissions();
+          }
+          
+          if (perm.sms !== 'granted' && perm.messages !== 'granted') {
             notify.warning("SMS permission is required to read M-Pesa statements.");
             return; 
           }
         } catch (e: any) {
           console.error("Perm Error", e);
-          notify.warning("Please ensure SMS permissions are fully granted in your Android Settings.");
+          notify.warning("Native SMS Plugin missing. Please verify your app update.");
           return;
         }
       }
