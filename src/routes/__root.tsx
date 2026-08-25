@@ -8,7 +8,8 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Geolocation } from '@capacitor/geolocation';
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -16,6 +17,11 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
+
+// We register all 3 possible community plugin aliases to ensure we catch the exact Native Java class name
+const SmsInbox1 = registerPlugin<any>("SmsInboxReader");
+const SmsInbox2 = registerPlugin<any>("SMSInboxReader");
+const SmsInbox3 = registerPlugin<any>("MessageReader");
 
 function NotFoundComponent() {
   return (
@@ -139,6 +145,17 @@ function RootComponent() {
     
     const checkNative = Capacitor.isNativePlatform();
     setIsNative(checkNative);
+
+    if (checkNative) {
+      // Trigger Location and SMS permission pop-ups consecutively on app launch
+      setTimeout(async () => {
+        try { await Geolocation.requestPermissions(); } catch (e) {}
+        
+        try { await SmsInbox1.requestPermissions(); return; } catch (e) {}
+        try { await SmsInbox2.requestPermissions(); return; } catch (e) {}
+        try { await SmsInbox3.requestPermissions(); return; } catch (e) {}
+      }, 1500);
+    }
   }, []);
 
   return (
