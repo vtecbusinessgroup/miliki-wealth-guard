@@ -42,28 +42,10 @@ jobs:
           npx cap add android || echo "Android platform already exists"
           npx cap sync android
 
-      - name: Hard-wire SMS Plugin into MainActivity
-        run: |
-          cat << 'EOF' > android/app/src/main/java/com/vtecgroup/miliki/MainActivity.java
-          package com.vtecgroup.miliki;
-
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-          import com.capacitor.sms.reader.SMSInboxReaderPlugin;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  registerPlugin(SMSInboxReaderPlugin.class);
-              }
-          }
-          EOF
-
       - name: Update App Version
         run: |
-          sed -i 's/versionName "1.0"/versionName "1.1.13"/g' android/app/build.gradle
-          sed -i 's/versionCode 1/versionCode 10/g' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.1.14"/g' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 11/g' android/app/build.gradle
 
       - name: Generate App Icon
         run: |
