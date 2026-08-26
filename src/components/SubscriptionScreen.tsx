@@ -327,7 +327,7 @@ function FinancialFreeCard({ billing, onSelect, currentPlan }: { billing: Billin
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", justify-content: "center", marginBottom: -14, zIndex: 2, position: "relative" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: -14, zIndex: 2, position: "relative" }}>
         <div style={{ background: `linear-gradient(135deg, ${accent}, #A8860C)`, borderRadius: 999, padding: "5px 18px", fontFamily: "Inter", fontSize: 11, fontWeight: 800, color: "#000000", letterSpacing: 1, boxShadow: `0 4px 20px ${accent}66` }}>MOST POPULAR · BEST VALUE</div>
       </div>
       <div style={{ background: "linear-gradient(150deg, #201C02, #111111, #0A0A00)", border: `2px solid ${accent}`, borderRadius: 22, padding: "28px 24px 24px", marginBottom: 16, position: "relative", boxShadow: `0 0 40px ${accent}30, 0 8px 32px rgba(0,0,0,0.7)` }}>
