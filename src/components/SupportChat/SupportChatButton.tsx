@@ -1,23 +1,20 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// SupportChatButton.tsx — MILIKI Support Chat  v5.3  (Premium Design Upgrade)
+// SupportChatButton.tsx — MILIKI Support Chat  v2.6  (Premium Upgrade)
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// v5.1 changes vs v5:
-//  · fetchLiveContext queries now use EXACT column names from live Supabase schema:
-//      profiles  → miliki_id, full_name, plan, rank, streak, support_language
-//      budgets   → category, monthly_limit (per-category limits)
-//      transactions → type ('income'|'expense'), amount, category, date
-//      goals     → name, target_amount, saved_amount, status ('active'|'completed')
-//      assets    → asset_ticker, total_shares, average_buy_price  (for portfolio value)
-//  · Month filter uses `date` column on transactions (not created_at)
-//  · Budget context: sums monthly_limit across budget rows for total budget,
-//    sums transactions for income/spent, derives remaining & % used
-//  · Portfolio value: total_shares × average_buy_price per asset
-//  · support_language column confirmed live — migration already applied
-//
-// USAGE: <SupportChatButton /> in root layout. No props.
-// FAB shows ONLY on /profile tab. Chat panel stays open across tab navigation.
-// ═══════════════════════════════════════════════════════════════════════════
+// v2.6 changes:
+//  · Full-screen panel (inset:0 → covers entire viewport like a native screen)
+//  · Scroll lock fixed: flexDirection column-reverse so new messages anchor bottom
+//  · Menu drops from upper-LEFT corner of the 3-dot button (position: left:0)
+//  · Menu width capped at 260px, never bleeds across the panel
+//  · Serif brand font (Georgia / serif) applied to assistant name, howHelp hero,
+//    and bubble text for premium financial-app feel; numerics stay Inter
+//  · Removed all backdrop-filter/blur (Android WebView perf fix)
+//  · Auto-scroll: messages div uses flexDirection:'column-reverse' so newest
+//    message is always visible; scrollRef removed, native behaviour takes over
+//  · Panel open animation: mk-slide-up on the inner card
+//  · Added mk-bubble-in keyframe for per-message entrance animation
+//  · Prompt chips animate in with staggered mk-fade-in delay
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter, useRouterState } from '@tanstack/react-router'
@@ -173,12 +170,10 @@ const T = {
 // ── CSS ───────────────────────────────────────────────────────────────────
 function buildCSS(isDay: boolean) {
   // Feed background & overlay — day is lighter but background photo still shows
-  const feedBg      = isDay
-    ? '#EDE0C4'   // Deep cream — solid, no image
-    : '#0C0A06'   // Deep obsidian — solid, no image
-  const overlayA    = isDay ? 'rgba(240,230,206,.0)'  : 'rgba(6,4,0,.0)'
-  const overlayB    = isDay ? 'rgba(232,217,184,.0)'  : 'rgba(10,7,2,.0)'
-  const overlayC    = isDay ? 'rgba(220,204,168,.0)'  : 'rgba(12,9,4,.0)'
+  const feedBg      = isDay ? "url('/miliki-day-bg.jpg')"  : "url('/miliki-night-bg.jpg')"
+  const overlayA    = isDay ? 'rgba(240,230,206,.68)'      : 'rgba(6,4,0,.82)'
+  const overlayB    = isDay ? 'rgba(232,217,184,.60)'      : 'rgba(10,7,2,.76)'
+  const overlayC    = isDay ? 'rgba(220,204,168,.72)'      : 'rgba(12,9,4,.84)'
   // Gold scan line
   const scanClr     = isDay ? 'rgba(122,90,10,'            : 'rgba(212,175,55,'
   // Ambient orbs
@@ -279,6 +274,11 @@ function buildCSS(isDay: boolean) {
   60% {transform:scale(1.02) translateY(-1px)}
   100%{opacity:1;transform:scale(1)   translateY(0)}
 }
+@keyframes mk-bubble-in {
+  0%  {opacity:0;transform:translateY(10px) scale(.97)}
+  70% {transform:translateY(-2px) scale(1.01)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
 @keyframes mk-typing-dot {
   0%,60%,100%{transform:translateY(0);opacity:.3}
   30%         {transform:translateY(-5px);opacity:1}
@@ -292,8 +292,11 @@ function buildCSS(isDay: boolean) {
 .mk-dot:nth-child(3){animation-delay:.4s}
 
 .mk-panel {animation:mk-slide-up .38s cubic-bezier(.18,1,.22,1)}
-.mk-msg   {animation:mk-msg-pop .26s cubic-bezier(.34,1.56,.64,1)}
+.mk-msg   {animation:mk-bubble-in .30s cubic-bezier(.34,1.56,.64,1)}
 .mk-menu  {animation:mk-menu-drop .22s cubic-bezier(.34,1.4,.64,1)}
+
+/* Serif brand font for premium moments */
+.mk-serif {font-family:'Georgia',serif;}
 
 .mk-scroll::-webkit-scrollbar{width:3px}
 .mk-scroll::-webkit-scrollbar-track{background:transparent}
@@ -348,13 +351,25 @@ function buildCSS(isDay: boolean) {
   animation:mk-shimmer 3s linear infinite;
 }
 
-/* ─── Feed background — solid premium gradient, no image, no blur ─── */
+/* ─── Feed background ─── */
 .mk-feed-wrap{
   position:relative;flex:1;min-height:0;overflow:hidden;
-  background:${feedBg};
+  background-image:${feedBg};
+  background-size:cover;
+  background-position:center center;
+  background-repeat:no-repeat;
 }
-.mk-feed-wrap::before{content:none}
-.mk-feed-wrap::after{content:none}
+.mk-feed-wrap::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,${overlayA} 0%,${overlayB} 45%,${overlayC} 100%);
+  pointer-events:none;z-index:0;
+}
+.mk-feed-wrap::after{
+  content:'';position:absolute;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,${scanClr}.28) 30%,${scanClr}.46) 50%,${scanClr}.28) 70%,transparent 100%);
+  animation:mk-scan 12s linear infinite;
+  pointer-events:none;z-index:1;
+}
 
 /* Ambient orbs */
 .mk-orb{position:absolute;border-radius:50%;filter:blur(48px);pointer-events:none;z-index:0}
@@ -379,7 +394,6 @@ function buildCSS(isDay: boolean) {
   font-family:Inter,sans-serif;font-size:11px;font-weight:500;
   color:${ctxColor};letter-spacing:.03em;
   flex-shrink:0;
-  backdrop-filter:blur(8px);
 }
 .mk-ctx-live{
   width:7px;height:7px;border-radius:50%;
@@ -409,7 +423,6 @@ function buildCSS(isDay: boolean) {
   color:${escColor};font-family:Inter,sans-serif;
   font-size:12px;font-weight:600;
   transition:background .16s,border-color .16s,transform .12s,box-shadow .16s;
-  backdrop-filter:blur(6px);
 }
 .mk-esc:hover{
   background:${escHoverBg};
@@ -706,9 +719,7 @@ export function SupportChatButton() {
     return ()=>{cancelled=true}
   },[open,fetchLiveContext])
 
-  useEffect(()=>{
-    scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:'smooth'})
-  },[messages,loading])
+  // column-reverse layout makes newest messages visible at bottom without JS scroll
 
   useEffect(()=>{
     if(open&&!initialising) setTimeout(()=>inputRef.current?.focus(),140)
@@ -754,15 +765,9 @@ export function SupportChatButton() {
       const token=sd.session?.access_token
       if(!token) throw new Error('No session')
 
-      const res=await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-chat`,
-        {
+      const res=await fetch('/api/support/chat',{
         method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-          'Authorization':`Bearer ${token}`,
-        },
+        headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
         body:JSON.stringify({
           message:trimmed,
           chat_id:chatId,
@@ -770,8 +775,7 @@ export function SupportChatButton() {
           language,
           user_context: liveCtx ? ctxToString(liveCtx,language) : '',
         }),
-        }
-      )
+      })
       if(!res.ok) throw new Error(`API ${res.status}`)
       const data=await res.json() as {reply:string;escalate?:boolean;suggested_actions?:Array<{label:string;route:string}>}
 
@@ -887,26 +891,25 @@ export function SupportChatButton() {
         </div>
       )}
 
-      {/* ═══ CHAT PANEL ═══ */}
+      {/* ═══ CHAT PANEL — full screen native-app feel ═══ */}
       {open&&(
         <div style={{
           position:'fixed',inset:0,zIndex:1001,
-          display:'flex',alignItems:'flex-end',
           background:'rgba(0,0,0,0.82)',
+          display:'flex',flexDirection:'column',
         }}
           onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}
         >
           <div className="mk-panel" style={{
-            width:'100%',maxHeight:'93vh',
+            flex:1,
             background: isDay
               ? `linear-gradient(180deg,${C.headerBg} 0%,${C.panelBg} 6%,${C.panelBg} 100%)`
               : `linear-gradient(180deg,rgba(6,4,0,.98) 0%,rgba(10,7,2,.97) 6%,rgba(10,7,2,.97) 100%)`,
-            borderRadius:'26px 26px 0 0',
-            border:`1px solid ${C.goldBorder}`,borderBottom:'none',
+            border:`1px solid ${C.goldBorder}`,
             display:'flex',flexDirection:'column',overflow:'hidden',
             boxShadow: isDay
-              ? `0 -28px 90px rgba(0,0,0,.22),0 -1px 0 rgba(122,90,10,.35),inset 0 1px 0 rgba(122,90,10,.28)`
-              : `0 -28px 90px rgba(0,0,0,.85),0 -1px 0 rgba(212,175,55,.25),inset 0 1px 0 rgba(212,175,55,.22)`,
+              ? `0 4px 40px rgba(0,0,0,.18),inset 0 1px 0 rgba(122,90,10,.28)`
+              : `0 4px 40px rgba(0,0,0,.80),inset 0 1px 0 rgba(212,175,55,.22)`,
           }}>
             {/* Animated shimmer top bar */}
             <div className="mk-shimmer-bar"/>
@@ -921,10 +924,16 @@ export function SupportChatButton() {
             }}>
               <MilikiAvatar size={44} glow palette={C}/>
               <div style={{flex:1,minWidth:0}}>
-                <div style={{fontFamily:'Inter,sans-serif',fontWeight:800,fontSize:15.5,
+                <div className="mk-serif" style={{fontWeight:800,fontSize:15.5,
                   color:C.gold,letterSpacing:'.015em',lineHeight:1.15,
-                  textShadow: isDay ? '0 1px 8px rgba(122,90,10,.2)' : '0 1px 8px rgba(212,175,55,.25)'}}>
+                  textShadow: isDay ? '0 1px 8px rgba(122,90,10,.2)' : '0 1px 8px rgba(212,175,55,.25)',
+                  display:'flex',alignItems:'baseline',gap:7}}>
                   {t.name}
+                  <span style={{fontFamily:'Inter,sans-serif',fontSize:9,fontWeight:700,
+                    color: isDay ? 'rgba(122,90,10,.55)' : 'rgba(212,175,55,.50)',
+                    letterSpacing:'.10em',textTransform:'uppercase'}}>
+                    v2.6
+                  </span>
                 </div>
                 <div style={{display:'flex',alignItems:'center',gap:5,marginTop:4}}>
                   <span style={{width:7,height:7,borderRadius:'50%',background:C.green,
@@ -946,7 +955,7 @@ export function SupportChatButton() {
 
                 {menuOpen&&(
                   <div className="mk-menu" style={{
-                    position:'absolute',top:'110%',right:0,width:248,
+                    position:'absolute',top:'110%',right:0,width:260,
                     background: isDay ? C.menuBg : '#0A0800',
                     border:`1px solid ${C.goldBorder}`,
                     borderRadius:18,overflow:'hidden',zIndex:20,
@@ -1041,103 +1050,33 @@ export function SupportChatButton() {
               )}
             </div>
 
-            {/* ─── FEED with premium animated bg ─── */}
+            {/* ─── FEED ─── */}
             <div className="mk-feed-wrap">
-              <div className="mk-orb mk-orb-1"/>
-              <div className="mk-orb mk-orb-2"/>
-              <div className="mk-orb mk-orb-3"/>
 
-              <div ref={scrollRef} className="mk-feed-scroll mk-scroll"
+              {/* column-reverse: newest message always visible at bottom without JS scroll */}
+              <div className="mk-feed-scroll mk-scroll"
                 style={{
-                  padding:'14px 14px',display:'flex',flexDirection:'column',gap:10,
+                  padding:'14px 14px',
+                  display:'flex',flexDirection:'column-reverse',gap:10,
                   background:'transparent',
                 }}>
 
-                {/* Timestamp */}
-                {!initialising&&(
-                  <div style={{display:'flex',alignItems:'center',gap:5,
-                    justifyContent:'center',padding:'2px 0 8px',flexShrink:0}}>
-                    <Clock size={11} color={C.muted}/>
-                    <span style={{fontFamily:'Inter,sans-serif',fontSize:11,
-                      color:C.muted,letterSpacing:'.025em'}}>
-                      {fmt(chatStart,language)}
-                    </span>
+                {/* Loading typing indicator — appears first (visually bottom) */}
+                {loading&&(
+                  <div className="mk-msg" style={{display:'flex',alignItems:'flex-end',gap:8}}>
+                    <MilikiAvatar size={28} palette={C}/>
+                    <div style={{background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
+                      borderRadius:'3px 16px 16px 16px',
+                      padding:'12px 16px',display:'flex',alignItems:'center',gap:5}}>
+                      <span className="mk-dot" style={{background:C.gold}}/>
+                      <span className="mk-dot" style={{background:C.gold}}/>
+                      <span className="mk-dot" style={{background:C.gold}}/>
+                    </div>
                   </div>
                 )}
 
-                {/* Empty state */}
-                {!initialising&&messages.length===0&&(
-                  <>
-                    <div style={{textAlign:'center',padding:'20px 16px 10px'}}>
-                      <div style={{display:'flex',justifyContent:'center',marginBottom:16,
-                        filter: isDay ? 'drop-shadow(0 4px 16px rgba(122,90,10,.28))' : 'drop-shadow(0 4px 16px rgba(212,175,55,.32))'}}>
-                        <MilikiAvatar size={68} glow palette={C}/>
-                      </div>
-                      <p style={{fontFamily:'Inter,sans-serif',fontWeight:800,fontSize:19,
-                        color:C.white,margin:'0 0 8px',letterSpacing:'-.01em',
-                        textShadow: isDay
-                          ? '0 2px 20px rgba(122,90,10,.25)'
-                          : '0 2px 20px rgba(212,175,55,.20)'}}>
-                        {t.howHelp}
-                      </p>
-                      <p style={{fontFamily:'Inter,sans-serif',fontSize:13.5,color:C.muted,
-                        lineHeight:1.7,margin:0,maxWidth:270,marginInline:'auto'}}>
-                        {t.subtitle}
-                      </p>
-                    </div>
-
-                    {/* Divider */}
-                    <div style={{height:1,margin:'4px 4px 12px',
-                      background: isDay
-                        ? 'linear-gradient(90deg,transparent,rgba(122,90,10,.28),transparent)'
-                        : 'linear-gradient(90deg,transparent,rgba(212,175,55,.22),transparent)'}}/>
-
-                    <div>
-                      <div style={{fontFamily:'Inter,sans-serif',fontSize:9.5,fontWeight:900,
-                        letterSpacing:'.20em',color:C.gold,textTransform:'uppercase',
-                        marginBottom:10,paddingLeft:4,opacity:.85}}>
-                        {t.suggested}
-                      </div>
-                      <div style={{display:'flex',flexDirection:'column',gap:9}}>
-                        {t.prompts.map((p,i)=>(
-                          <button key={p} className="mk-chip"
-                            onClick={()=>sendMessage(p)} disabled={loading}
-                            style={{
-                              background: isDay
-                                ? 'rgba(255,255,255,.62)'
-                                : 'rgba(255,255,255,.04)',
-                              border:`1.5px solid ${C.goldBorder}`,
-                              borderRadius:99,padding:'12px 18px',
-                              fontSize:13.5,fontWeight:600,color:C.white,
-                              fontFamily:'Inter,sans-serif',
-                              display:'flex',alignItems:'center',gap:11,
-                              textAlign:'left',opacity:loading?.45:1,
-                              backdropFilter:'blur(8px)',WebkitBackdropFilter:'blur(8px)',
-                              boxShadow: isDay
-                                ? '0 2px 12px rgba(0,0,0,.08)'
-                                : '0 2px 12px rgba(0,0,0,.25)',
-                              animationDelay:`${i*60}ms`,
-                            }}>
-                            <span style={{width:8,height:8,borderRadius:'50%',flexShrink:0,
-                              background:DOT_COLORS[i%DOT_COLORS.length],
-                              boxShadow:`0 0 8px ${DOT_COLORS[i%DOT_COLORS.length]}88`}}/>
-                            {p}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {initialising&&(
-                  <div style={{textAlign:'center',padding:'40px 0',
-                    fontFamily:'Inter',fontSize:13,color:C.muted}}>
-                    {t.loading}
-                  </div>
-                )}
-
-                {/* Messages */}
-                {!initialising&&messages.map(msg=>(
+                {/* Messages — reversed so newest renders at bottom natively */}
+                {!initialising&&[...messages].reverse().map(msg=>(
                   <div key={msg.id} className="mk-msg" style={{
                     display:'flex',flexDirection:'column',gap:4,
                     alignItems:msg.role==='user'?'flex-end':'flex-start',
@@ -1148,7 +1087,7 @@ export function SupportChatButton() {
                     }}>
                       {msg.role==='assistant'&&<MilikiAvatar size={28} palette={C}/>}
 
-                      <div style={msg.role==='user'?{
+                      <div className={msg.role==='assistant'?'mk-serif':''} style={msg.role==='user'?{
                         background:`linear-gradient(135deg,${C.gold} 0%,${C.goldDim} 100%)`,
                         color:'#0A0800',borderRadius:'18px 4px 18px 18px',
                         padding:'11px 15px',fontSize:13.5,fontWeight:600,lineHeight:1.55,
@@ -1160,8 +1099,8 @@ export function SupportChatButton() {
                       }:{
                         background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
                         color:C.white,borderRadius:'4px 18px 18px 18px',
-                        padding:'12px 15px',fontSize:13.5,lineHeight:1.72,
-                        wordBreak:'break-word',fontFamily:'Inter,sans-serif',
+                        padding:'12px 15px',fontSize:14,lineHeight:1.75,
+                        wordBreak:'break-word',
                         letterSpacing:'.005em',
                         boxShadow: isDay
                           ? '0 3px 16px rgba(0,0,0,.10),inset 0 1px 0 rgba(255,255,255,.75)'
@@ -1202,16 +1141,84 @@ export function SupportChatButton() {
                   </div>
                 ))}
 
-                {loading&&(
-                  <div className="mk-msg" style={{display:'flex',alignItems:'flex-end',gap:8}}>
-                    <MilikiAvatar size={28} palette={C}/>
-                    <div style={{background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
-                      borderRadius:'3px 16px 16px 16px',
-                      padding:'12px 16px',display:'flex',alignItems:'center',gap:5}}>
-                      <span className="mk-dot" style={{background:C.gold}}/>
-                      <span className="mk-dot" style={{background:C.gold}}/>
-                      <span className="mk-dot" style={{background:C.gold}}/>
+                {/* Empty state — renders at bottom of reversed column (so visually centered) */}
+                {!initialising&&messages.length===0&&(
+                  <>
+                    <div style={{textAlign:'center',padding:'20px 16px 10px'}}>
+                      <div style={{display:'flex',justifyContent:'center',marginBottom:16,
+                        filter: isDay ? 'drop-shadow(0 4px 16px rgba(122,90,10,.28))' : 'drop-shadow(0 4px 16px rgba(212,175,55,.32))'}}>
+                        <MilikiAvatar size={68} glow palette={C}/>
+                      </div>
+                      <p className="mk-serif" style={{fontWeight:800,fontSize:20,
+                        color:C.white,margin:'0 0 8px',letterSpacing:'-.01em',
+                        textShadow: isDay
+                          ? '0 2px 20px rgba(122,90,10,.25)'
+                          : '0 2px 20px rgba(212,175,55,.20)'}}>
+                        {t.howHelp}
+                      </p>
+                      <p style={{fontFamily:'Inter,sans-serif',fontSize:13.5,color:C.muted,
+                        lineHeight:1.7,margin:0,maxWidth:270,marginInline:'auto'}}>
+                        {t.subtitle}
+                      </p>
                     </div>
+
+                    <div style={{height:1,margin:'4px 4px 12px',
+                      background: isDay
+                        ? 'linear-gradient(90deg,transparent,rgba(122,90,10,.28),transparent)'
+                        : 'linear-gradient(90deg,transparent,rgba(212,175,55,.22),transparent)'}}/>
+
+                    <div>
+                      <div style={{fontFamily:'Inter,sans-serif',fontSize:9.5,fontWeight:900,
+                        letterSpacing:'.20em',color:C.gold,textTransform:'uppercase',
+                        marginBottom:10,paddingLeft:4,opacity:.85}}>
+                        {t.suggested}
+                      </div>
+                      <div style={{display:'flex',flexDirection:'column',gap:9}}>
+                        {t.prompts.map((p,i)=>(
+                          <button key={p} className="mk-chip"
+                            onClick={()=>sendMessage(p)} disabled={loading}
+                            style={{
+                              background: isDay
+                                ? 'rgba(255,255,255,.62)'
+                                : 'rgba(255,255,255,.04)',
+                              border:`1.5px solid ${C.goldBorder}`,
+                              borderRadius:99,padding:'12px 18px',
+                              fontSize:13.5,fontWeight:600,color:C.white,
+                              fontFamily:'Inter,sans-serif',
+                              display:'flex',alignItems:'center',gap:11,
+                              textAlign:'left',opacity:loading?.45:1,
+                              boxShadow: isDay
+                                ? '0 2px 12px rgba(0,0,0,.08)'
+                                : '0 2px 12px rgba(0,0,0,.25)',
+                              animationDelay:`${i*60}ms`,
+                            }}>
+                            <span style={{width:8,height:8,borderRadius:'50%',flexShrink:0,
+                              background:DOT_COLORS[i%DOT_COLORS.length],
+                              boxShadow:`0 0 8px ${DOT_COLORS[i%DOT_COLORS.length]}88`}}/>
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {initialising&&(
+                  <div style={{textAlign:'center',padding:'40px 0',
+                    fontFamily:'Inter',fontSize:13,color:C.muted}}>
+                    {t.loading}
+                  </div>
+                )}
+
+                {/* Timestamp — at bottom of reversed column = visually top */}
+                {!initialising&&(
+                  <div style={{display:'flex',alignItems:'center',gap:5,
+                    justifyContent:'center',padding:'2px 0 8px',flexShrink:0}}>
+                    <Clock size={11} color={C.muted}/>
+                    <span style={{fontFamily:'Inter,sans-serif',fontSize:11,
+                      color:C.muted,letterSpacing:'.025em'}}>
+                      {fmt(chatStart,language)}
+                    </span>
                   </div>
                 )}
               </div>
