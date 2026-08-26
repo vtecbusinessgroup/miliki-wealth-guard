@@ -173,10 +173,12 @@ const T = {
 // ── CSS ───────────────────────────────────────────────────────────────────
 function buildCSS(isDay: boolean) {
   // Feed background & overlay — day is lighter but background photo still shows
-  const feedBg      = isDay ? "url('/miliki-day-bg.jpg')"  : "url('/miliki-night-bg.jpg')"
-  const overlayA    = isDay ? 'rgba(240,230,206,.68)'      : 'rgba(6,4,0,.82)'
-  const overlayB    = isDay ? 'rgba(232,217,184,.60)'      : 'rgba(10,7,2,.76)'
-  const overlayC    = isDay ? 'rgba(220,204,168,.72)'      : 'rgba(12,9,4,.84)'
+  const feedBg      = isDay
+    ? '#EDE0C4'   // Deep cream — solid, no image
+    : '#0C0A06'   // Deep obsidian — solid, no image
+  const overlayA    = isDay ? 'rgba(240,230,206,.0)'  : 'rgba(6,4,0,.0)'
+  const overlayB    = isDay ? 'rgba(232,217,184,.0)'  : 'rgba(10,7,2,.0)'
+  const overlayC    = isDay ? 'rgba(220,204,168,.0)'  : 'rgba(12,9,4,.0)'
   // Gold scan line
   const scanClr     = isDay ? 'rgba(122,90,10,'            : 'rgba(212,175,55,'
   // Ambient orbs
@@ -346,25 +348,13 @@ function buildCSS(isDay: boolean) {
   animation:mk-shimmer 3s linear infinite;
 }
 
-/* ─── Feed background ─── */
+/* ─── Feed background — solid premium gradient, no image, no blur ─── */
 .mk-feed-wrap{
   position:relative;flex:1;min-height:0;overflow:hidden;
-  background-image:${feedBg};
-  background-size:cover;
-  background-position:center center;
-  background-repeat:no-repeat;
+  background:${feedBg};
 }
-.mk-feed-wrap::before{
-  content:'';position:absolute;inset:0;
-  background:linear-gradient(180deg,${overlayA} 0%,${overlayB} 45%,${overlayC} 100%);
-  pointer-events:none;z-index:0;
-}
-.mk-feed-wrap::after{
-  content:'';position:absolute;left:0;right:0;height:1px;
-  background:linear-gradient(90deg,transparent 0%,${scanClr}.28) 30%,${scanClr}.46) 50%,${scanClr}.28) 70%,transparent 100%);
-  animation:mk-scan 12s linear infinite;
-  pointer-events:none;z-index:1;
-}
+.mk-feed-wrap::before{content:none}
+.mk-feed-wrap::after{content:none}
 
 /* Ambient orbs */
 .mk-orb{position:absolute;border-radius:50%;filter:blur(48px);pointer-events:none;z-index:0}
@@ -764,9 +754,15 @@ export function SupportChatButton() {
       const token=sd.session?.access_token
       if(!token) throw new Error('No session')
 
-      const res=await fetch('/api/support/chat',{
+      const res=await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-chat`,
+        {
         method:'POST',
-        headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+        headers:{
+          'Content-Type':'application/json',
+          'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
+          'Authorization':`Bearer ${token}`,
+        },
         body:JSON.stringify({
           message:trimmed,
           chat_id:chatId,
@@ -774,7 +770,8 @@ export function SupportChatButton() {
           language,
           user_context: liveCtx ? ctxToString(liveCtx,language) : '',
         }),
-      })
+        }
+      )
       if(!res.ok) throw new Error(`API ${res.status}`)
       const data=await res.json() as {reply:string;escalate?:boolean;suggested_actions?:Array<{label:string;route:string}>}
 
@@ -895,7 +892,7 @@ export function SupportChatButton() {
         <div style={{
           position:'fixed',inset:0,zIndex:1001,
           display:'flex',alignItems:'flex-end',
-          background:'rgba(0,0,0,0.76)',backdropFilter:'blur(10px)',
+          background:'rgba(0,0,0,0.82)',
         }}
           onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}
         >
@@ -921,7 +918,6 @@ export function SupportChatButton() {
                 : `linear-gradient(180deg,rgba(8,6,0,.98),rgba(14,10,2,.96))`,
               borderBottom:`1px solid ${C.goldBorder}`,
               padding:'15px 16px 13px',display:'flex',alignItems:'center',gap:12,flexShrink:0,
-              backdropFilter:'blur(12px)',
             }}>
               <MilikiAvatar size={44} glow palette={C}/>
               <div style={{flex:1,minWidth:0}}>
@@ -951,10 +947,9 @@ export function SupportChatButton() {
                 {menuOpen&&(
                   <div className="mk-menu" style={{
                     position:'absolute',top:'110%',right:0,width:248,
-                    background: isDay ? C.menuBg : 'rgba(10,8,2,.98)',
+                    background: isDay ? C.menuBg : '#0A0800',
                     border:`1px solid ${C.goldBorder}`,
                     borderRadius:18,overflow:'hidden',zIndex:20,
-                    backdropFilter:'blur(20px)',WebkitBackdropFilter:'blur(20px)',
                     boxShadow: isDay
                       ? '0 16px 60px rgba(0,0,0,.22),0 2px 8px rgba(0,0,0,.10)'
                       : '0 16px 60px rgba(0,0,0,.88),0 2px 8px rgba(212,175,55,.06)',
@@ -1164,7 +1159,6 @@ export function SupportChatButton() {
                         letterSpacing:'.005em',
                       }:{
                         background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
-                        backdropFilter:'blur(14px)',WebkitBackdropFilter:'blur(14px)',
                         color:C.white,borderRadius:'4px 18px 18px 18px',
                         padding:'12px 15px',fontSize:13.5,lineHeight:1.72,
                         wordBreak:'break-word',fontFamily:'Inter,sans-serif',
@@ -1212,7 +1206,6 @@ export function SupportChatButton() {
                   <div className="mk-msg" style={{display:'flex',alignItems:'flex-end',gap:8}}>
                     <MilikiAvatar size={28} palette={C}/>
                     <div style={{background:C.bubbleBot,border:`1px solid ${C.bubbleBotBdr}`,
-                      backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',
                       borderRadius:'3px 16px 16px 16px',
                       padding:'12px 16px',display:'flex',alignItems:'center',gap:5}}>
                       <span className="mk-dot" style={{background:C.gold}}/>
@@ -1233,7 +1226,6 @@ export function SupportChatButton() {
                 ? `linear-gradient(180deg,${C.panelMid},${C.headerBg})`
                 : `linear-gradient(180deg,rgba(10,7,2,.97),rgba(6,4,0,.99))`,
               flexShrink:0,
-              backdropFilter:'blur(12px)',
             }}>
               <button title={t.voice} aria-label={t.voice}
                 style={{background:'transparent',border:'none',cursor:'pointer',
@@ -1259,7 +1251,6 @@ export function SupportChatButton() {
                   fontFamily:'Inter,sans-serif',color:C.white,
                   resize:'none',lineHeight:1.55,maxHeight:110,overflowY:'auto',
                   caretColor:C.gold,
-                  backdropFilter:'blur(8px)',
                 }}/>
 
               <button className="mk-send" onClick={()=>sendMessage(input)}
