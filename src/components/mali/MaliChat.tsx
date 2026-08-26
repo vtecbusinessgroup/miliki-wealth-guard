@@ -1,929 +1,379 @@
-// File location in your repo: src/components/mali/MaliChat.tsx
-// MILIKI AI v2.6 — Context-Aware Intelligence & Email Reporting
-// Theme: light (day) + dark (night) via useTheme()
-
-import { useEffect, useRef, useState } from 'react'
-import { useRouter } from '@tanstack/react-router'
+import React, { useState, useRef, useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import { notify } from "@/lib/notify";
 import {
-  ArrowLeft, Lightbulb, PiggyBank, Send, Sparkles,
-  Target, TrendingDown, TrendingUp, Trophy, Wallet,
-  Trash2, Mail, Brain, ChevronRight, BarChart2, ShieldCheck,
-} from 'lucide-react'
-import {
-  LineChart, Line, XAxis, YAxis,
-  CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts'
-import { supabase } from '@/integrations/supabase/client'
-import { useTheme } from '@/hooks/useTheme'
+  ArrowLeft, Mail, Trash2, Send, Brain, Target, BarChart2,
+  TrendingUp, ShieldCheck, Sparkles, X
+} from "lucide-react";
 
-type InsightType = 'spending_alert' | 'goal_progress' | 'recommendation' | 'milestone'
-type Severity    = 'info' | 'warning' | 'positive'
-type ActionType  = 'add_goal' | 'log_transaction' | 'view_portfolio' | 'increase_savings'
-
-interface Insight {
-  type: InsightType; title: string; detail: string; severity: Severity
-}
-interface SuggestedAction {
-  label: string; action_type: ActionType
-}
-interface ForecastPoint {
-  month: string; expected: number; conservative: number; optimistic: number
-}
-interface ChatMessage {
-  id: string; role: 'user' | 'assistant'; content: string
-  insights?: Insight[]; suggestedActions?: SuggestedAction[]; forecast?: ForecastPoint[]
+// ─── Types ───────────────────────────────────────────────────────────────────
+interface Message {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: Date;
 }
 
-// ── Fixed accent colours that work on both themes ──────────────────────────
-const NEON_GREEN  = '#10B981'
-const NEON_ORANGE = '#F97316'
-
-const SEVERITY_COLOR: Record<Severity, string> = {
-  info: '#6B98C9', warning: '#F97316', positive: '#10B981',
-}
-const INSIGHT_ICON: Record<InsightType, typeof Lightbulb> = {
-  spending_alert: TrendingDown, goal_progress: Target, recommendation: Lightbulb, milestone: Trophy,
-}
-const ACTION_ICON: Record<ActionType, typeof Wallet> = {
-  add_goal: Target, log_transaction: Wallet, view_portfolio: TrendingUp, increase_savings: PiggyBank,
-}
-const ACTION_ROUTES: Record<ActionType, string> = {
-  add_goal: '/goals', log_transaction: '/transactions',
-  view_portfolio: '/portfolio', increase_savings: '/goals',
+interface FinancialContext {
+  user_name: string;
+  monthly_income: number;
+  total_spent: number;
+  remaining_balance: number;
+  budget_used_pct: number;
+  active_goals: any[];
+  net_worth: number;
+  portfolio: any[];
+  subscription_plan: string;
+  wealth_score: number;
 }
 
-const QUICK_STARTS = [
-  { text: 'Where did my money go this month?',        icon: TrendingDown },
-  { text: 'What will my wealth look like in 6 months?', icon: BarChart2 },
-  { text: 'Give me a table breakdown of my active goals.', icon: Target },
-]
-const CAPABILITIES = [
-  { icon: BarChart2,   label: 'Cashflow Analysis',  desc: 'Live income vs expense diagnostics' },
-  { icon: Target,      label: 'Goal Intelligence',   desc: 'Smart savings path recommendations' },
-  { icon: TrendingUp,  label: 'Wealth Forecasting',  desc: 'Multi-scenario wealth projections' },
-  { icon: ShieldCheck, label: 'Financial Health',    desc: 'Institutional-grade score analysis' },
-]
-
-// ── Theme-aware colour palette hook ───────────────────────────────────────
-function useColors() {
-  const theme = useTheme()
-  const d = theme.mode === 'day'
-  return {
-    isDay: d,
-    // Chart gold line – brighter in night, richer in day
-    gold:               d ? '#B8941A' : '#D4AF6A',
-    // Page / layout
-    pageBg:             d ? '#EDE0C4' : '#07080B',
-    radialGlow:         d
-      ? 'radial-gradient(ellipse 80% 80% at 50% -20%, rgba(139,105,20,0.09), transparent)'
-      : 'radial-gradient(ellipse 80% 80% at 50% -20%, rgba(212,175,106,0.12), transparent)',
-    // Header
-    headerBg:           d ? 'rgba(237,224,196,0.96)' : 'rgba(11,12,16,0.80)',
-    headerBorder:       d ? 'rgba(168,134,12,0.22)'  : '#1C1D24',
-    headerIconColor:    d ? '#6B5A2A' : '#9A9A9F',
-    headerIconHoverBg:  d ? 'rgba(139,105,20,0.10)' : 'rgba(255,255,255,0.10)',
-    // Typography
-    textPrimary:        d ? '#1A1400' : '#F1EEE6',
-    textBold:           d ? '#1A1400' : '#FFFFFF',
-    textMuted:          d ? '#6B5A2A' : '#9A9A9F',
-    textFaint:          d ? '#9A8250' : '#555555',
-    // Gold accents
-    goldAccent:         d ? '#8B6914' : '#D4AF6A',
-    goldFaint:          d ? 'rgba(139,105,20,0.09)' : 'rgba(212,175,106,0.08)',
-    goldBorder:         d ? 'rgba(139,105,20,0.22)' : 'rgba(212,175,106,0.30)',
-    goldIconBg:         d ? 'rgba(139,105,20,0.10)' : 'rgba(212,175,106,0.10)',
-    goldIconBorder:     d ? 'rgba(139,105,20,0.15)' : 'rgba(212,175,106,0.15)',
-    // Cards / surfaces
-    cardBg:             d ? '#FFFFFF' : '#0D0E12',
-    cardBorder:         d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
-    // Chat bubbles
-    botBubbleBg:        d ? '#FFFFFF' : 'rgba(17,18,24,0.90)',
-    botBubbleBorder:    d ? 'rgba(168,134,12,0.15)' : '#1E2029',
-    userBubbleFrom:     d ? '#C9A227' : '#D4AF6A',
-    userBubbleTo:       d ? '#8B6914' : '#E3C388',
-    userBubbleText:     d ? '#FFFCEC' : '#07080B',
-    // Input bar
-    inputBarBg:         d ? '#E2D0A0' : '#0B0C10',
-    inputBarBorder:     d ? 'rgba(168,134,12,0.20)' : '#1C1D24',
-    inputFieldBg:       d ? '#F5ECD7' : '#12131A',
-    inputFieldBorder:   d ? 'rgba(139,105,20,0.28)' : '#262832',
-    inputFocusBorder:   d ? 'rgba(139,105,20,0.65)' : 'rgba(212,175,106,0.60)',
-    inputFocusRing:     d ? 'rgba(139,105,20,0.12)' : 'rgba(212,175,106,0.30)',
-    inputPlaceholder:   d ? '#9A8250' : '#5E606A',
-    sendBtnBg:          d ? '#8B6914' : '#D4AF6A',
-    sendBtnText:        d ? '#FFFCEC' : '#07080B',
-    // Dividers
-    divider:            d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
-    dividerLabel:       d ? '#9A8250' : '#555555',
-    // Insight / action chips
-    chipBorder:         d ? 'rgba(139,105,20,0.30)' : 'rgba(212,175,106,0.30)',
-    chipBg:             d ? 'rgba(139,105,20,0.06)' : 'rgba(212,175,106,0.05)',
-    chipText:           d ? '#8B6914' : '#D4AF6A',
-    chipHoverBg:        d ? 'rgba(139,105,20,0.14)' : 'rgba(212,175,106,0.15)',
-    // Forecast chart
-    chartBg:            d ? '#F5ECD7' : '#0D0E12',
-    chartBorder:        d ? 'rgba(168,134,12,0.18)' : '#232530',
-    chartHeaderBg:      d ? '#EDE0C4' : '#14151C',
-    chartHeaderBorder:  d ? 'rgba(168,134,12,0.18)' : '#232530',
-    chartGrid:          d ? 'rgba(168,134,12,0.09)' : '#181A22',
-    chartAxis:          d ? '#9A8250' : '#686A75',
-    chartLegendText:    d ? '#6B5A2A' : '#9A9A9F',
-    // Insight cards
-    insightCardBg:      d ? '#FFFFFF' : '#111218',
-    insightCardBdr:     d ? 'rgba(168,134,12,0.18)' : '#1E2029',
-    insightTitle:       d ? '#1A1400' : '#FFFFFF',
-    insightDetail:      d ? '#6B5A2A' : '#9A9A9F',
-    // Table
-    tableBg:            d ? '#FFFFFF' : '#0D0E12',
-    tableBorder:        d ? 'rgba(168,134,12,0.18)' : '#232530',
-    tableHeaderBg:      d ? '#F5ECD7' : '#111218',
-    tableHeaderBorder:  d ? 'rgba(168,134,12,0.18)' : '#232530',
-    tableHeaderTitleBg: d ? '#EDE0C4' : '#14151C',
-    tableHeaderText:    d ? '#6B5A2A' : '#9A9A9F',
-    tableRowText:       d ? '#1A1400' : '#F1EEE6',
-    tableRowDivider:    d ? 'rgba(168,134,12,0.12)' : '#1A1C24',
-    // Thinking indicator
-    thinkingBubbleBg:   d ? '#FFFFFF' : '#111218',
-    thinkingBubbleBdr:  d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
-    // Avatar
-    avatarOuterBg:      d ? 'rgba(139,105,20,0.12)' : 'rgba(212,175,106,0.20)',
-    avatarOuterBorder:  d ? 'rgba(139,105,20,0.22)' : 'rgba(212,175,106,0.30)',
-    // Toasts
-    toastSuccessBg:     d ? 'rgba(16,185,129,0.08)' : 'rgba(16,185,129,0.10)',
-    toastSuccessBrd:    d ? 'rgba(16,185,129,0.18)' : 'rgba(16,185,129,0.20)',
-    toastErrBg:         d ? 'rgba(249,115,22,0.08)' : 'rgba(249,115,22,0.10)',
-    toastErrBrd:        d ? 'rgba(249,115,22,0.18)' : 'rgba(249,115,22,0.20)',
-    // Brain hero
-    brainBg:            d ? 'rgba(139,105,20,0.10)' : 'rgba(212,175,106,0.20)',
-    brainBorder:        d ? 'rgba(139,105,20,0.20)' : 'rgba(212,175,106,0.25)',
-    brainGlow:          d ? 'rgba(139,105,20,0.10)' : 'rgba(212,175,106,0.10)',
-    // Capability grid
-    capCardBg:          d ? '#FFFFFF' : '#0D0E12',
-    capCardBorder:      d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
-    // Quick-start prompts
-    promptBg:           d ? '#FFFFFF' : '#111218',
-    promptBorder:       d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
-    promptHoverBorder:  d ? 'rgba(139,105,20,0.50)' : 'rgba(212,175,106,0.40)',
-    promptHoverBg:      d ? 'rgba(139,105,20,0.06)' : 'rgba(212,175,106,0.05)',
-    promptText:         d ? '#6B5A2A' : '#9A9A9F',
-    promptArrow:        d ? 'rgba(139,105,20,0.30)' : '#333333',
-    // Footer disclaimer
-    footerText:         d ? 'rgba(107,90,42,0.45)' : '#333333',
-  }
-}
-
-// ── Tooltip for the Recharts forecast chart ────────────────────────────────
-function CustomTooltip({ active, payload }: any) {
-  const c = useColors()
-  if (!active || !payload?.length) return null
-  const data = payload[0].payload as ForecastPoint
-  return (
-    <div style={{
-      borderRadius: 12,
-      border: `1px solid ${c.tableBorder}`,
-      background: c.tableBg,
-      padding: '12px',
-      boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-      minWidth: 180,
-      fontFamily: 'Inter, sans-serif',
-    }}>
-      <p style={{
-        fontSize: 10, fontWeight: 700, color: c.tableHeaderText,
-        textTransform: 'uppercase', letterSpacing: '0.1em',
-        marginBottom: 8, borderBottom: `1px solid ${c.tableRowDivider}`, paddingBottom: 4,
-      }}>
-        {data.month} Projection
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {[
-          { label: 'Optimistic', color: NEON_GREEN,  val: data.optimistic },
-          { label: 'Expected',   color: c.gold,       val: data.expected },
-          { label: 'Base',       color: NEON_ORANGE,  val: data.conservative },
-        ].map(({ label, color, val }) => (
-          <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: c.tableHeaderText }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }} />
-              {label}
-            </span>
-            <span style={{ fontSize: 11, fontWeight: 600, fontFamily: 'monospace', color: c.textPrimary }}>
-              KES {val.toLocaleString()}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ── Avatar dot ─────────────────────────────────────────────────────────────
-function Avatar() {
-  const c = useColors()
-  return (
-    <div style={{
-      width: 28, height: 28, flexShrink: 0,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      borderRadius: '50%',
-      background: c.avatarOuterBg,
-      border: `1px solid ${c.avatarOuterBorder}`,
-      boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-    }}>
-      <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.goldAccent }} />
-    </div>
-  )
-}
-
-// ── Markdown-lite + table renderer ────────────────────────────────────────
-function renderFormattedContent(rawText: string, c: ReturnType<typeof useColors>) {
-  if (!rawText.includes('|')) {
-    return rawText.split(/(\*\*.*?\*\*)/g).map((part, i) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <strong key={i} style={{ fontWeight: 600, color: c.textBold }}>
-            {part.slice(2, -2)}
-          </strong>
-        )
-      }
-      return part
-    })
-  }
-
-  const blocks = rawText.split(/(?=\|)/g)
-  let buf: string[] = []
-  const els: any[] = []
-
-  blocks.forEach((block, idx) => {
-    if (block.trim().startsWith('|') && block.trim().endsWith('|')) {
-      buf.push(block.trim())
-    } else {
-      if (buf.length) { els.push(buildReactTable(buf.join('\n'), idx, c)); buf = [] }
-      els.push(<span key={`t-${idx}`} style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65 }}>{block}</span>)
+// ─── Markdown Renderer (Supports Tables, Bold, and Lists) ────────────────────
+function renderInline(text: string) {
+  const parts = text.split(/(\*\*.*?\*\*)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index} style={{ color: '#FFFFFF', fontWeight: 700 }}>{part.slice(2, -2)}</strong>;
     }
-  })
-  if (buf.length) els.push(buildReactTable(buf.join('\n'), 'last', c))
-  return els
+    return <span key={index}>{part}</span>;
+  });
 }
 
-function buildReactTable(tableString: string, key: any, c: ReturnType<typeof useColors>) {
-  const lines = tableString.split('\n').filter(l => l.includes('|'))
-  if (lines.length < 2) return <span key={key}>{tableString}</span>
+function renderMarkdown(text: string) {
+  const lines = text.split('\n');
+  const elements: React.ReactNode[] = [];
+  let i = 0;
 
-  const headers = lines[0].split('|').map(x => x.trim()).filter(Boolean)
-  const rows = lines.slice(lines[1].includes('---') ? 2 : 1)
-    .map(line => line.split('|').map(x => x.trim()).filter(Boolean))
+  while (i < lines.length) {
+    const line = lines[i];
 
-  return (
-    <div key={key} style={{
-      margin: '12px 0', borderRadius: 12,
-      border: `1px solid ${c.tableBorder}`,
-      background: c.tableBg,
-      overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
-    }}>
-      <div style={{
-        background: c.tableHeaderTitleBg,
-        padding: '6px 12px',
-        borderBottom: `1px solid ${c.tableHeaderBorder}`,
-        display: 'flex', alignItems: 'center', gap: 7,
-        fontSize: 10, fontFamily: 'monospace',
-        color: c.goldAccent, textTransform: 'uppercase', letterSpacing: '0.12em',
-      }}>
-        <Sparkles size={12} /> Financial Ledger
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-          <thead>
-            <tr style={{ borderBottom: `1px solid ${c.tableHeaderBorder}`, background: c.tableHeaderBg }}>
-              {headers.map((h, i) => (
-                <th key={i} style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 500, color: c.tableHeaderText }}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, rIdx) => (
-              <tr key={rIdx} style={{ borderBottom: `1px solid ${c.tableRowDivider}` }}>
-                {row.map((cell, cIdx) => (
-                  <td key={cIdx} style={{ padding: '8px 10px', color: c.tableRowText, fontFamily: 'monospace' }}>
-                    {cell}
-                  </td>
+    // Detect Markdown Tables
+    if (line.trim().startsWith('|') && lines[i + 1]?.includes('|-')) {
+      const headers = line.split('|').filter(Boolean).map(h => h.trim());
+      i += 2; // skip header and separator
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(lines[i].split('|').filter(Boolean).map(c => c.trim()));
+        i++;
+      }
+      elements.push(
+        <div key={`table-${i}`} style={{ overflowX: 'auto', margin: '14px 0', borderRadius: 12, border: '1px solid rgba(212,175,55,0.25)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <thead>
+              <tr style={{ background: 'rgba(212,175,55,0.12)' }}>
+                {headers.map((h, j) => (
+                  <th key={j} style={{ padding: '10px 14px', color: '#D4AF37', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, borderBottom: '1px solid rgba(212,175,55,0.25)' }}>
+                    {renderInline(h)}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => (
+                <tr key={ri} style={{ background: ri % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
+                  {row.map((cell, ci) => (
+                    <td key={ci} style={{ padding: '10px 14px', color: '#E8E0CC', fontSize: 13, borderBottom: i < rows.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                      {renderInline(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Detect Bullet Points
+    if (line.trim().match(/^[-*•]\s+/)) {
+      elements.push(
+        <div key={`ul-${i}`} style={{ display: 'flex', gap: 10, margin: '6px 0', paddingLeft: 8 }}>
+          <span style={{ color: '#D4AF37', marginTop: 1 }}>•</span>
+          <span style={{ color: '#E8E0CC', fontSize: 14, lineHeight: 1.6 }}>{renderInline(line.replace(/^[-*•]\s+/, ''))}</span>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Standard Text
+    if (line.trim() !== '') {
+      elements.push(
+        <p key={`p-${i}`} style={{ color: '#E8E0CC', fontSize: 14, lineHeight: 1.6, margin: '0 0 10px 0' }}>
+          {renderInline(line)}
+        </p>
+      );
+    } else {
+       elements.push(<div key={`br-${i}`} style={{ height: 4 }} />);
+    }
+    i++;
+  }
+  return elements;
 }
 
-// ── Single message bubble ──────────────────────────────────────────────────
-function MessageBubble({ message }: { message: ChatMessage }) {
-  const router = useRouter()
-  const c = useColors()
-  const isUser = message.role === 'user'
+const FEATURE_CARDS = [
+  { icon: <BarChart2 size={20} />, title: "Cashflow Analysis", desc: "Live income vs expense diagnostics", prompt: "Run a full cashflow analysis for this month and tell me where I'm overspending." },
+  { icon: <Target size={20} />, title: "Goal Intelligence", desc: "Smart savings path recommendations", prompt: "Give me a detailed table breakdown of all my active savings goals, including target, saved amount, and progress %." },
+  { icon: <TrendingUp size={20} />, title: "Wealth Forecasting", desc: "Multi-scenario wealth projections", prompt: "Project my net worth and savings trajectory over the next 6 months in a table format." },
+  { icon: <ShieldCheck size={20} />, title: "Financial Health", desc: "Institutional-grade score analysis", prompt: "Run a full financial health diagnostic and tell me exactly what's dragging my wealth score down." },
+];
 
-  if (isUser) {
-    return (
-      <div style={{
-        marginLeft: 'auto', maxWidth: '82%',
-        borderRadius: '16px 3px 16px 16px',
-        background: `linear-gradient(135deg, ${c.userBubbleFrom}, ${c.userBubbleTo})`,
-        padding: '10px 14px',
-        fontSize: 13.5, fontWeight: 500, lineHeight: 1.55,
-        color: c.userBubbleText,
-        boxShadow: '0 2px 12px rgba(0,0,0,0.12)',
-        wordBreak: 'break-word',
-      }}>
-        {message.content}
-      </div>
-    )
+const QUICK_STARTS = [
+  "Where did my money go this month?",
+  "What will my wealth look like in 6 months?",
+  "Give me a table breakdown of my active goals."
+];
+
+export function MaliChatScreen() {
+  const navigate = useNavigate();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sendingReport, setSendingReport] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [financialCtx, setFinancialCtx] = useState<FinancialContext | null>(null);
+  
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => { loadFinancialContext(); }, []);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
+
+  async function loadFinancialContext() {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const [budgetRes, goalsRes, profileRes] = await Promise.all([
+        supabase.from("budgets").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(1).single(),
+        supabase.from("goals").select("*").eq("user_id", session.user.id).eq("status", "active"),
+        supabase.from("profiles").select("*").eq("id", session.user.id).single(),
+      ]);
+
+      const monthly_income = budgetRes.data?.monthly_income ?? 0;
+      const total_spent = budgetRes.data?.total_spent ?? 0;
+
+      setFinancialCtx({
+        user_name: profileRes.data?.full_name ?? session.user.email ?? "User",
+        monthly_income,
+        total_spent,
+        remaining_balance: monthly_income - total_spent,
+        budget_used_pct: monthly_income > 0 ? Math.round((total_spent / monthly_income) * 100) : 0,
+        active_goals: goalsRes.data ?? [],
+        net_worth: profileRes.data?.net_worth ?? 0,
+        portfolio: profileRes.data?.portfolio ?? [],
+        subscription_plan: profileRes.data?.plan ?? "Starter",
+        wealth_score: profileRes.data?.wealth_score ?? 0,
+      });
+    } catch (err) {
+      console.error("Failed to load financial context:", err);
+    }
+  }
+
+  async function sendMessage(text: string) {
+    if (!text.trim() || loading) return;
+    setInput("");
+    if (inputRef.current) inputRef.current.style.height = "auto";
+
+    const userMsg: Message = { id: Date.now().toString(), role: "user", content: text.trim(), timestamp: new Date() };
+    setMessages(prev => [...prev, userMsg]);
+    setLoading(true);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Not authenticated");
+
+      const history = [...messages, userMsg].map(m => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: m.content }],
+      }));
+
+      const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mali-chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ messages: history, financial_context: financialCtx }),
+      });
+
+      const data = await resp.json();
+      if (!data.success) throw new Error(data.error ?? "Failed to connect to MILIKI AI");
+
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: data.message,
+        timestamp: new Date(),
+      }]);
+    } catch (err: any) {
+      notify.warning(err.message ?? "Connection error. Please try again.");
+    } finally {
+      setLoading(false);
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }
+
+  async function sendEmailReport() {
+    if (sendingReport) return;
+    setSendingReport(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Not authenticated");
+
+      const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/email-financial-report`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify(financialCtx),
+      });
+
+      const data = await resp.json();
+      if (!data.success) throw new Error(data.error ?? "Server configuration error");
+      notify.success("Financial report generated and sent to your email!");
+    } catch (err: any) {
+      notify.warning(err.message ?? "Failed to send report");
+    } finally {
+      setSendingReport(false);
+    }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingRight: 20 }}>
-      {/* Bot bubble */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-        <Avatar />
-        <div style={{
-          maxWidth: '90%',
-          borderRadius: '3px 16px 16px 16px',
-          border: `1px solid ${c.botBubbleBorder}`,
-          background: c.botBubbleBg,
-          padding: '10px 14px',
-          fontSize: 13.5, lineHeight: 1.68,
-          color: c.textPrimary,
-          boxShadow: '0 2px 16px rgba(0,0,0,0.08)',
-          wordBreak: 'break-word',
-        }}>
-          {renderFormattedContent(message.content, c)}
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh", background: "#0A0A0A", fontFamily: "Inter, sans-serif" }}>
+      
+      {/* ── Header ── */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", background: "#111111", borderBottom: "1px solid rgba(212,175,55,0.15)", flexShrink: 0 }}>
+        <button onClick={() => navigate({ to: "/home" })} style={{ background: "transparent", border: "none", color: "#D4AF37", cursor: "pointer", display: "flex", alignItems: "center" }}>
+          <ArrowLeft size={20} />
+        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#22C55E", boxShadow: "0 0 8px #22C55E" }} />
+          <span style={{ color: "#D4AF37", fontWeight: 800, fontSize: 15, letterSpacing: 1 }}>MILIKI AI</span>
+          <span style={{ background: "rgba(212,175,55,0.15)", border: "1px solid rgba(212,175,55,0.3)", color: "#D4AF37", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 12 }}>v2.6</span>
+        </div>
+        <div style={{ display: "flex", gap: 14 }}>
+          <button onClick={sendEmailReport} disabled={sendingReport} style={{ background: "transparent", border: "none", color: "#D4AF37", cursor: sendingReport ? "not-allowed" : "pointer", opacity: sendingReport ? 0.5 : 1 }}>
+            {sendingReport ? <Sparkles size={18} className="animate-spin" /> : <Mail size={18} />}
+          </button>
+          <button onClick={() => setShowClearConfirm(true)} style={{ background: "transparent", border: "none", color: "#D4AF37", cursor: "pointer" }}>
+            <Trash2 size={18} />
+          </button>
         </div>
       </div>
 
-      {/* Forecast chart */}
-      {!!message.forecast?.length && (
-        <div style={{
-          marginLeft: 38, borderRadius: 16,
-          border: `1px solid ${c.chartBorder}`,
-          background: c.chartBg,
-          overflow: 'hidden',
-          boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
-        }}>
-          <div style={{
-            borderBottom: `1px solid ${c.chartHeaderBorder}`,
-            background: c.chartHeaderBg,
-            padding: '10px 14px',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          }}>
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: c.textPrimary, letterSpacing: '0.02em' }}>
-              Wealth Forecasting Trajectory
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 10, fontFamily: 'monospace', color: c.chartLegendText }}>
-              {[['Opt', NEON_GREEN], ['Exp', c.gold], ['Base', NEON_ORANGE]].map(([label, color]) => (
-                <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: color as string }} />
-                  {label}
-                </span>
+      {/* ── Clear Confirm Modal ── */}
+      {showClearConfirm && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 999, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={() => setShowClearConfirm(false)}>
+          <div style={{ width: "100%", maxWidth: 320, background: "#111111", border: "1px solid rgba(212,175,55,0.3)", borderRadius: 20, padding: 24 }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ color: "#FFFFFF", fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Clear Conversation?</h3>
+            <p style={{ color: "#A0A0A0", fontSize: 13, marginBottom: 24, lineHeight: 1.5 }}>This will permanently wipe this session's chat history.</p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button onClick={() => setShowClearConfirm(false)} style={{ flex: 1, padding: "12px", background: "transparent", border: "1px solid #333", borderRadius: 10, color: "#FFF", fontWeight: 600, cursor: "pointer" }}>Cancel</button>
+              <button onClick={() => { setMessages([]); setShowClearConfirm(false); notify.success("Chat cleared"); }} style={{ flex: 1, padding: "12px", background: "#EF4444", border: "none", borderRadius: 10, color: "#FFF", fontWeight: 700, cursor: "pointer" }}>Clear All</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Scroll Area ── */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "20px", scrollbarWidth: "none" }}>
+        {messages.length === 0 && (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 20 }}>
+            <div style={{ width: 64, height: 64, background: "rgba(212,175,55,0.08)", border: "1px solid rgba(212,175,55,0.25)", borderRadius: 20, display: "flex", alignItems: "center", justifyContent: "center", color: "#D4AF37", marginBottom: 16 }}>
+              <Brain size={32} />
+            </div>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: "#D4AF37", letterSpacing: 2, marginBottom: 8 }}>MILIKI AI</h1>
+            <p style={{ color: "#A0A0A0", fontSize: 13, textAlign: "center", maxWidth: 280, lineHeight: 1.6, marginBottom: 32 }}>Your personal financial intelligence engine — powered by live data.</p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, width: "100%", marginBottom: 32 }}>
+              {FEATURE_CARDS.map((card, i) => (
+                <button key={i} onClick={() => sendMessage(card.prompt)} style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: "16px", textAlign: "left", cursor: "pointer", transition: "all 0.2s ease" }} onMouseEnter={e => e.currentTarget.style.borderColor = "rgba(212,175,55,0.5)"} onMouseLeave={e => e.currentTarget.style.borderColor = "rgba(212,175,55,0.15)"}>
+                  <div style={{ color: "#D4AF37", marginBottom: 8 }}>{card.icon}</div>
+                  <div style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{card.title}</div>
+                  <div style={{ color: "#888888", fontSize: 11, lineHeight: 1.4 }}>{card.desc}</div>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ width: "100%" }}>
+              <p style={{ fontSize: 10, color: "#555", fontWeight: 700, letterSpacing: 2, textAlign: "center", marginBottom: 12 }}>QUICK START</p>
+              {QUICK_STARTS.map((qs, i) => (
+                <button key={i} onClick={() => sendMessage(qs)} style={{ width: "100%", background: "#111111", border: "1px solid rgba(212,175,55,0.1)", borderRadius: 12, padding: "14px 16px", color: "#D4AF37", fontSize: 13, fontWeight: 500, textAlign: "left", marginBottom: 8, cursor: "pointer" }}>
+                  {qs}
+                </button>
               ))}
             </div>
           </div>
-          <div style={{ height: 200, width: '100%', paddingTop: 12, paddingRight: 16, paddingBottom: 4 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={message.forecast}>
-                <CartesianGrid stroke={c.chartGrid} vertical={false} />
-                <XAxis dataKey="month" stroke={c.chartAxis} fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis
-                  domain={['auto', 'auto']}
-                  stroke={c.chartAxis} fontSize={10} tickLine={false} axisLine={false}
-                  tickFormatter={(v) => `KES ${v.toLocaleString()}`}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Line type="monotone" dataKey="optimistic"   stroke={NEON_GREEN}  strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="expected"     stroke={c.gold}       strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="conservative" stroke={NEON_ORANGE}  strokeWidth={2}   dot={false} strokeDasharray="3 3" />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      {/* Insight cards */}
-      {!!message.insights?.length && (
-        <div style={{ marginLeft: 38, display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
-          {message.insights.map((insight, i) => {
-            const Icon  = INSIGHT_ICON[insight.type] ?? Lightbulb
-            const color = SEVERITY_COLOR[insight.severity] ?? SEVERITY_COLOR.info
-            return (
-              <div key={i} style={{
-                position: 'relative', width: 192, flexShrink: 0,
-                borderRadius: 12, border: `1px solid ${c.insightCardBdr}`,
-                background: c.insightCardBg, padding: '10px 12px',
-                boxShadow: '0 2px 12px rgba(0,0,0,0.07)',
-              }}>
-                <span style={{
-                  position: 'absolute', left: 0, top: 0, bottom: 0, width: 4,
-                  borderRadius: '12px 0 0 12px', background: color,
-                }} />
-                <Icon size={15} style={{ color, marginBottom: 8 }} />
-                <p style={{ fontSize: 11.5, fontWeight: 600, color: c.insightTitle, margin: '0 0 4px' }}>{insight.title}</p>
-                <p style={{ fontSize: 10.5, color: c.insightDetail, lineHeight: 1.5, margin: 0, WebkitLineClamp: 2, overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical' }}>
-                  {insight.detail}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Action chips */}
-      {!!message.suggestedActions?.length && (
-        <div style={{ marginLeft: 38, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {message.suggestedActions.map((action, i) => {
-            const Icon = ACTION_ICON[action.action_type] ?? Sparkles
-            return (
-              <button
-                key={i}
-                onClick={() => router.navigate({ to: ACTION_ROUTES[action.action_type] ?? '/' })}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  borderRadius: 999, border: `1px solid ${c.chipBorder}`,
-                  background: c.chipBg, padding: '6px 12px',
-                  fontSize: 11.5, fontWeight: 500, color: c.chipText,
-                  cursor: 'pointer', fontFamily: 'Inter, sans-serif',
-                  transition: 'all 0.15s',
-                }}
-              >
-                <Icon size={12} />
-                {action.label}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-export function MilikiChat() {
-  const router = useRouter()
-  const c = useColors()
-
-  const [messages,          setMessages]          = useState<ChatMessage[]>([])
-  const [input,             setInput]             = useState('')
-  const [loadingHistory,    setLoadingHistory]    = useState(true)
-  const [sending,           setSending]           = useState(false)
-  const [dispatchingEmail,  setDispatchingEmail]  = useState(false)
-  const [emailStatus,       setEmailStatus]       = useState<'idle'|'sent'|'error'>('idle')
-  const [error,             setError]             = useState<string|null>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
-
-  // ── Load history ────────────────────────────────────────────────────────
-  useEffect(() => {
-    let active = true
-    async function loadHistory() {
-      const { data, error: fetchError } = await supabase
-        .from('mali_conversations')
-        .select('id, role, content, insights, created_at')
-        .order('created_at', { ascending: true })
-        .limit(50)
-
-      if (!active) return
-      if (fetchError) { setError('Could not load conversation ledger.'); setLoadingHistory(false); return }
-
-      setMessages((data ?? []).map((row: any) => ({
-        id: row.id, role: row.role, content: row.content,
-        insights:         row.insights?.insights        ?? [],
-        suggestedActions: row.insights?.suggested_actions ?? [],
-        forecast:         row.insights?.forecast          ?? [],
-      })))
-      setLoadingHistory(false)
-    }
-    loadHistory()
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, sending])
-
-  // ── Clear history ───────────────────────────────────────────────────────
-  async function clearHistory() {
-    if (!window.confirm('Delete your entire MILIKI AI conversation history?')) return
-    setMessages([])
-    try {
-      const { data: session } = await supabase.auth.getSession()
-      if (session?.session?.user?.id) {
-        await supabase.from('mali_conversations').delete().eq('user_id', session.session.user.id)
-      }
-    } catch { setError('Failed to clear conversation history.') }
-  }
-
-  // ── Email report ────────────────────────────────────────────────────────
-  async function requestEmailReport() {
-    if (messages.length === 0) { alert('No conversation history to generate a report from.'); return }
-    setDispatchingEmail(true); setEmailStatus('idle')
-    try {
-      const { data: sessionData } = await supabase.auth.getSession()
-      const token = sessionData.session?.access_token
-      if (!token) throw new Error('No active session')
-
-      const res = await fetch('/api/mali/send-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body.error ?? `Server error (${res.status})`)
-      }
-      setEmailStatus('sent'); setTimeout(() => setEmailStatus('idle'), 4000)
-    } catch (err: any) {
-      setEmailStatus('error'); setError(`Report failed: ${err.message}`)
-      setTimeout(() => setEmailStatus('idle'), 4000)
-    } finally { setDispatchingEmail(false) }
-  }
-
-  // ── Send message ────────────────────────────────────────────────────────
-  async function sendMessage(text: string) {
-    const trimmed = text.trim()
-    if (!trimmed || sending) return
-    setInput(''); setError(null)
-    setMessages(prev => [...prev, { id: crypto.randomUUID(), role: 'user', content: trimmed }])
-    setSending(true)
-    try {
-      const { data: sessionData } = await supabase.auth.getSession()
-      const token = sessionData.session?.access_token
-      if (!token) throw new Error('No active session')
-
-      const res = await fetch('/api/mali/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ message: trimmed }),
-      })
-      if (!res.ok) throw new Error(`API error (${res.status})`)
-      const result = await res.json()
-
-      setMessages(prev => [...prev, {
-        id:               crypto.randomUUID(),
-        role:             'assistant',
-        content:          result.reply,
-        insights:         result.insights         ?? [],
-        suggestedActions: result.suggested_actions ?? [],
-        forecast:         result.forecast          ?? [],
-      }])
-    } catch {
-      setError('MILIKI AI could not reach the wealth engine. Try again in a moment.')
-    } finally { setSending(false) }
-  }
-
-  // ── Email button state ──────────────────────────────────────────────────
-  const emailColor =
-    emailStatus === 'sent'  ? NEON_GREEN  :
-    emailStatus === 'error' ? NEON_ORANGE :
-    c.headerIconColor
-
-  // ── Render ──────────────────────────────────────────────────────────────
-  return (
-    <div style={{
-      position: 'relative', display: 'flex', flexDirection: 'column',
-      height: '100dvh', overflow: 'hidden',
-      background: c.pageBg, fontFamily: 'Inter, sans-serif',
-      color: c.textPrimary,
-    }}>
-      {/* Radial glow overlay */}
-      <div style={{
-        pointerEvents: 'none', position: 'absolute', inset: 0, zIndex: 0,
-        background: c.radialGlow,
-      }} />
-
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
-
-        {/* ── HEADER ──────────────────────────────────────────────────── */}
-        <header style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          borderBottom: `1px solid ${c.headerBorder}`,
-          background: c.headerBg,
-          padding: '10px 14px',
-          backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
-          flexShrink: 0,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              onClick={() => router.history.back()}
-              style={{
-                width: 32, height: 32, borderRadius: '50%', border: 'none',
-                background: 'transparent', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: c.headerIconColor,
-              }}
-            >
-              <ArrowLeft size={18} />
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ position: 'relative', display: 'flex', width: 10, height: 10 }}>
-                <span style={{
-                  position: 'absolute', inset: 0, borderRadius: '50%',
-                  background: NEON_GREEN, opacity: 0.75,
-                  animation: 'ping 1s cubic-bezier(0,0,0.2,1) infinite',
-                }} />
-                <span style={{ width: 10, height: 10, borderRadius: '50%', background: NEON_GREEN, flexShrink: 0 }} />
-              </span>
-              <span style={{
-                fontFamily: 'Playfair Display, serif',
-                fontSize: 17, fontWeight: 700, letterSpacing: '0.05em',
-                color: c.goldAccent,
-              }}>
-                MILIKI AI{' '}
-                <span style={{
-                  fontSize: 10, fontFamily: 'monospace', letterSpacing: '0.02em',
-                  color: NEON_GREEN,
-                  padding: '2px 6px', borderRadius: 4,
-                  background: 'rgba(16,185,129,0.10)',
-                  border: '1px solid rgba(16,185,129,0.20)',
-                }}>
-                  v2.6
-                </span>
-              </span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <button
-              onClick={requestEmailReport}
-              disabled={dispatchingEmail}
-              title={emailStatus === 'sent' ? 'Report sent!' : emailStatus === 'error' ? 'Report failed — retry' : 'Send Wealth Report to Email'}
-              style={{
-                width: 34, height: 34, borderRadius: '50%', border: 'none',
-                background: 'transparent', cursor: dispatchingEmail ? 'not-allowed' : 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: emailColor, opacity: dispatchingEmail ? 0.4 : 1,
-                transition: 'all 0.15s',
-              }}
-            >
-              {dispatchingEmail
-                ? <Sparkles size={15} style={{ animation: 'spin 1s linear infinite' }} />
-                : <Mail size={15} />
-              }
-            </button>
-            <button
-              onClick={clearHistory}
-              title="Clear Conversation History"
-              style={{
-                width: 34, height: 34, borderRadius: '50%', border: 'none',
-                background: 'transparent', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: c.headerIconColor, transition: 'all 0.15s',
-              }}
-            >
-              <Trash2 size={15} />
-            </button>
-          </div>
-        </header>
-
-        {/* ── EMAIL STATUS TOAST ──────────────────────────────────────── */}
-        {emailStatus === 'sent' && (
-          <div style={{
-            background: c.toastSuccessBg, borderBottom: `1px solid ${c.toastSuccessBrd}`,
-            padding: '6px 16px', textAlign: 'center',
-            fontSize: 11, fontFamily: 'monospace', color: NEON_GREEN,
-            flexShrink: 0,
-          }}>
-            ✓ Your MILIKI AI Wealth Report has been dispatched to your email.
-          </div>
         )}
 
-        {/* ── CHAT FEED ───────────────────────────────────────────────── */}
-        <div
-          ref={scrollRef}
-          style={{
-            flex: 1, overflowY: 'auto', padding: '20px 14px',
-            display: 'flex', flexDirection: 'column', gap: 20,
-          }}
-        >
-          {loadingHistory ? (
-            <div style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center',
-              justifyContent: 'center', height: '100%', gap: 8, color: c.textMuted,
+        {/* Chat Bubbles */}
+        {messages.map(msg => (
+          <div key={msg.id} style={{ display: "flex", flexDirection: "column", alignItems: msg.role === "user" ? "flex-end" : "flex-start", marginBottom: 20 }}>
+            {msg.role === "assistant" && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                <div style={{ width: 24, height: 24, background: "rgba(212,175,55,0.15)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}><Brain size={12} color="#D4AF37" /></div>
+                <span style={{ fontSize: 10, color: "#888", fontWeight: 700, letterSpacing: 1 }}>MILIKI AI</span>
+              </div>
+            )}
+            <div style={msg.role === "user" ? {
+              background: "linear-gradient(135deg, #D4AF37, #A8860C)", color: "#0A0A0A", borderRadius: "18px 18px 4px 18px", padding: "12px 16px", maxWidth: "85%", fontSize: 14, fontWeight: 600, lineHeight: 1.5
+            } : {
+              background: "#111111", border: "1px solid rgba(212,175,55,0.25)", color: "#FFFFFF", borderRadius: "4px 18px 18px 18px", padding: "16px", maxWidth: "95%"
             }}>
-              <Sparkles size={18} style={{ color: c.goldAccent, animation: 'spin 1s linear infinite' }} />
-              <span style={{ fontSize: 12, fontFamily: 'monospace' }}>Synchronizing ledger...</span>
+              {msg.role === "user" ? msg.content : renderMarkdown(msg.content)}
             </div>
+          </div>
+        ))}
 
-          ) : messages.length === 0 ? (
-
-            /* ── PREMIUM HOMEPAGE ───────────────────────────────────── */
-            <div style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center',
-              paddingTop: 20, paddingBottom: 16, gap: 0,
-            }}>
-
-              {/* Brain hero */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, marginBottom: 28 }}>
-                <div style={{ position: 'relative' }}>
-                  <div style={{
-                    padding: 16, borderRadius: 18,
-                    background: c.brainBg,
-                    border: `1px solid ${c.brainBorder}`,
-                    boxShadow: `0 8px 32px ${c.brainGlow}`,
-                  }}>
-                    <Brain size={32} style={{ color: c.goldAccent }} />
-                  </div>
-                  <span style={{
-                    position: 'absolute', top: -4, right: -4,
-                    display: 'flex', width: 12, height: 12,
-                  }}>
-                    <span style={{
-                      position: 'absolute', inset: 0, borderRadius: '50%',
-                      background: NEON_GREEN, opacity: 0.75,
-                      animation: 'ping 1s cubic-bezier(0,0,0.2,1) infinite',
-                    }} />
-                    <span style={{ width: 12, height: 12, borderRadius: '50%', background: NEON_GREEN }} />
-                  </span>
-                </div>
-
-                <div style={{ textAlign: 'center' }}>
-                  <p style={{
-                    fontFamily: 'Playfair Display, serif',
-                    fontSize: 22, fontWeight: 700, color: c.goldAccent,
-                    letterSpacing: '0.05em', margin: '0 0 4px',
-                  }}>
-                    MILIKI AI
-                  </p>
-                  <p style={{
-                    fontSize: 12, color: c.textMuted, margin: 0,
-                    maxWidth: 220, lineHeight: 1.6,
-                  }}>
-                    Your personal financial intelligence engine — powered by live data.
-                  </p>
-                </div>
-              </div>
-
-              {/* Capabilities grid */}
-              <div style={{
-                width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr',
-                gap: 10, marginBottom: 24,
-              }}>
-                {CAPABILITIES.map(({ icon: Icon, label, desc }) => (
-                  <div key={label} style={{
-                    borderRadius: 12, border: `1px solid ${c.capCardBorder}`,
-                    background: c.capCardBg, padding: '12px',
-                    display: 'flex', flexDirection: 'column', gap: 8,
-                    boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
-                  }}>
-                    <div style={{
-                      width: 28, height: 28, borderRadius: 8,
-                      background: c.goldIconBg, border: `1px solid ${c.goldIconBorder}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                      <Icon size={14} style={{ color: c.goldAccent }} />
-                    </div>
-                    <div>
-                      <p style={{ fontSize: 11.5, fontWeight: 600, color: c.textPrimary, margin: '0 0 2px' }}>{label}</p>
-                      <p style={{ fontSize: 10, color: c.textMuted, lineHeight: 1.5, margin: 0 }}>{desc}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Divider */}
-              <div style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18,
-              }}>
-                <div style={{ flex: 1, height: 1, background: c.divider }} />
-                <span style={{
-                  fontSize: 9, fontFamily: 'monospace', color: c.dividerLabel,
-                  textTransform: 'uppercase', letterSpacing: '0.18em',
-                }}>
-                  Quick Start
-                </span>
-                <div style={{ flex: 1, height: 1, background: c.divider }} />
-              </div>
-
-              {/* Quick-start prompts */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-                {QUICK_STARTS.map(({ text, icon: Icon }) => (
-                  <button
-                    key={text}
-                    onClick={() => sendMessage(text)}
-                    style={{
-                      width: '100%', display: 'flex', alignItems: 'center', gap: 12,
-                      borderRadius: 12, border: `1px solid ${c.promptBorder}`,
-                      background: c.promptBg, padding: '12px 14px', textAlign: 'left',
-                      cursor: 'pointer', transition: 'all 0.15s',
-                      boxShadow: '0 1px 8px rgba(0,0,0,0.05)',
-                    }}
-                  >
-                    <div style={{
-                      width: 28, height: 28, flexShrink: 0, borderRadius: 8,
-                      background: c.goldIconBg, border: `1px solid ${c.goldIconBorder}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                      <Icon size={13} style={{ color: c.goldAccent }} />
-                    </div>
-                    <span style={{ flex: 1, fontSize: 12, color: c.textMuted, lineHeight: 1.5 }}>
-                      {text}
-                    </span>
-                    <ChevronRight size={13} style={{ color: c.promptArrow, flexShrink: 0 }} />
-                  </button>
-                ))}
-              </div>
-
-              {/* Footer disclaimer */}
-              <p style={{
-                fontSize: 10, color: c.footerText, textAlign: 'center',
-                marginTop: 24, lineHeight: 1.6, maxWidth: 260,
-              }}>
-                MILIKI AI analyzes your live financial data. All insights are for informational purposes only.
-              </p>
+        {loading && (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", marginBottom: 20 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <div style={{ width: 24, height: 24, background: "rgba(212,175,55,0.15)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}><Brain size={12} color="#D4AF37" /></div>
+              <span style={{ fontSize: 10, color: "#888", fontWeight: 700, letterSpacing: 1 }}>MILIKI AI</span>
             </div>
-
-          ) : (
-            messages.map(m => <MessageBubble key={m.id} message={m} />)
-          )}
-
-          {/* Thinking indicator */}
-          {sending && (
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
-              <Avatar />
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 5,
-                borderRadius: '3px 16px 16px 16px',
-                border: `1px solid ${c.thinkingBubbleBdr}`,
-                background: c.thinkingBubbleBg,
-                padding: '12px 16px',
-                boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
-              }}>
-                {[0, 0.15, 0.30].map((delay, i) => (
-                  <span key={i} style={{
-                    width: 6, height: 6, borderRadius: '50%',
-                    background: c.goldAccent,
-                    animation: `bounce 1.2s infinite ${delay}s`,
-                    display: 'inline-block',
-                  }} />
-                ))}
-              </div>
+            <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.25)", borderRadius: "4px 18px 18px 18px", padding: "16px 20px", display: "flex", gap: 6 }}>
+              {[0, 1, 2].map(i => (
+                <div key={i} style={{ width: 6, height: 6, background: "#D4AF37", borderRadius: "50%", animation: `pulse 1s ease-in-out ${i * 0.2}s infinite` }} />
+              ))}
             </div>
-          )}
-        </div>
-
-        {/* ── ERROR BANNER ────────────────────────────────────────────── */}
-        {error && (
-          <div style={{
-            background: c.toastErrBg, borderTop: `1px solid ${c.toastErrBrd}`,
-            padding: '6px 16px', textAlign: 'center',
-            fontSize: 11, fontFamily: 'monospace', color: NEON_ORANGE,
-            flexShrink: 0,
-          }}>
-            {error}
           </div>
         )}
-
-        {/* ── INPUT BAR ───────────────────────────────────────────────── */}
-        <form
-          onSubmit={e => { e.preventDefault(); sendMessage(input) }}
-          style={{
-            borderTop: `1px solid ${c.inputBarBorder}`,
-            background: c.inputBarBg, padding: '10px 12px',
-            flexShrink: 0,
-          }}
-        >
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 8,
-            borderRadius: 999, border: `1px solid ${c.inputFieldBorder}`,
-            background: c.inputFieldBg, paddingLeft: 16, paddingRight: 6, paddingTop: 4, paddingBottom: 4,
-            transition: 'border-color 0.2s, box-shadow 0.2s',
-          }}>
-            <input
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              placeholder="Ask MILIKI AI to run financial diagnostics..."
-              style={{
-                flex: 1, background: 'transparent', border: 'none', outline: 'none',
-                fontSize: 13, color: c.textPrimary,
-                fontFamily: 'Inter, sans-serif',
-              }}
-            />
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              style={{
-                width: 36, height: 36, borderRadius: '50%', border: 'none',
-                background: (sending || !input.trim()) ? c.goldFaint : c.sendBtnBg,
-                color: c.sendBtnText,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: (sending || !input.trim()) ? 'not-allowed' : 'pointer',
-                transition: 'all 0.15s', flexShrink: 0,
-              }}
-            >
-              <Send size={15} />
-            </button>
-          </div>
-        </form>
-
+        <div ref={bottomRef} />
       </div>
+
+      {/* ── Input Bar ── */}
+      <div style={{ padding: "12px 16px 20px", background: "#0A0A0A", borderTop: "1px solid rgba(212,175,55,0.15)", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 10, background: "#111111", border: "1px solid rgba(212,175,55,0.3)", borderRadius: 20, padding: "10px 10px 10px 16px" }}>
+          <textarea
+            ref={inputRef} value={input}
+            onChange={e => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"; }}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(input); } }}
+            placeholder="Ask MILIKI AI to run financial diagnostics..."
+            rows={1} disabled={loading}
+            style={{ flex: 1, background: "transparent", border: "none", outline: "none", resize: "none", color: "#FFFFFF", fontSize: 14, lineHeight: 1.5, maxHeight: 120, padding: 0 }}
+          />
+          <button
+            onClick={() => sendMessage(input)}
+            disabled={!input.trim() || loading}
+            style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 12, border: "none", background: input.trim() && !loading ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "rgba(212,175,55,0.1)", color: input.trim() && !loading ? "#0A0A0A" : "rgba(212,175,55,0.4)", display: "flex", alignItems: "center", justifyContent: "center", cursor: input.trim() && !loading ? "pointer" : "not-allowed" }}
+          >
+            <Send size={16} />
+          </button>
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .animate-spin { animation: spin 1s linear infinite; }
+        textarea::-webkit-scrollbar { width: 0px; }
+      `}</style>
     </div>
-  )
+  );
 }
 
-// ── Legacy export alias so existing imports don't break ────────────────────
-export { MilikiChat as MaliChat }
+// To use this file, export MaliChatScreen as Route in your router file, e.g.:
+// export const Route = createFileRoute("/mali")({ component: MaliChatScreen });
