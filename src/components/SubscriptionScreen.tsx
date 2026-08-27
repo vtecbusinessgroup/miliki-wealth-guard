@@ -115,8 +115,7 @@ const ANNUAL_PRICES  = {
   financial_free: MONTHLY_PRICES.financial_free * 10,
 };
 
-// ────────────────────────────────────────────────────────────────
-// Custom animations borrowed from HomePlaceholder.tsx to match the "Premium" feel
+// ── Custom animations ───────────────────────────────────────────
 const SUB_ANIMATIONS = `
   @keyframes sub-bubble-rise {
     0%   { transform: translateY(0) scale(1);    opacity: 0; }
@@ -145,7 +144,7 @@ const SUB_ANIMATIONS = `
   }
 `;
 
-// ── Bubbles for the Checkout Card ────────────────────────────────
+// ── Bubbles for the Checkout Card ───────────────────────────────
 const SUB_BUBBLES = [
   { left: "8%",  size: 10, delay: "0s",    dur: "4s",   color: "rgba(212,175,55,0.22)" },
   { left: "18%", size: 6,  delay: "0.7s",  dur: "3.2s", color: "rgba(34,197,94,0.18)"  },
@@ -157,7 +156,8 @@ const SUB_BUBBLES = [
   { left: "85%", size: 9,  delay: "1.0s",  dur: "3.9s", color: "rgba(168,132,255,0.14)"},
 ];
 
-function CheckoutBubbles() {
+function CheckoutBubbles({ isDay }: { isDay: boolean }) {
+  const bubbleColor = isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)";
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 24, pointerEvents: "none", zIndex: 0 }}>
       {SUB_BUBBLES.map((b, i) => (
@@ -170,8 +170,8 @@ function CheckoutBubbles() {
             width: b.size,
             height: b.size,
             borderRadius: "50%",
-            background: b.color,
-            boxShadow: `0 0 ${b.size * 1.5}px ${b.color}`,
+            background: isDay ? bubbleColor : b.color,
+            boxShadow: `0 0 ${b.size * 1.5}px ${isDay ? bubbleColor : b.color}`,
             animation: `sub-bubble-rise ${b.dur} ${b.delay} ease-in-out infinite, sub-bubble-sway ${parseFloat(b.dur) * 1.3}s ${b.delay} ease-in-out infinite`,
           }}
         />
@@ -180,6 +180,7 @@ function CheckoutBubbles() {
   );
 }
 
+// ── Headers and Hero ────────────────────────────────────────────
 function Header() {
   const navigate = useNavigate();
   const th = useTheme();
@@ -218,7 +219,7 @@ function Hero({ currentPlan }: { currentPlan: string }) {
     financial_free: "Financial Free",
   } as Record<string, string>)[currentPlan] ?? "Starter";
 
-  // Use theme gradient to match Home Hero
+  // Keeps the dark gradient hero even in light mode (matches Home Tab)
   const heroBg = th.heroGradient;
 
   return (
@@ -230,7 +231,7 @@ function Hero({ currentPlan }: { currentPlan: string }) {
       overflow: "hidden",
       boxShadow: th.heroGlow,
     }} className="flex flex-col items-center text-center">
-      <CheckoutBubbles />
+      <CheckoutBubbles isDay={th.mode === "day"} />
       <div style={{ position: "relative", zIndex: 1 }}>
         <Crown size={34} color="#D4AF37" />
         <h2 className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 26, fontWeight: 700, marginTop: 14, color: "#FFFFFF", lineHeight: 1.2 }}>
@@ -302,6 +303,7 @@ function Feature({ ok, text, accent, onDark }: { ok: boolean; text: string; acce
   );
 }
 
+// ── Plan Cards (Fully Themed for Light & Dark) ──────────────────
 function StarterCard({ currentPlan }: { currentPlan: string }) {
   const th = useTheme();
   const isDay = th.mode === "day";
@@ -316,12 +318,12 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
       <div className="flex items-center justify-between">
         <h3 className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 20, fontWeight: 700, color: titleColor }}>Starter</h3>
         {isCurrent && (
-          <span style={{ background: "rgba(212,175,55,0.12)", border: "0.5px solid #D4AF37", color: BRAND_GOLD, fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px", fontWeight: 700 }}>CURRENT PLAN</span>
+          <span style={{ background: "rgba(212,175,55,0.12)", border: "0.5px solid #D4AF37", color: isDay ? "#8B6914" : "#D4AF37", fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px", fontWeight: 700 }}>CURRENT PLAN</span>
         )}
       </div>
       <div className="flex items-baseline" style={{ marginTop: 12 }}>
         <span className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 32, fontWeight: 700, color: titleColor }}>Free</span>
-        <span style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", marginLeft: 8 }}>Forever</span>
+        <span style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#A0865A" : "#A0A0A0", marginLeft: 8 }}>Forever</span>
       </div>
       <div style={{ height: 1, background: isDay ? "rgba(139,105,20,0.20)" : "#1A1A1A", margin: "16px 0" }} />
 
@@ -395,45 +397,52 @@ function WealthBuilderCard({ billing, onSelect, currentPlan }: { billing: Billin
 }
 
 function FinancialFreeCard({ billing, onSelect, currentPlan }: { billing: Billing; onSelect: (price: number) => void; currentPlan: string }) {
+  const th = useTheme();
+  const isDay = th.mode === "day";
   const price = billing === "monthly" ? MONTHLY_PRICES.financial_free : ANNUAL_PRICES.financial_free;
   const accent = TIER_COLORS.financial_free;
   const isCurrent = currentPlan === "financial_free";
+
+  const cardBg = isDay ? "linear-gradient(150deg, #FFFDF5, #FFF8E0, #FFFFFF)" : "linear-gradient(150deg, #201C02, #111111, #0A0A00)";
+  const borderColor = isDay ? `${accent}99` : `${accent}`;
+  const textColor = isDay ? "#1A1400" : "#FFFFFF";
+  const subTextColor = isDay ? "#6B5A2A" : "#B0B0B0";
 
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: -14, zIndex: 2, position: "relative" }}>
         <div style={{ background: `linear-gradient(135deg, ${accent}, #A8860C)`, borderRadius: 999, padding: "5px 18px", fontFamily: "Inter", fontSize: 11, fontWeight: 800, color: "#000000", letterSpacing: 1, boxShadow: `0 4px 20px ${accent}66` }}>MOST POPULAR · BEST VALUE</div>
       </div>
-      <div style={{ background: "linear-gradient(150deg, #201C02, #111111, #0A0A00)", border: `2px solid ${accent}`, borderRadius: 22, padding: "28px 24px 24px", marginBottom: 16, position: "relative", boxShadow: `0 0 40px ${accent}30, 0 8px 32px rgba(0,0,0,0.7)` }}>
+      <div style={{ background: cardBg, border: `2px solid ${borderColor}`, borderRadius: 22, padding: "28px 24px 24px", marginBottom: 16, position: "relative", boxShadow: isDay ? `0 0 40px ${accent}18, 0 8px 32px rgba(0,0,0,0.05)` : `0 0 40px ${accent}30, 0 8px 32px rgba(0,0,0,0.7)` }}>
         <style>{`@keyframes ff-shimmer { 0% { transform: translateX(-130%) skewX(-12deg); } 100% { transform: translateX(230%) skewX(-12deg); } }`}</style>
         <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", borderRadius: 22 }}>
-          <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${accent}18, transparent)`, animation: "ff-shimmer 3.5s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${accent}${isDay ? "15" : "18"}, transparent)`, animation: "ff-shimmer 3.5s ease-in-out infinite" }} />
         </div>
         <div className="flex items-center justify-between">
-          <h3 className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 22, fontWeight: 700, color: "#FFFFFF" }}>Financial Free</h3>
+          <h3 className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 22, fontWeight: 700, color: textColor }}>Financial Free</h3>
           <Crown size={20} color={accent} />
         </div>
         <div className="flex items-baseline" style={{ marginTop: 14 }}>
           <span className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 34, fontWeight: 700, color: accent }}>KES {price.toLocaleString()}</span>
-          <span style={{ fontFamily: "Inter", fontSize: 13, color: "#B0B0B0", marginLeft: 6 }}>/{billing === "monthly" ? "month" : "year"}</span>
+          <span style={{ fontFamily: "Inter", fontSize: 13, color: subTextColor, marginLeft: 6 }}>/{billing === "monthly" ? "month" : "year"}</span>
         </div>
-        {billing === "annually" && <p style={{ fontFamily: "Inter", fontSize: 11, color: "#4ADE80", marginTop: 4, fontWeight: 700 }}>2 months FREE — saving KES {(MONTHLY_PRICES.financial_free * 2).toLocaleString()}</p>}
+        {billing === "annually" && <p style={{ fontFamily: "Inter", fontSize: 11, color: "#16A34A", marginTop: 4, fontWeight: 700 }}>2 months FREE — saving KES {(MONTHLY_PRICES.financial_free * 2).toLocaleString()}</p>}
         <div style={{ background: `${accent}18`, border: `1px solid ${accent}44`, borderRadius: 10, padding: "10px 14px", marginTop: 14 }}>
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#E8C96A", lineHeight: 1.6, fontWeight: 500 }}>Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — unlocks unlimited MILIKI AI, 10-year projections, AI email reports, and zero caps on goals or transactions.</p>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: isDay ? "#8B6914" : "#E8C96A", lineHeight: 1.6, fontWeight: 500 }}>Only KES {(MONTHLY_PRICES.financial_free - MONTHLY_PRICES.wealth_builder).toLocaleString()} more than Wealth Builder — unlocks unlimited MILIKI AI, 10-year projections, AI email reports, and zero caps on goals or transactions.</p>
         </div>
         <div style={{ height: 1, background: `${accent}35`, margin: "18px 0" }} />
-        <Feature ok text="Everything in Wealth Builder" accent={accent} onDark />
-        <Feature ok text="Unlimited active goals — no caps, ever" accent={accent} onDark />
-        <Feature ok text="Unlimited transactions — full financial clarity" accent={accent} onDark />
-        <Feature ok text="Wealth Projector — full 10-year horizon" accent={accent} onDark />
-        <Feature ok text="MILIKI AI — unlimited messages, always on" accent={accent} onDark />
-        <Feature ok text="MILIKI AI knows your plan, goals, budgets & wealth score" accent={accent} onDark />
-        <Feature ok text="MILIKI AI portfolio tracking & NSE scenario planning" accent={accent} onDark />
-        <Feature ok text="AI-powered email wealth reports (reports@vtecgroup.co.ke)" accent={accent} onDark />
-        <Feature ok text="Full Wealth Score breakdown + AI improvement roadmap" accent={accent} onDark />
-        <Feature ok text="Full monthly PDF report (all 5 sections)" accent={accent} onDark />
-        <Feature ok text="MILIKI AI proactive alerts — over-budget, low savings, goal drift" accent={accent} onDark />
-        <Feature ok text="MILIKI Rank: Financial Free (Elite)" accent={accent} onDark />
+        <Feature ok text="Everything in Wealth Builder" accent={accent} onDark={!isDay} />
+        <Feature ok text="Unlimited active goals — no caps, ever" accent={accent} onDark={!isDay} />
+        <Feature ok text="Unlimited transactions — full financial clarity" accent={accent} onDark={!isDay} />
+        <Feature ok text="Wealth Projector — full 10-year horizon" accent={accent} onDark={!isDay} />
+        <Feature ok text="MILIKI AI — unlimited messages, always on" accent={accent} onDark={!isDay} />
+        <Feature ok text="MILIKI AI knows your plan, goals, budgets & wealth score" accent={accent} onDark={!isDay} />
+        <Feature ok text="MILIKI AI portfolio tracking & NSE scenario planning" accent={accent} onDark={!isDay} />
+        <Feature ok text="AI-powered email wealth reports (reports@vtecgroup.co.ke)" accent={accent} onDark={!isDay} />
+        <Feature ok text="Full Wealth Score breakdown + AI improvement roadmap" accent={accent} onDark={!isDay} />
+        <Feature ok text="Full monthly PDF report (all 5 sections)" accent={accent} onDark={!isDay} />
+        <Feature ok text="MILIKI AI proactive alerts — over-budget, low savings, goal drift" accent={accent} onDark={!isDay} />
+        <Feature ok text="MILIKI Rank: Financial Free (Elite)" accent={accent} onDark={!isDay} />
 
         <button onClick={() => !isCurrent && onSelect(price)} disabled={isCurrent} style={{ width: "100%", height: 54, marginTop: 12, background: isCurrent ? `${accent}33` : `linear-gradient(135deg, ${accent}, #A8860C)`, color: isCurrent ? accent : "#000000", border: isCurrent ? `1px solid ${accent}` : "none", fontFamily: "Inter", fontSize: 15, fontWeight: 800, borderRadius: 14, cursor: isCurrent ? "default" : "pointer", letterSpacing: 0.3 }}>
           {isCurrent ? "Your Current Plan" : "Become Financial Free"}
@@ -484,8 +493,16 @@ function useCelebrationParticles(colors: string[], active: boolean) {
 export function CelebrationModal({ planKey, onDone }: { planKey: string | null; onDone: () => void }) {
   const meta = planKey ? TIER_META[planKey] : null;
   const { confetti, fireworks } = useCelebrationParticles(meta?.confettiColors ?? [], !!meta);
+  const th = useTheme();
+  const isDay = th.mode === "day";
+
   if (!meta) return null;
   const Icon = meta.icon;
+
+  const modalBg = isDay ? "linear-gradient(160deg, #FFFDF5, #FFF8E0)" : "linear-gradient(160deg, #1C1A00, #0A0A0A)";
+  const modalBorder = isDay ? `${meta.confettiColors[0]}99` : `${meta.confettiColors[0]}`;
+  const textColor = isDay ? "#1A1400" : "#FFFFFF";
+  const subColor = isDay ? "#6B5A2A" : "#B0B0B0";
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center px-5" style={{ background: "rgba(0,0,0,0.88)", backdropFilter: "blur(6px)" }}>
@@ -497,12 +514,12 @@ export function CelebrationModal({ planKey, onDone }: { planKey: string | null; 
         {confetti.map((c) => <span key={c.id} style={{ position: "absolute", top: 0, left: `${c.left}%`, width: c.size, height: c.size * 0.4, background: c.color, borderRadius: 2, opacity: 0, animation: `miliki-confetti-fall ${c.duration}s ease-in ${c.delay}s forwards`, transform: `rotate(${c.rotate}deg)` }} />)}
         {fireworks.map((f) => <span key={f.id} style={{ position: "absolute", left: `${f.left}%`, top: `${f.top}%`, width: 90, height: 90, borderRadius: "50%", background: `radial-gradient(circle, ${f.color}AA 0%, ${f.color}00 70%)`, opacity: 0, animation: `miliki-firework-burst 1.1s ease-out ${f.delay}s forwards` }} />)}
       </div>
-      <div style={{ position: "relative", width: "100%", maxWidth: 340, background: `linear-gradient(160deg, ${th.heroGradient}`, border: `1.5px solid ${meta.confettiColors[0]}`, borderRadius: 24, padding: "32px 24px 24px", boxShadow: `0 0 60px ${meta.confettiColors[0]}33`, animation: "sub-status-pop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards", overflow: "hidden", textAlign: "center" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: 340, background: modalBg, border: `1.5px solid ${modalBorder}`, borderRadius: 24, padding: "32px 24px 24px", boxShadow: `0 0 60px ${meta.confettiColors[0]}33`, animation: "sub-status-pop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards", overflow: "hidden", textAlign: "center" }}>
         <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}><div style={{ position: "absolute", top: 0, bottom: 0, width: "40%", background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent)", animation: "sub-shimmer 2.6s ease-in-out infinite" }} /></div>
         <div className="flex items-center justify-center" style={{ width: 64, height: 64, borderRadius: "50%", margin: "0 auto", background: `linear-gradient(135deg, ${meta.confettiColors[0]}, #0A0A0A)`, border: `1px solid ${meta.confettiColors[0]}` }}><Icon size={28} color="#FFFFFF" /></div>
         <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: meta.confettiColors[0], marginTop: 16 }}>STATUS UNLOCKED</p>
-        <h2 className="font-display text-white" style={{ fontFamily: "'Georgia', serif", fontSize: 24, fontWeight: 700, marginTop: 6, lineHeight: 1.25 }}>{meta.headline}</h2>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#B0B0B0", lineHeight: 1.6, marginTop: 10 }}>{meta.sub}</p>
+        <h2 className="font-display" style={{ fontFamily: "'Georgia', serif", fontSize: 24, fontWeight: 700, marginTop: 6, lineHeight: 1.25, color: textColor }}>{meta.headline}</h2>
+        <p style={{ fontFamily: "Inter", fontSize: 13, color: subColor, lineHeight: 1.6, marginTop: 10 }}>{meta.sub}</p>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 18, background: `${meta.confettiColors[0]}18`, border: `1px solid ${meta.confettiColors[0]}55`, color: meta.confettiColors[0], fontFamily: "Inter", fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "6px 14px", letterSpacing: 0.5 }}><PartyPopper size={13} /> {meta.statusLabel}</span>
         <button onClick={onDone} style={{ width: "100%", height: 50, marginTop: 24, background: `linear-gradient(135deg, ${meta.confettiColors[0]}, #8B6010)`, color: "#000000", border: "none", borderRadius: 12, fontFamily: "Inter", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Enter MILIKI as {meta.statusLabel.split(" ")[0]}</button>
       </div>
@@ -552,7 +569,7 @@ async function pollForPlanUpgrade(
   return () => { stopped = true; };
 }
 
-// ── PREMIUM CHECKOUT MODAL (Redesigned for max psychological impact) ──────
+// ── PREMIUM CHECKOUT MODAL (Fully themed Light & Dark) ─────────
 function PremiumCheckoutModal({
   plan,
   billing,
@@ -648,43 +665,60 @@ function PremiumCheckoutModal({
     }
   };
 
+  // THEME ADAPTIVE STYLES
+  const modalBg = isDay
+    ? "linear-gradient(145deg, #FFFDF5 0%, #FDF6E0 60%, #FFFFFF 100%)"
+    : "linear-gradient(145deg, #1C1A00 0%, #1A1200 40%, #0D0C00 100%)";
+  
+  const modalBorder = isDay ? "rgba(139,105,20,0.4)" : "rgba(212,175,55,0.4)";
+  
+  const modalShadow = isDay
+    ? "0 16px 40px -8px rgba(139,105,20,0.25), inset 0 1px 0 rgba(139,105,20,0.2)"
+    : "0 16px 40px -8px rgba(212,175,55,0.25), inset 0 1px 0 rgba(212,175,55,0.2)";
+
+  const titleColor = isDay ? "#1A1400" : "#FFFFFF";
+  const bodyColor = isDay ? "#6B5A2A" : "#A0A0A0";
+  const inputBg = isDay ? "#FFFFFF" : "#161616";
+  const inputBorder = isDay ? "rgba(139,105,20,0.2)" : "rgba(255,255,255,0.05)";
+  const buttonBg = isDay ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "linear-gradient(135deg, #D4AF37, #A8860C)"; // Gold stays golden
+  const goldAccent = isDay ? "#8B6914" : "#D4AF37";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md px-4">
       <style>{SUB_ANIMATIONS}</style>
       <div
         className="w-full max-w-[380px] rounded-2xl p-5 relative border shadow-2xl overflow-hidden flex flex-col"
         style={{ 
-          // Borrow heroGradient from theme for premium dark gold look (even in light mode)
-          background: isDay ? "linear-gradient(145deg, #2A2200 0%, #1E1800 50%, #141000 100%)" : "linear-gradient(145deg, #1C1A00 0%, #1A1200 40%, #0D0C00 100%)",
-          borderColor: "rgba(212,175,55,0.4)", 
-          boxShadow: `0 16px 40px -8px rgba(212,175,55,0.25), inset 0 1px 0 rgba(212,175,55,0.2)`,
+          background: modalBg,
+          borderColor: modalBorder,
+          boxShadow: modalShadow,
           animation: "sub-status-pop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards"
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <CheckoutBubbles />
+        <CheckoutBubbles isDay={isDay} />
 
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer z-20" style={{ background: "none", border: "none" }}>
+        <button onClick={onClose} className="absolute top-4 right-4 cursor-pointer z-20" style={{ background: "none", border: "none", color: bodyColor }}>
           <X size={18} />
         </button>
 
         <div className="flex items-center justify-between mb-4 pr-6" style={{ position: "relative", zIndex: 1 }}>
-          <span className="text-xs font-bold tracking-wider text-gray-400 uppercase">Secure Checkout</span>
-          <span className="text-[10px] text-amber-400 font-bold tracking-widest" style={{ color: "#D4AF37" }}>secures your data</span>
+          <span className="text-xs font-bold tracking-wider uppercase" style={{ color: bodyColor }}>Secure Checkout</span>
+          <span className="text-[10px] font-bold tracking-widest" style={{ color: goldAccent }}>secures your data</span>
         </div>
 
-        <div className="rounded-xl p-3.5 mb-5 border flex items-center justify-between relative" style={{ zIndex: 1, background: "rgba(255,255,255,0.04)", borderColor: "rgba(212,175,55,0.2)" }}>
+        <div className="rounded-xl p-3.5 mb-5 border flex items-center justify-between relative" style={{ zIndex: 1, background: isDay ? "rgba(212,175,55,0.06)" : "rgba(255,255,255,0.04)", borderColor: isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)" }}>
           <div>
-            <h4 className="text-white text-base font-bold" style={{ fontFamily: "'Georgia', serif" }}>{plan.name}</h4>
-            <p className="text-[11px] text-gray-400">Billed {billing === "monthly" ? "monthly" : "annually"}</p>
+            <h4 className="text-base font-bold" style={{ fontFamily: "'Georgia', serif", color: titleColor }}>{plan.name}</h4>
+            <p className="text-[11px]" style={{ color: bodyColor }}>Billed {billing === "monthly" ? "monthly" : "annually"}</p>
           </div>
-          <span className="text-xl font-extrabold" style={{ fontFamily: "'Georgia', serif", color: "#D4AF37" }}>KES {plan.price.toLocaleString()}</span>
+          <span className="text-xl font-extrabold" style={{ fontFamily: "'Georgia', serif", color: goldAccent }}>KES {plan.price.toLocaleString()}</span>
         </div>
 
         {/* Premium Trust Banner */}
         <div className="flex flex-col gap-2 mb-5 relative" style={{ zIndex: 1 }}>
-          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest px-1" style={{ color: "rgba(212,175,55,0.6)" }}>Secured payment rail</span>
-          <div className="flex items-center gap-3 p-3 rounded-xl border" style={{ background: "rgba(255,255,255,0.02)", borderColor: "rgba(212,175,55,0.15)" }}>
+          <span className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: bodyColor }}>Secured payment rail</span>
+          <div className="flex items-center gap-3 p-3 rounded-xl border" style={{ background: isDay ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.02)", borderColor: isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)" }}>
             {/* Safaricom */}
             <div className="w-9 h-9 rounded-full overflow-hidden bg-white flex-shrink-0">
                <img src="/safaricom-logo.jpg" alt="Safaricom" className="w-full h-full object-cover" />
@@ -694,14 +728,14 @@ function PremiumCheckoutModal({
                <img src="/mpesa-logo.jpg" alt="M-Pesa" className="w-full h-full object-cover" />
             </div>
             {/* Divider */}
-            <div className="h-5 w-[1px] bg-white/10 mx-0.5"></div>
+            <div className="h-5 w-[1px] mx-0.5" style={{ background: isDay ? "rgba(0,0,0,0.1)" : "rgba(255,255,255,0.1)" }}></div>
             {/* SmartPay Pesa */}
             <div className="w-9 h-9 rounded-xl overflow-hidden bg-[#5E42F5] flex-shrink-0 flex items-center justify-center">
                <img src="/smartpay-logo.jpg" alt="SmartPay Pesa" className="w-full h-full object-cover" />
             </div>
             <div className="flex flex-col ml-1">
-              <span className="text-xs font-bold text-white leading-tight">SmartPay</span>
-              <span className="text-[9px] tracking-wider uppercase font-bold" style={{ color: "#D4AF37" }}>Gateway</span>
+              <span className="text-xs font-bold leading-tight" style={{ color: titleColor }}>SmartPay</span>
+              <span className="text-[9px] tracking-wider uppercase font-bold" style={{ color: goldAccent }}>Gateway</span>
             </div>
           </div>
         </div>
@@ -709,15 +743,16 @@ function PremiumCheckoutModal({
         {!stkSent ? (
           <div className="flex flex-col gap-2.5 my-1 relative" style={{ zIndex: 1 }}>
             <div>
-              <label className="text-[11px] text-gray-400 block mb-1">M-Pesa Phone Number</label>
+              <label className="text-[11px] block mb-1" style={{ color: bodyColor }}>M-Pesa Phone Number</label>
               <div className="flex items-center rounded-xl overflow-hidden">
-                <div className="h-12 px-3.5 flex items-center justify-center bg-[#161616] border-r-0 border border-white/5 text-gray-400 font-bold text-xs">+254</div>
+                <div className="h-12 px-3.5 flex items-center justify-center text-gray-400 font-bold text-xs border border-r-0" style={{ background: inputBg, borderColor: inputBorder }}>+254</div>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="712345678"
-                  className="w-full h-12 bg-[#161616] border border-white/5 rounded-r-xl px-3.5 text-white text-sm font-mono focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition-all"
+                  className="w-full h-12 border px-3.5 text-sm font-mono focus:outline-none focus:ring-1 transition-all"
+                  style={{ background: inputBg, borderColor: inputBorder, color: titleColor, focusBorderColor: goldAccent }}
                 />
               </div>
             </div>
@@ -725,7 +760,7 @@ function PremiumCheckoutModal({
               onClick={handlePay}
               disabled={isProcessing}
               className="w-full text-black font-extrabold py-3.5 rounded-xl mt-1 flex items-center justify-center gap-2 transition-all"
-              style={{ background: isProcessing ? "rgba(212,175,55,0.5)" : "linear-gradient(135deg, #D4AF37, #A8860C)", cursor: isProcessing ? "not-allowed" : "pointer", border: "none", boxShadow: isProcessing ? "none" : "0 4px 20px rgba(212,175,55,0.4)", animation: isProcessing ? "none" : "sub-glow-pulse 3s ease-in-out infinite" }}
+              style={{ background: isProcessing ? "rgba(212,175,55,0.5)" : buttonBg, cursor: isProcessing ? "not-allowed" : "pointer", border: "none", boxShadow: isProcessing ? "none" : "0 4px 20px rgba(212,175,55,0.4)", animation: isProcessing ? "none" : "sub-glow-pulse 3s ease-in-out infinite" }}
             >
               {isProcessing
                 ? <><Loader2 size={16} className="animate-spin" /> Processing...</>
@@ -734,24 +769,24 @@ function PremiumCheckoutModal({
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-3 py-5 my-1 relative" style={{ zIndex: 1 }}>
-            <Loader2 size={28} color="#D4AF37" className="animate-spin" style={{ animation: "sub-glow-pulse 3s ease-in-out infinite" }} />
-            <p className="text-sm font-bold text-white text-center">Waiting for your M-Pesa PIN…</p>
-            <p className="text-[11px] text-gray-400 text-center leading-relaxed">
+            <Loader2 size={28} color={goldAccent} className="animate-spin" style={{ animation: "sub-glow-pulse 3s ease-in-out infinite" }} />
+            <p className="text-sm font-bold text-center" style={{ color: titleColor }}>Waiting for your M-Pesa PIN…</p>
+            <p className="text-[11px] text-center leading-relaxed" style={{ color: bodyColor }}>
               Check your phone and enter your PIN.<br />Your plan upgrades the moment payment clears.
             </p>
             <button
               onClick={() => setStkSent(false)}
-              className="text-[11px] text-gray-500 underline mt-1"
-              style={{ background: "none", border: "none", cursor: "pointer" }}
+              className="text-[11px] underline mt-1"
+              style={{ background: "none", border: "none", cursor: "pointer", color: bodyColor }}
             >
               Didn't receive it? Try again
             </button>
           </div>
         )}
 
-        <div className="mt-5 p-3 rounded-xl flex items-start gap-2.5 relative" style={{ zIndex: 1, background: "rgba(212,175,55,0.05)", border: "1px solid rgba(212,175,55,0.2)" }}>
-          <AlertCircle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
-          <p className="text-[11px] text-gray-300 leading-relaxed">
+        <div className="mt-5 p-3 rounded-xl flex items-start gap-2.5 relative" style={{ zIndex: 1, background: isDay ? "rgba(212,175,55,0.08)" : "rgba(212,175,55,0.05)", border: `1px solid ${isDay ? "rgba(139,105,20,0.2)" : "rgba(212,175,55,0.2)"}` }}>
+          <AlertCircle size={15} className="flex-shrink-0 mt-0.5" style={{ color: goldAccent }} />
+          <p className="text-[11px] leading-relaxed" style={{ color: bodyColor }}>
             You'll receive an M-Pesa STK Push prompt on your phone. Enter your PIN to confirm the upgrade instantly.
           </p>
         </div>
