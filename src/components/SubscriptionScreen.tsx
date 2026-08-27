@@ -528,24 +528,25 @@ function PremiumCheckoutModal({
 
     try {
       // ── Get the user's JWT for the Edge Function ─────────────
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !session?.access_token) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session) {
         notify.warning("Session expired. Please sign in again.");
         setIsProcessing(false);
         return;
       }
 
-      // Use standard fetch to bypass strict invoke() CORS policies
+      // ── ROBUST FETCH: Bypasses invoke() crashes caused by clock desync ─────────────
       const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mpesa-stk`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${session.access_token}`,
-          "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY
+          "Authorization": `Bearer ${sessionData.session.access_token}`,
+          "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY // Required by Supabase gateway
         },
         body: JSON.stringify({ phone: cleanedPhone, amount: plan.price, planKey }),
       });
 
+      // Safely parse the response (even if Supabase returns a 401 clock error)
       let data;
       try {
         data = await res.json();
@@ -554,7 +555,8 @@ function PremiumCheckoutModal({
       }
 
       if (!res.ok || !data?.success) {
-        notify.warning(data?.message || "Could not initiate payment. Please try again.");
+        // If the clock is desynced, this will gracefully catch it instead of crashing!
+        notify.warning(data?.message || data?.error || "Could not initiate payment. Please try again.");
         setIsProcessing(false);
         return;
       }
