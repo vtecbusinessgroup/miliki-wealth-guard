@@ -12,6 +12,7 @@ import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
 
 type Billing = "monthly" | "annually";
+type PaymentMethod = "mpesa" | "airtel" | "visa" | "bank" | "binance";
 
 // ── Brand gold ──────────────────────────────────────────────────
 export const BRAND_GOLD = "#D4AF37";
@@ -491,12 +492,11 @@ function PremiumCheckoutModal({
   onClose: () => void;
   onUpgradeConfirmed: (planKey: string) => void;
 }) {
-  const [phone, setPhone]               = useState("");
+  const [phone, setPhone]             = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [stkSent, setStkSent]           = useState(false);
-  const stopPollRef                     = useRef<(() => void) | null>(null);
+  const [stkSent, setStkSent]         = useState(false);
+  const stopPollRef                   = useRef<(() => void) | null>(null);
 
-  // Clean up polling if modal closes
   useEffect(() => {
     return () => { stopPollRef.current?.(); };
   }, []);
@@ -578,7 +578,7 @@ function PremiumCheckoutModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md px-4">
       <div
         className="w-full max-w-[380px] bg-[#111111] rounded-2xl p-5 relative border shadow-2xl overflow-hidden flex flex-col"
-        style={{ borderColor: "rgba(82,183,67,0.3)", boxShadow: `0 16px 40px -8px rgba(82,183,67,0.15)` }}
+        style={{ borderColor: "rgba(212,175,55,0.2)", boxShadow: `0 16px 40px -8px rgba(212,175,55,0.15)` }}
         onClick={(e) => e.stopPropagation()}
       >
         <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-white cursor-pointer z-20" style={{ background: "none", border: "none" }}>
@@ -598,9 +598,29 @@ function PremiumCheckoutModal({
           <span className="font-display text-xl font-extrabold text-[#D4AF37]">KES {plan.price.toLocaleString()}</span>
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-2 rounded-xl mb-4 border" style={{ background: "rgba(82,183,67,0.1)", borderColor: "rgba(82,183,67,0.3)" }}>
-          <span className="font-black italic px-1.5 py-0.5 rounded text-[10px] tracking-tight text-black" style={{ background: "#52B743" }}>M-PESA</span>
-          <span className="text-xs font-bold truncate text-[#52B743]">Safaricom STK Express</span>
+        {/* Premium Trust Banner */}
+        <div className="flex flex-col gap-2 mb-5">
+          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest px-1">Secured payment rail</span>
+          <div className="flex items-center gap-3 p-3 rounded-xl border" style={{ background: "rgba(255,255,255,0.02)", borderColor: "rgba(212,175,55,0.15)" }}>
+            {/* Safaricom */}
+            <div className="w-9 h-9 rounded-full overflow-hidden bg-white flex-shrink-0">
+               <img src="/safaricom-logo.jpg" alt="Safaricom" className="w-full h-full object-cover" />
+            </div>
+            {/* M-Pesa */}
+            <div className="w-9 h-9 rounded-full overflow-hidden bg-white flex-shrink-0">
+               <img src="/mpesa-logo.jpg" alt="M-Pesa" className="w-full h-full object-cover" />
+            </div>
+            {/* Divider */}
+            <div className="h-5 w-[1px] bg-white/10 mx-0.5"></div>
+            {/* SmartPay Pesa */}
+            <div className="w-9 h-9 rounded-xl overflow-hidden bg-[#5E42F5] flex-shrink-0 flex items-center justify-center">
+               <img src="/smartpay-logo.jpg" alt="SmartPay Pesa" className="w-full h-full object-cover" />
+            </div>
+            <div className="flex flex-col ml-1">
+              <span className="text-xs font-bold text-white leading-tight">SmartPay</span>
+              <span className="text-[9px] text-[#D4AF37] tracking-wider uppercase font-bold">Gateway</span>
+            </div>
+          </div>
         </div>
 
         {!stkSent ? (
