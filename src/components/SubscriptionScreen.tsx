@@ -14,9 +14,6 @@ import { useTheme } from "@/hooks/useTheme";
 type Billing = "monthly" | "annually";
 type PaymentMethod = "mpesa" | "airtel" | "visa" | "bank" | "binance";
 
-// ── Supabase project ref ────────────────────────────────────────
-const SUPABASE_FUNCTIONS_URL = "https://bqeffpcdryvdurfzkjyu.supabase.co/functions/v1";
-
 // ── Brand gold ──────────────────────────────────────────────────
 export const BRAND_GOLD = "#D4AF37";
 
@@ -530,36 +527,40 @@ function PremiumCheckoutModal({
     setIsProcessing(true);
 
     try {
-      // ── Get the user's session ─────────────
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !sessionData.session) {
+      // ── Get the user's JWT for the Edge Function ─────────────
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
         notify.warning("Session expired. Please sign in again.");
         setIsProcessing(false);
         return;
       }
 
-      // ── Securely invoke the Edge Function using Supabase Client ─────────────
-      const { data, error } = await supabase.functions.invoke('mpesa-stk', {
-        body: { phone: cleanedPhone, amount: plan.price, planKey }
+      // Use standard fetch to bypass strict invoke() CORS policies
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mpesa-stk`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
+          "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY
+        },
+        body: JSON.stringify({ phone: cleanedPhone, amount: plan.price, planKey }),
       });
 
-      // If the Edge Function threw an error or crashed
-      if (error) {
-        console.error("Edge Function Error:", error);
-        notify.warning("Could not connect to payment gateway. Please try again.");
-        setIsProcessing(false);
-        return;
+      let data;
+      try {
+        data = await res.json();
+      } catch (e) {
+        throw new Error("Invalid response from payment gateway. Please try again.");
       }
 
-      // If SmartPay rejected the payment (e.g., invalid number, balance issues)
-      if (!data?.success) {
+      if (!res.ok || !data?.success) {
         notify.warning(data?.message || "Could not initiate payment. Please try again.");
         setIsProcessing(false);
         return;
       }
 
       // ── STK push sent successfully — start polling ─────────────────────────
-      notify.success("STK Push sent! Check your phone and enter your M-Pesa PIN.");
+      notify.success("STK Push sent! Enter your M-Pesa PIN to confirm.");
       setStkSent(true);
       setIsProcessing(false);
 
@@ -572,12 +573,12 @@ function PremiumCheckoutModal({
           // Timed out — payment may still come through via webhook later
           notify.info("Payment pending. Your plan will upgrade automatically once confirmed.");
           setStkSent(false);
-        }
+        },
       );
       stopPollRef.current = stopPoll;
 
     } catch (err: any) {
-      console.error("Catch Block Error:", err);
+      console.error("Payment Error:", err);
       notify.warning("Network error. Please check your connection and try again.");
       setIsProcessing(false);
     }
