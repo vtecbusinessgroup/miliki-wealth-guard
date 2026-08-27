@@ -152,7 +152,7 @@ const T = {
     language:    'Lugha ya Jibu',
     english:     'Kiingereza',
     kiswahili:   'Kiswahili',
-    powered:     'Inayoendeshwa na VTEC Intelligence',
+    powered:     'Inayoendeshwa na VTEC Akili',
     needHuman:   'Unahitaji binadamu?',
     emailBtn:    'Tuma Barua Pepe →',
     emailNote:   (e: string) => `Inafungua iliyojazwa kutoka ${e}`,
@@ -169,17 +169,21 @@ const T = {
 
 // ── CSS ───────────────────────────────────────────────────────────────────
 function buildCSS(isDay: boolean) {
-  // Feed background & overlay — day is lighter but background photo still shows
-  const feedBg      = isDay ? "url('/miliki-day-bg.jpg')"  : "url('/miliki-night-bg.jpg')"
-  const overlayA    = isDay ? 'rgba(240,230,206,.68)'      : 'rgba(6,4,0,.82)'
-  const overlayB    = isDay ? 'rgba(232,217,184,.60)'      : 'rgba(10,7,2,.76)'
-  const overlayC    = isDay ? 'rgba(220,204,168,.72)'      : 'rgba(12,9,4,.84)'
-  // Gold scan line
-  const scanClr     = isDay ? 'rgba(122,90,10,'            : 'rgba(212,175,55,'
-  // Ambient orbs
-  const orb1Bg      = isDay ? 'rgba(122,90,10,.13)'        : 'rgba(212,175,55,.14)'
-  const orb2Bg      = isDay ? 'rgba(16,185,129,.07)'       : 'rgba(16,185,129,.09)'
-  const orb3Bg      = isDay ? 'rgba(122,90,10,.10)'        : 'rgba(212,175,55,.10)'
+  // Feed background — solid premium gradients (no image dependency)
+  const feedGradient = isDay
+    ? 'linear-gradient(160deg,#E8D5A8 0%,#D4BC84 30%,#C8A85E 60%,#B8944A 100%)'
+    : 'linear-gradient(160deg,#0A0804 0%,#12100A 25%,#0E0C06 55%,#080600 100%)'
+  const feedRadial = isDay
+    ? 'radial-gradient(ellipse 80% 60% at 20% 20%,rgba(212,175,55,.18) 0%,transparent 60%), radial-gradient(ellipse 60% 80% at 80% 70%,rgba(16,185,129,.10) 0%,transparent 60%), radial-gradient(ellipse 50% 40% at 50% 100%,rgba(122,90,10,.22) 0%,transparent 70%)'
+    : 'radial-gradient(ellipse 80% 60% at 20% 20%,rgba(212,175,55,.12) 0%,transparent 60%), radial-gradient(ellipse 60% 80% at 80% 70%,rgba(16,185,129,.08) 0%,transparent 60%), radial-gradient(ellipse 50% 40% at 50% 100%,rgba(212,175,55,.16) 0%,transparent 70%)'
+  const orbColor1   = isDay ? 'rgba(212,175,55,.12)' : 'rgba(212,175,55,.10)'
+  const orbShadow1  = isDay ? 'rgba(212,175,55,.14)' : 'rgba(212,175,55,.12)'
+  const orbColor2   = isDay ? 'rgba(16,185,129,.08)'  : 'rgba(16,185,129,.07)'
+  const orbShadow2  = isDay ? 'rgba(16,185,129,.09)'  : 'rgba(16,185,129,.08)'
+  const orbColor3   = 'rgba(212,175,55,.09)'
+  const orbShadow3  = 'rgba(212,175,55,.10)'
+  const particleBg  = isDay ? 'rgba(122,90,10,.55)'  : 'rgba(212,175,55,.55)'
+  const particleGlw = isDay ? 'rgba(122,90,10,.30)'  : 'rgba(212,175,55,.30)'
   // Scroll
   const scrollThumb = isDay ? 'rgba(122,90,10,.35)'        : 'rgba(212,175,55,.22)'
   // Context bar
@@ -279,6 +283,32 @@ function buildCSS(isDay: boolean) {
   70% {transform:translateY(-2px) scale(1.01)}
   100%{opacity:1;transform:translateY(0) scale(1)}
 }
+@keyframes mk-particle-drift {
+  0%  {transform:translateY(0)   translateX(0)   ;opacity:0}
+  10% {opacity:.7}
+  90% {opacity:.5}
+  100%{transform:translateY(-120px) translateX(20px) ;opacity:0}
+}
+@keyframes mk-particle-drift-2 {
+  0%  {transform:translateY(0)   translateX(0)   ;opacity:0}
+  10% {opacity:.5}
+  90% {opacity:.3}
+  100%{transform:translateY(-100px) translateX(-28px);opacity:0}
+}
+@keyframes mk-orb-float-1 {
+  0%,100%{transform:translate(0,0)}
+  33%    {transform:translate(18px,-28px)}
+  66%    {transform:translate(-14px,16px)}
+}
+@keyframes mk-orb-float-2 {
+  0%,100%{transform:translate(0,0)}
+  40%    {transform:translate(-22px,14px)}
+  75%    {transform:translate(16px,-18px)}
+}
+@keyframes mk-orb-float-3 {
+  0%,100%{transform:translate(0,0)}
+  50%    {transform:translate(12px,22px)}
+}
 @keyframes mk-typing-dot {
   0%,60%,100%{transform:translateY(0);opacity:.3}
   30%         {transform:translateY(-5px);opacity:1}
@@ -351,37 +381,48 @@ function buildCSS(isDay: boolean) {
   animation:mk-shimmer 3s linear infinite;
 }
 
-/* ─── Feed background ─── */
 .mk-feed-wrap{
   position:relative;flex:1;min-height:0;overflow:hidden;
-  background-image:${feedBg};
-  background-size:cover;
-  background-position:center center;
-  background-repeat:no-repeat;
+  background:${feedGradient};
 }
 .mk-feed-wrap::before{
-  content:'';position:absolute;inset:0;
-  background:linear-gradient(180deg,${overlayA} 0%,${overlayB} 45%,${overlayC} 100%);
-  pointer-events:none;z-index:0;
-}
-.mk-feed-wrap::after{
-  content:'';position:absolute;left:0;right:0;height:1px;
-  background:linear-gradient(90deg,transparent 0%,${scanClr}.28) 30%,${scanClr}.46) 50%,${scanClr}.28) 70%,transparent 100%);
-  animation:mk-scan 12s linear infinite;
-  pointer-events:none;z-index:1;
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:${feedRadial};
 }
 
-/* Ambient orbs */
-.mk-orb{position:absolute;border-radius:50%;filter:blur(48px);pointer-events:none;z-index:0}
-.mk-orb-1{width:200px;height:200px;top:3%;left:-60px;
-  background:radial-gradient(circle,${orb1Bg} 0%,transparent 70%);
-  animation:mk-orb-1 14s ease-in-out infinite}
-.mk-orb-2{width:240px;height:240px;top:48%;right:-70px;
-  background:radial-gradient(circle,${orb2Bg} 0%,transparent 70%);
-  animation:mk-orb-2 17s ease-in-out infinite}
-.mk-orb-3{width:140px;height:140px;bottom:8%;left:18%;
-  background:radial-gradient(circle,${orb3Bg} 0%,transparent 70%);
-  animation:mk-orb-3 12s ease-in-out infinite}
+/* Floating orb glows — box-shadow only, no filter:blur (Android safe) */
+.mk-orb{position:absolute;border-radius:50%;pointer-events:none;z-index:0}
+.mk-orb-1{
+  width:180px;height:180px;top:5%;left:-50px;
+  background:${orbColor1};
+  box-shadow:0 0 80px 40px ${orbShadow1};
+  animation:mk-orb-float-1 16s ease-in-out infinite;
+}
+.mk-orb-2{
+  width:220px;height:220px;top:45%;right:-60px;
+  background:${orbColor2};
+  box-shadow:0 0 90px 40px ${orbShadow2};
+  animation:mk-orb-float-2 19s ease-in-out infinite;
+}
+.mk-orb-3{
+  width:130px;height:130px;bottom:10%;left:20%;
+  background:${orbColor3};
+  box-shadow:0 0 60px 30px ${orbShadow3};
+  animation:mk-orb-float-3 13s ease-in-out infinite;
+}
+
+/* Gold particle dots */
+.mk-particle{
+  position:absolute;border-radius:50%;pointer-events:none;z-index:1;
+  width:3px;height:3px;
+  background:${particleBg};
+  box-shadow:0 0 6px 2px ${particleGlw};
+}
+.mk-particle-1{bottom:15%;left:25%;animation:mk-particle-drift  8s ease-in-out          infinite}
+.mk-particle-2{bottom:30%;left:60%;animation:mk-particle-drift 11s ease-in-out 1.5s     infinite}
+.mk-particle-3{bottom:20%;left:80%;animation:mk-particle-drift-2 9s ease-in-out 3s      infinite}
+.mk-particle-4{bottom:40%;left:10%;animation:mk-particle-drift-2 13s ease-in-out 0.8s   infinite}
+.mk-particle-5{bottom:10%;left:45%;animation:mk-particle-drift 10s ease-in-out 4s       infinite}
 
 .mk-feed-scroll{position:relative;z-index:2;height:100%;overflow-y:auto}
 
@@ -538,6 +579,7 @@ export function SupportChatButton() {
   const [menuOpen,     setMenuOpen]     = useState(false)
   const [language,     setLanguage]     = useState<Language>('en')
   const [chatStart,    setChatStart]    = useState<Date>(new Date())
+  const [now,          setNow]          = useState<Date>(new Date())
   const [liveCtx,      setLiveCtx]      = useState<LiveContext|null>(null)
   const [ctxState,     setCtxState]     = useState<'idle'|'loading'|'ready'>('idle')
 
@@ -720,6 +762,14 @@ export function SupportChatButton() {
   },[open,fetchLiveContext])
 
   // column-reverse layout makes newest messages visible at bottom without JS scroll
+
+  // ── Live clock — updates every 30 s while panel is open ──────────────
+  useEffect(()=>{
+    if(!open) return
+    setNow(new Date())
+    const id = setInterval(()=>setNow(new Date()), 30_000)
+    return ()=>clearInterval(id)
+  },[open])
 
   useEffect(()=>{
     if(open&&!initialising) setTimeout(()=>inputRef.current?.focus(),140)
@@ -1052,6 +1102,16 @@ export function SupportChatButton() {
 
             {/* ─── FEED ─── */}
             <div className="mk-feed-wrap">
+              {/* Animated orb glows */}
+              <div className="mk-orb mk-orb-1"/>
+              <div className="mk-orb mk-orb-2"/>
+              <div className="mk-orb mk-orb-3"/>
+              {/* Rising gold particle dots */}
+              <div className="mk-particle mk-particle-1"/>
+              <div className="mk-particle mk-particle-2"/>
+              <div className="mk-particle mk-particle-3"/>
+              <div className="mk-particle mk-particle-4"/>
+              <div className="mk-particle mk-particle-5"/>
 
               {/* column-reverse: newest message always visible at bottom without JS scroll */}
               <div className="mk-feed-scroll mk-scroll"
@@ -1210,14 +1270,14 @@ export function SupportChatButton() {
                   </div>
                 )}
 
-                {/* Timestamp — at bottom of reversed column = visually top */}
+                {/* Timestamp — live clock, updates every 30 s */}
                 {!initialising&&(
                   <div style={{display:'flex',alignItems:'center',gap:5,
                     justifyContent:'center',padding:'2px 0 8px',flexShrink:0}}>
                     <Clock size={11} color={C.muted}/>
                     <span style={{fontFamily:'Inter,sans-serif',fontSize:11,
                       color:C.muted,letterSpacing:'.025em'}}>
-                      {fmt(chatStart,language)}
+                      {fmt(now,language)}
                     </span>
                   </div>
                 )}
