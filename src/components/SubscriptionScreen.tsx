@@ -1058,3 +1058,4 @@ export function SubscriptionScreen() {
     </div>
   );
 }
+
