@@ -140,8 +140,6 @@ const EXPENSE_CATS = [
 ];
 
 // ── ToolHeader — module-level to avoid SSR nested-component issues ──
-// Defining components inside a render function causes React to treat them
-// as new component types on every render, breaking SSR reconciliation.
 function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", isDay, textMuted }: {
   title: string; subtitle: string; onBack: () => void;
   accentColor?: string; isDay: boolean; textMuted: string;
@@ -168,8 +166,10 @@ export function ProjectorScreen() {
   useRequireAuth();
   const theme = useTheme();
   const isDay = theme.mode === "day";
-  const { data: transactions = [] } = useTransactions(200);
-  const { data: goals = [] } = useGoals();
+
+  // ── Modified Hooks: Pulling isLoading to manage skeletons ────────
+  const { data: transactions = [], isLoading: isTxLoading } = useTransactions(200);
+  const { data: goals = [], isLoading: isGoalsLoading } = useGoals();
   const [activeTool, setActiveTool] = useState<Tool>("landing");
 
   // ── Subscription gating ───────────────────────────────────────
@@ -300,16 +300,13 @@ export function ProjectorScreen() {
 
   const goBack = () => setActiveTool("landing");
 
-  // Theme-aware surface
-  const surface = {
-    background: isDay ? "#FFFFFF" : "#111111",
-    border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)"}`,
-  };
+  // Shimmer generator helper for tool insights
+  const getInsightLoader = (color: string) => <span style={{ display: "inline-block", width: 120, height: 10, borderRadius: 3, background: `${color}33`, animation: "mg-pulse-glow 1.5s ease-in-out infinite", verticalAlign: "middle" }} />;
 
   const TOOLS = [
-    { key: "analyzer" as Tool, icon: TrendingUp, label: "Savings Analyzer", desc: "See your savings rate vs the 20% rule and close the gap.", color: "#22C55E", bg: "rgba(34,197,94,0.08)", border: "rgba(34,197,94,0.2)", insight: monthIncome > 0 ? `Your savings rate is ${savingsRate}% this month` : "Add income to see your savings rate", insightColor: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
-    { key: "whatif" as Tool, icon: Scissors, label: "What-If Modeler", desc: "Cut one expense. See how much wealth it creates over time.", color: "#D4AF37", bg: "rgba(212,175,55,0.08)", border: "rgba(212,175,55,0.2)", insight: maxYears < 5 ? "Unlock 5 & 10-year simulations with Wealth Builder+" : currentCatSpend > 0 ? `You spent ${fmt(currentCatSpend)} on ${whatifCat} this month` : "Model spending cuts to grow wealth faster", insightColor: maxYears < 5 ? "#F59E0B" : "#D4AF37" },
-    { key: "goalpath" as Tool, icon: Target, label: "Goal Path Calculator", desc: "Pick a goal. Get the exact monthly savings plan to hit it on time.", color: "#A884FF", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.2)", insight: goals.length > 0 ? `You have ${goals.filter((g) => g.status === "active").length} active goal${goals.filter((g) => g.status === "active").length !== 1 ? "s" : ""}` : "Create a goal to plan your path", insightColor: "#A884FF" },
+    { key: "analyzer" as Tool, icon: TrendingUp, label: "Savings Analyzer", desc: "See your savings rate vs the 20% rule and close the gap.", color: "#22C55E", bg: "rgba(34,197,94,0.08)", border: "rgba(34,197,94,0.2)", insight: isTxLoading ? getInsightLoader("#22C55E") : monthIncome > 0 ? `Your savings rate is ${savingsRate}% this month` : "Add income to see your savings rate", insightColor: savingsRate >= 20 ? "#22C55E" : "#F59E0B" },
+    { key: "whatif" as Tool, icon: Scissors, label: "What-If Modeler", desc: "Cut one expense. See how much wealth it creates over time.", color: "#D4AF37", bg: "rgba(212,175,55,0.08)", border: "rgba(212,175,55,0.2)", insight: isTxLoading ? getInsightLoader("#D4AF37") : maxYears < 5 ? "Unlock 5 & 10-year simulations with Wealth Builder+" : currentCatSpend > 0 ? `You spent ${fmt(currentCatSpend)} on ${whatifCat} this month` : "Model spending cuts to grow wealth faster", insightColor: maxYears < 5 ? "#F59E0B" : "#D4AF37" },
+    { key: "goalpath" as Tool, icon: Target, label: "Goal Path Calculator", desc: "Pick a goal. Get the exact monthly savings plan to hit it on time.", color: "#A884FF", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.2)", insight: isGoalsLoading ? getInsightLoader("#A884FF") : goals.length > 0 ? `You have ${goals.filter((g) => g.status === "active").length} active goal${goals.filter((g) => g.status === "active").length !== 1 ? "s" : ""}` : "Create a goal to plan your path", insightColor: "#A884FF" },
     { key: "debt" as Tool, icon: CreditCard, label: "Debt Payoff Planner", desc: "Enter your debt. See the fastest, cheapest way to clear it.", color: "#EF4444", bg: "rgba(239,68,68,0.08)", border: "rgba(239,68,68,0.2)", insight: "M-Shwari, Fuliza, bank loans, credit cards", insightColor: "#EF4444" },
     { key: "compound" as Tool, icon: Calculator, label: "Compound Calculator", desc: "Set your monthly savings and see how wealth compounds over years.", color: "#F59E0B", bg: "rgba(245,158,11,0.08)", border: "rgba(245,158,11,0.2)", insight: "KES 5,000/month at 12% = KES 408,000 in 5 years", insightColor: "#F59E0B" },
   ];
@@ -368,25 +365,37 @@ export function ProjectorScreen() {
               {/* SAVINGS RATE */}
               <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #22C55E" }}>
                 <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Savings Rate</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B", lineHeight: 1.2 }}>
-                  {monthIncome > 0 ? `${savingsRate}%` : "—"}
-                </p>
+                {isTxLoading ? (
+                   <div style={{ width: 40, height: 16, borderRadius: 4, background: "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+                ) : (
+                   <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B", lineHeight: 1.2 }}>
+                     {monthIncome > 0 ? `${savingsRate}%` : "—"}
+                   </p>
+                )}
               </div>
 
               {/* MONTHLY SAVED */}
               <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #D4AF37" }}>
                 <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Monthly Saved</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#D4AF37", lineHeight: 1.2 }}>
-                  {monthIncome > 0 ? (monthlySavings > 0 ? `${Math.round(monthlySavings / 1000)}K` : "—") : "—"}
-                </p>
+                {isTxLoading ? (
+                   <div style={{ width: 50, height: 16, borderRadius: 4, background: "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+                ) : (
+                   <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#D4AF37", lineHeight: 1.2 }}>
+                     {monthIncome > 0 ? (monthlySavings > 0 ? `${Math.round(monthlySavings / 1000)}K` : "—") : "—"}
+                   </p>
+                )}
               </div>
 
               {/* ACTIVE GOALS */}
               <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #A884FF" }}>
                 <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Active Goals</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#A884FF", lineHeight: 1.2 }}>
-                  {goals.filter((g) => g.status === "active").length}
-                </p>
+                {isGoalsLoading ? (
+                   <div style={{ width: 30, height: 16, borderRadius: 4, background: "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+                ) : (
+                   <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#A884FF", lineHeight: 1.2 }}>
+                     {goals.filter((g) => g.status === "active").length}
+                   </p>
+                )}
               </div>
 
               {/* PROJECTION — plan-locked horizon */}
@@ -437,21 +446,27 @@ export function ProjectorScreen() {
             <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#22C55E", marginTop: 2, marginBottom: 16 }}>Savings Rate Analysis</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
               {[
-                { label: "YOUR RATE", value: `${savingsRate}%`, color: savingsRate >= 20 ? "#22C55E" : savingsRate >= 10 ? "#F59E0B" : "#EF4444" },
-                { label: "RECOMMENDED", value: "20%", color: "#D4AF37" },
-                { label: "YOU SAVE", value: fmt(Math.max(0, monthlySavings)), color: "#22C55E" },
-                { label: "TARGET SAVE", value: fmt(recommended), color: "#D4AF37" },
+                { label: "YOUR RATE", value: `${savingsRate}%`, color: savingsRate >= 20 ? "#22C55E" : savingsRate >= 10 ? "#F59E0B" : "#EF4444", isLoading: isTxLoading },
+                { label: "RECOMMENDED", value: "20%", color: "#D4AF37", isLoading: false },
+                { label: "YOU SAVE", value: fmt(Math.max(0, monthlySavings)), color: "#22C55E", isLoading: isTxLoading },
+                { label: "TARGET SAVE", value: fmt(recommended), color: "#D4AF37", isLoading: isTxLoading },
               ].map((item) => (
                 <div key={item.label} style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "12px 10px", border: "1px solid rgba(255,255,255,0.05)" }}>
                   <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>{item.label}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: item.color }}>{item.value}</p>
+                  {item.isLoading ? (
+                     <div style={{ width: 60, height: 18, borderRadius: 4, background: "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+                  ) : (
+                     <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: item.color }}>{item.value}</p>
+                  )}
                 </div>
               ))}
             </div>
             <div style={{ marginBottom: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                 <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.4)" }}>Savings rate</span>
-                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" }}>{savingsRate}% / 20% goal</span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" }}>
+                  {isTxLoading ? <div style={{ display: "inline-block", width: 40, height: 10, borderRadius: 2, background: "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : `${savingsRate}% / 20% goal`}
+                </span>
               </div>
               <div style={{ height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", position: "relative" }}>
                 <div style={{ height: "100%", width: `${Math.min(100, savingsRate)}%`, background: savingsRate >= 20 ? "linear-gradient(90deg, #22C55E, #16A34A)" : "linear-gradient(90deg, #F59E0B, #D97706)", borderRadius: 99 }} />
@@ -462,20 +477,22 @@ export function ProjectorScreen() {
           </div>
           {savingsGap > 0 && monthIncome > 0 && (
             <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 16, padding: 16, marginBottom: 14 }}>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, fontWeight: 600, marginBottom: 6 }}>Savings Gap: <span style={{ color: "#F59E0B" }}>{fmt(savingsGap)}/month</span></p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>To reach 20% on {fmt(monthIncome)} income, save an additional {fmt(savingsGap)}/month.</p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, fontWeight: 600, marginBottom: 6 }}>Savings Gap: <span style={{ color: "#F59E0B" }}>{isTxLoading ? <span style={{ display: "inline-block", width: 40, height: 10, borderRadius: 2, background: "rgba(245,158,11,0.3)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : `${fmt(savingsGap)}/month`}</span></p>
+              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>To reach 20% on {isTxLoading ? "your" : fmt(monthIncome)} income, save an additional {isTxLoading ? "..." : fmt(savingsGap)}/month.</p>
               <div style={{ marginTop: 12 }}>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 8 }}>Invested at 12% annually, that extra {fmt(savingsGap)}/month becomes:</p>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 8 }}>Invested at 12% annually, that extra {isTxLoading ? "..." : fmt(savingsGap)}/month becomes:</p>
                 {[1, 3, 5].map((yr) => (
                   <div key={yr} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                     <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{yr} year{yr > 1 ? "s" : ""}</span>
-                    <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>{fmt(compound(savingsGap, 12, yr, 0))}</span>
+                    <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>
+                       {isTxLoading ? <span style={{ display: "inline-block", width: 60, height: 12, borderRadius: 2, background: "rgba(212,175,55,0.3)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : fmt(compound(savingsGap, 12, yr, 0))}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
           )}
-          {savingsRate >= 20 && (
+          {savingsRate >= 20 && !isTxLoading && (
             <div style={{ background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.2)", borderRadius: 16, padding: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <Trophy size={16} color="#22C55E" />
@@ -484,7 +501,7 @@ export function ProjectorScreen() {
               <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>You are saving {savingsRate}% of your income — above the recommended 20%. Keep this discipline and your wealth will compound significantly over time.</p>
             </div>
           )}
-          {monthIncome === 0 && (
+          {monthIncome === 0 && !isTxLoading && (
             <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 20, textAlign: "center" }}>
               <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary }}>No income recorded this month</p>
               <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Add your income to see your savings rate analysis.</p>
@@ -504,7 +521,8 @@ export function ProjectorScreen() {
                 <button key={c} onClick={() => setWhatifCat(c)} style={{ background: whatifCat === c ? "rgba(212,175,55,0.15)" : isDay ? "#F0E8D8" : "#1A1A1A", border: whatifCat === c ? "1px solid rgba(212,175,55,0.4)" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, borderRadius: 999, padding: "6px 14px", fontFamily: "Inter", fontSize: 12, color: whatifCat === c ? "#D4AF37" : theme.textMuted, fontWeight: whatifCat === c ? 700 : 400, cursor: "pointer" }}>{c}</button>
               ))}
             </div>
-            {currentCatSpend > 0 && <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 8 }}>You currently spend <span style={{ color: "#EF4444", fontWeight: 700 }}>{fmt(currentCatSpend)}</span> on {whatifCat} this month.</p>}
+            {currentCatSpend > 0 && !isTxLoading && <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 8 }}>You currently spend <span style={{ color: "#EF4444", fontWeight: 700 }}>{fmt(currentCatSpend)}</span> on {whatifCat} this month.</p>}
+            {isTxLoading && <div style={{ width: 140, height: 10, borderRadius: 2, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite", marginTop: 8 }} />}
           </div>
           <div>
             <label style={labelStyle}>Monthly reduction amount (KES)</label>
@@ -578,7 +596,17 @@ export function ProjectorScreen() {
       {activeTool === "goalpath" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
           <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor="#A884FF" isDay={isDay} textMuted={theme.textMuted} />
-          {goals.length === 0 ? (
+          
+          {isGoalsLoading ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {[1, 2].map(i => (
+                <div key={i} style={{ background: isDay ? "#F5F0E8" : "#1A1A1A", border: `1px solid ${isDay ? "rgba(139,105,20,0.12)" : "#2A2A2A"}`, borderRadius: 14, padding: "14px 16px", marginBottom: 4 }}>
+                   <div style={{ width: 100, height: 14, borderRadius: 4, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite", marginBottom: 6 }} />
+                   <div style={{ width: 160, height: 10, borderRadius: 4, background: isDay ? "rgba(139,105,20,0.1)" : "rgba(255,255,255,0.05)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+                </div>
+              ))}
+            </div>
+          ) : goals.length === 0 ? (
             <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 24, textAlign: "center" }}>
               <Target size={28} color="#D4AF37" style={{ opacity: 0.3, margin: "0 auto 10px" }} />
               <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary }}>No goals found</p>
