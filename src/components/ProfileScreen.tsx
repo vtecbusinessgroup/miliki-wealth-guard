@@ -344,6 +344,83 @@ function MilikiStatusCard({ plan, planColor, joinDate }: { plan: string; planCol
   );
 }
 
+// ─── Contextual screen pill — Profile tab ────────────────────────────────────
+// "Miliki Yako" = "Your MILIKI / Your own" — reinforces the brand name + ownership
+const PROFILE_PILL = {
+  label: "MILIKI YAKO", emoji: "👤",
+  accentColor: "#D4AF37",
+  pillBg: "rgba(20,14,0,0.92)", pillBorder: "rgba(212,175,55,0.55)",
+  pillTextColor: "#F4D06F", glowColor: "rgba(212,175,55,0.45)",
+};
+
+const PROFILE_GREETING_CSS = `
+  @keyframes pg-char{from{opacity:0;transform:translateY(6px) scale(0.92);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+  @keyframes pg-shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+  @keyframes pg-pulse-glow{0%,100%{opacity:0.5;transform:scaleX(0.85)}50%{opacity:1;transform:scaleX(1)}}
+  @keyframes pg-pill-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes pg-emoji-bounce{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-4px) rotate(-8deg)}60%{transform:translateY(-2px) rotate(5deg)}}
+`;
+
+function ProfileGreeting({ textPrimary, textMuted }: { textPrimary: string; textMuted: string }) {
+  const [charsVisible, setCharsVisible] = useState(false);
+  const pill = PROFILE_PILL;
+  const title = "Profile";
+  useEffect(() => { const t = setTimeout(() => setCharsVisible(true), 80); return () => clearTimeout(t); }, []);
+  const chars = title.split("");
+  return (
+    <div className="px-5 pt-2" style={{ flex: 1, minWidth: 0 }}>
+      <style>{PROFILE_GREETING_CSS}</style>
+
+      {/* ── Title leads — char-by-char ── */}
+      <div aria-label={title} style={{ display: "flex", flexWrap: "wrap", gap: 0, lineHeight: 1, marginBottom: 6 }}>
+        {chars.map((ch, i) => (
+          <span key={i} style={{
+            fontFamily: "'Georgia', 'Times New Roman', serif",
+            fontSize: 30, fontWeight: 700, letterSpacing: -0.5,
+            color: i === chars.length - 1 ? pill.accentColor : textPrimary,
+            opacity: charsVisible ? 1 : 0,
+            animation: charsVisible ? "pg-char 0.42s cubic-bezier(0.22,1,0.36,1) both" : undefined,
+            animationDelay: charsVisible ? `${0.14 + i * 0.055}s` : undefined,
+          }}>
+            {ch === " " ? "\u00A0" : ch}
+          </span>
+        ))}
+      </div>
+
+      {/* ── Shimmer underline under title ── */}
+      <div style={{
+        height: 2, borderRadius: 2,
+        background: `linear-gradient(90deg, ${pill.glowColor}, ${pill.accentColor}, ${pill.glowColor})`,
+        backgroundSize: "200% auto",
+        animation: "pg-shimmer 2.5s linear infinite, pg-pulse-glow 3s ease-in-out infinite",
+        marginBottom: 10, maxWidth: 80,
+      }} />
+
+      {/* ── Pill below as contextual tagline ── */}
+      <div style={{
+        display: "inline-flex", alignItems: "center", gap: 6,
+        background: pill.pillBg, border: `1.5px solid ${pill.pillBorder}`,
+        borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4,
+        marginBottom: 2,
+        animation: "pg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
+        animationDelay: "0.3s",
+        boxShadow: `0 2px 14px ${pill.glowColor}`,
+      }}>
+        <span style={{
+          fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 800,
+          letterSpacing: 1.8, textTransform: "uppercase",
+          color: pill.pillTextColor, lineHeight: 1,
+        }}>{pill.label}</span>
+        <span style={{
+          fontSize: 13, display: "inline-block", lineHeight: 1,
+          animation: "pg-emoji-bounce 2.4s ease-in-out 0.6s infinite",
+        }}>{pill.emoji}</span>
+      </div>
+    </div>
+  );
+}
+// ────────────────────────────────────────────────────────────────────────────
+
 export function ProfileScreen() {
   useRequireAuth();
   const navigate   = useNavigate();
@@ -418,10 +495,7 @@ export function ProfileScreen() {
       className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in"
       style={{ paddingTop: 20, background: theme.pageBg, transition: "background 0.3s ease" }}
     >
-      <div className="px-5 pt-2">
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 3 }}>YOUR ACCOUNT</p>
-        <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Profile</h1>
-      </div>
+      <ProfileGreeting textPrimary={theme.textPrimary} textMuted={theme.textMuted} />
 
       <style>{`
         @keyframes card-shimmer {
