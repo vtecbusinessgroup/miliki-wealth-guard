@@ -25,20 +25,30 @@ import { useNavigate } from "@tanstack/react-router";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
 
-// ─── Greeting pill (same system as Home tab) ────────────────────────────────
-type TimeMood = {
-  emoji: string; timeLabel: string; accentColor: string;
+// ─── Contextual screen pill — Goals tab ─────────────────────────────────────
+// Pill label switches between the two sub-tabs, each with its own
+// Swahili tagline, colour identity and emoji.
+type ScreenPill = {
+  label: string; emoji: string;
+  accentColor: string;
   pillBg: string; pillBorder: string; pillTextColor: string; glowColor: string;
 };
-function getTimeMood(): TimeMood {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 12) return { emoji: "☀️", timeLabel: "Good morning", accentColor: "#16A34A", pillBg: "#0A1A0D", pillBorder: "#15803D", pillTextColor: "#4ADE80", glowColor: "rgba(22,163,74,0.4)" };
-  if (h >= 12 && h < 17) return { emoji: "🌤️", timeLabel: "Good afternoon", accentColor: "#16A34A", pillBg: "#0A1A0D", pillBorder: "#15803D", pillTextColor: "#4ADE80", glowColor: "rgba(22,163,74,0.4)" };
-  if (h >= 17 && h < 21) return { emoji: "🌆", timeLabel: "Good evening", accentColor: "#D4AF37", pillBg: "rgba(20,14,0,0.85)", pillBorder: "rgba(212,175,55,0.5)", pillTextColor: "#F4D06F", glowColor: "rgba(212,175,55,0.45)" };
-  return { emoji: "🌙", timeLabel: "Good night", accentColor: "#818CF8", pillBg: "rgba(15,12,35,0.9)", pillBorder: "rgba(129,140,248,0.5)", pillTextColor: "#A5B4FC", glowColor: "rgba(129,140,248,0.4)" };
-}
+const GOALS_PILLS: Record<"budgets" | "goals", ScreenPill> = {
+  budgets: {
+    label: "LINDA PESA YAKO", emoji: "🛡️",
+    accentColor: "#D4AF37",
+    pillBg: "rgba(20,14,0,0.88)", pillBorder: "rgba(212,175,55,0.55)",
+    pillTextColor: "#F4D06F", glowColor: "rgba(212,175,55,0.45)",
+  },
+  goals: {
+    label: "JENGEA KESHO YAKO", emoji: "🌱",
+    accentColor: "#22C55E",
+    pillBg: "#0A1A0D", pillBorder: "#15803D",
+    pillTextColor: "#4ADE80", glowColor: "rgba(34,197,94,0.40)",
+  },
+};
+
 const GREETING_CSS = `
-  @keyframes mg-fade-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   @keyframes mg-char{from{opacity:0;transform:translateY(6px) scale(0.92);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
   @keyframes mg-shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
   @keyframes mg-pulse-glow{0%,100%{opacity:0.5;transform:scaleX(0.85)}50%{opacity:1;transform:scaleX(1)}}
@@ -46,27 +56,79 @@ const GREETING_CSS = `
   @keyframes mg-sub-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
   @keyframes mg-emoji-bounce{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-4px) rotate(-8deg)}60%{transform:translateY(-2px) rotate(5deg)}}
 `;
-function GreetingBlock({ title, subtitle, textPrimary, textMuted }: { title: string; subtitle?: string; textPrimary: string; textMuted: string }) {
+
+function GreetingBlock({
+  title, subtitle, pill, textPrimary, textMuted,
+}: {
+  title: string; subtitle?: string; pill: ScreenPill;
+  textPrimary: string; textMuted: string;
+}) {
   const [charsVisible, setCharsVisible] = useState(false);
-  const mood = getTimeMood();
-  useEffect(() => { const t = setTimeout(() => setCharsVisible(true), 120); return () => clearTimeout(t); }, []);
+  // Re-trigger char animation whenever the title (tab) changes
+  useEffect(() => {
+    setCharsVisible(false);
+    const t = setTimeout(() => setCharsVisible(true), 80);
+    return () => clearTimeout(t);
+  }, [title]);
+
   const chars = title.split("");
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
       <style>{GREETING_CSS}</style>
-      <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: mood.pillBg, border: `1.5px solid ${mood.pillBorder}`, borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4, marginBottom: 8, animation: "mg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both", animationDelay: "0.05s", boxShadow: `0 2px 12px ${mood.glowColor}` }}>
-        <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, fontWeight: 800, letterSpacing: 1.6, textTransform: "uppercase" as const, color: mood.pillTextColor, lineHeight: 1 }}>{mood.timeLabel}</span>
-        <span style={{ fontSize: 14, animation: "mg-emoji-bounce 2.4s ease-in-out 0.6s infinite", display: "inline-block", lineHeight: 1 }}>{mood.emoji}</span>
+
+      {/* ── Contextual pill ── */}
+      <div style={{
+        display: "inline-flex", alignItems: "center", gap: 6,
+        background: pill.pillBg, border: `1.5px solid ${pill.pillBorder}`,
+        borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4,
+        marginBottom: 8,
+        animation: "mg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
+        animationDelay: "0.05s",
+        boxShadow: `0 2px 14px ${pill.glowColor}`,
+      }}>
+        <span style={{
+          fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 800,
+          letterSpacing: 1.8, textTransform: "uppercase" as const,
+          color: pill.pillTextColor, lineHeight: 1,
+        }}>{pill.label}</span>
+        <span style={{
+          fontSize: 13, display: "inline-block", lineHeight: 1,
+          animation: "mg-emoji-bounce 2.4s ease-in-out 0.6s infinite",
+        }}>{pill.emoji}</span>
       </div>
+
+      {/* ── Char-by-char title ── */}
       <div aria-label={title} style={{ display: "flex", flexWrap: "wrap" as const, gap: 0, lineHeight: 1, marginBottom: 6 }}>
         {chars.map((ch, i) => (
-          <span key={i} style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontSize: 30, fontWeight: 700, letterSpacing: -0.5, color: i === chars.length - 1 ? mood.accentColor : textPrimary, opacity: charsVisible ? 1 : 0, animation: charsVisible ? "mg-char 0.42s cubic-bezier(0.22,1,0.36,1) both" : undefined, animationDelay: charsVisible ? `${0.18 + i * 0.048}s` : undefined }}>
+          <span key={`${title}-${i}`} style={{
+            fontFamily: "'Georgia', 'Times New Roman', serif",
+            fontSize: 30, fontWeight: 700, letterSpacing: -0.5,
+            color: i === chars.length - 1 ? pill.accentColor : textPrimary,
+            opacity: charsVisible ? 1 : 0,
+            animation: charsVisible ? "mg-char 0.42s cubic-bezier(0.22,1,0.36,1) both" : undefined,
+            animationDelay: charsVisible ? `${0.14 + i * 0.046}s` : undefined,
+          }}>
             {ch === " " ? "\u00A0" : ch}
           </span>
         ))}
       </div>
-      <div style={{ height: 2, borderRadius: 2, background: `linear-gradient(90deg, ${mood.glowColor}, ${mood.accentColor}, ${mood.glowColor})`, backgroundSize: "200% auto", animation: "mg-shimmer 2.5s linear infinite, mg-pulse-glow 3s ease-in-out infinite", marginBottom: subtitle ? 7 : 0, maxWidth: 80 }} />
-      {subtitle && <p style={{ fontFamily: "Inter, sans-serif", fontSize: 12, fontWeight: 500, color: textMuted, lineHeight: 1.55, animation: "mg-sub-in 0.5s ease both", animationDelay: "0.6s" }}>{subtitle}</p>}
+
+      {/* ── Shimmer underline ── */}
+      <div style={{
+        height: 2, borderRadius: 2,
+        background: `linear-gradient(90deg, ${pill.glowColor}, ${pill.accentColor}, ${pill.glowColor})`,
+        backgroundSize: "200% auto",
+        animation: "mg-shimmer 2.5s linear infinite, mg-pulse-glow 3s ease-in-out infinite",
+        marginBottom: subtitle ? 7 : 0, maxWidth: 80,
+      }} />
+
+      {subtitle && (
+        <p style={{
+          fontFamily: "Inter, sans-serif", fontSize: 12, fontWeight: 500,
+          color: textMuted, lineHeight: 1.55,
+          animation: "mg-sub-in 0.5s ease both", animationDelay: "0.6s",
+        }}>{subtitle}</p>
+      )}
     </div>
   );
 }
@@ -411,6 +473,7 @@ export function GoalsScreen() {
       <div className="flex items-center justify-between px-5 pt-2">
         <GreetingBlock
           title={tab === "budgets" ? "My Budgets" : "My Goals"}
+          pill={GOALS_PILLS[tab]}
           textPrimary={theme.textPrimary}
           textMuted={theme.textMuted}
         />
