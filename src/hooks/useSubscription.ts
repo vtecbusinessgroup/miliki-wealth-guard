@@ -34,7 +34,9 @@
  * ──────────────────────────────────────────────────────────────────
  */
 
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Capacitor, App as CapApp } from "@capacitor/core"; // ADDED
 import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
 
 // ── Plan constants ────────────────────────────────────────────────
@@ -75,6 +77,27 @@ export function useSubscription() {
   const { data: profile }        = useProfile();
   const { data: goals = [] }     = useGoals();
   const { data: transactions = [] } = useTransactions(200);
+
+  // ── Auto‑refresh on app resume or window focus ─────────────────
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const invalidate = () => {
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      queryClient.invalidateQueries({ queryKey: ["subscription"] });
+    };
+
+    // For Capacitor native app
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener("resume", invalidate);
+    }
+    // For web / PWA
+    window.addEventListener("focus", invalidate);
+    
+    return () => {
+      CapApp.removeAllListeners().catch(() => {}); // cleanup Capacitor listeners
+      window.removeEventListener("focus", invalidate);
+    };
+  }, [queryClient]);
 
   return useMemo(() => {
     const storedPlan  = (profile?.plan ?? "starter") as string;
