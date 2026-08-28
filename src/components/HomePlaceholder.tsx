@@ -835,6 +835,22 @@ async function generateMilikiPDF(data: {
     .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
     @media(max-width:420px){.two-col{grid-template-columns:1fr}}
   </style></head><body>
+    table{width:100%;border-collapse:collapse;margin-bottom:16px}
+    th{background:#1A1A1A;color:#D4AF37;font-size:10px;padding:8px 10px;text-align:left;letter-spacing:0.5px}
+    td{padding:8px 10px;border-bottom:1px solid #f0f0f0;font-size:11px}
+    tr:nth-child(even)td{background:#FAFAF8}
+    .exec-box{background:#F9F7F0;border-radius:12px;padding:16px;border-left:3px solid #D4AF37;margin-bottom:16px}
+    .exec-point{font-size:12px;color:#333;padding:4px 0;line-height:1.6}
+    .ws-card{background:linear-gradient(135deg,#1A1600,#0A0A0A);border-radius:12px;padding:20px;color:#fff;margin-bottom:16px}
+    .ws-number{font-size:48px;font-weight:900;line-height:1}
+    .ws-label{font-size:11px;color:#888;margin-top:4px}
+    .health-row{display:flex;gap:20px;align-items:center;margin-bottom:16px}
+    .health-score{font-size:36px;font-weight:900}
+    .health-label{font-size:11px;color:#888;margin-top:4px}
+    .rec-item{padding:10px 14px;margin-bottom:8px;background:#F9F9F9;border-radius:8px;font-size:12px;color:#333;line-height:1.6;border-left:3px solid #D4AF37}
+    .cover-footer-text{font-size:9px;color:rgba(212,175,55,0.6);letter-spacing:1.5px}
+    .no-print{} @media print{.no-print{display:none}.page{border-bottom:none}}
+  </style></head><body>
   <div class="page" style="background:linear-gradient(160deg,#1A1600,#0A0A0A,#050500);display:flex;flex-direction:column;justify-content:space-between;min-height:520px">
     <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;border-bottom:1px solid rgba(212,175,55,0.3);flex-wrap:wrap;gap:8px">
       <div style="display:flex;align-items:center;gap:10px">${logoSrc ? `<img src="${logoSrc}" style="width:36px;height:36px;border-radius:10px;border:1px solid rgba(212,175,55,0.4);object-fit:contain;background:#000" alt="MILIKI"/>` : `<div style="width:36px;height:36px;border-radius:10px;border:1px solid rgba(212,175,55,0.4);background:linear-gradient(135deg,#1A1600,#0A0A0A);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;color:#D4AF37">M</div>`}<div><div style="font-size:10px;font-weight:900;letter-spacing:2.5px;color:#D4AF37">MILIKI</div><div style="font-size:8px;color:rgba(212,175,55,0.5);letter-spacing:1px">WEALTH GUARD</div></div></div>
@@ -855,7 +871,7 @@ async function generateMilikiPDF(data: {
   </div>
   <div class="page">
     <div class="page-header"><div class="page-header-left">EXECUTIVE SUMMARY &amp; KEY METRICS</div><div class="page-header-right">${data.monthName} ${data.year} · MILIKI Financial Report</div></div>
-    <div class="no-print" style="margin-bottom:20px;text-align:right"><button onclick="window.print()" style="background:linear-gradient(135deg,#D4AF37,#A8860C);color:#000;border:none;padding:11px 26px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer">&#8595; Save as PDF</button><p style="font-size:10px;color:#888;margin-top:5px">Choose "Save as PDF" in the print / share dialog</p></div>
+    <div class="no-print" style="margin-bottom:20px;text-align:right"><button onclick="window.print()" style="background:linear-gradient(135deg,#D4AF37,#A8860C);color:#000;border:none;padding:11px 26px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer">&#8595; Save as PDF</button><p style="font-size:10px;color:#888;margin-top:5px">Use browser "Save as PDF" in print dialog</p></div>
     <div class="section-label">AI EXECUTIVE SUMMARY</div><div class="exec-box">${excPoints.map((p) => `<div class="exec-point">${p}</div>`).join("")}</div>
     <div class="section-label">MONTHLY BUDGET OVERVIEW</div>
     <div class="stat-grid"><div class="stat-box"><div class="stat-label">INCOME</div><div class="stat-value" style="color:#22C55E">${fmtP(data.monthIncome)}</div></div><div class="stat-box"><div class="stat-label">SPENT</div><div class="stat-value" style="color:#EF4444">${fmtP(data.monthExpenses)}</div></div><div class="stat-box"><div class="stat-label">REMAINING</div><div class="stat-value" style="color:${remainColor}">${fmtP(Math.max(0, data.monthRemaining))}</div></div></div>
@@ -897,37 +913,15 @@ async function generateMilikiPDF(data: {
   </div>
   </body></html>`;
 
-  const filename = `MILIKI_Report_${data.monthName}_${data.year}.html`;
+  const filename = `MILIKI_Report_${data.monthName}_${data.year}`;
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url  = URL.createObjectURL(blob);
 
-  if (Capacitor.isNativePlatform()) {
-    // ── Capacitor native path ─────────────────────────────────────
-    // Write HTML to device cache then trigger native share sheet,
-    // which gives "Save to Files / Open with..." on Android & iOS.
-    const { Filesystem, Directory } = await import("@capacitor/filesystem");
-    const { Share } = await import("@capacitor/share");
-    const base64Html = btoa(unescape(encodeURIComponent(html)));
-    await Filesystem.writeFile({
-      path: filename,
-      data: base64Html,
-      directory: Directory.Cache,
-    });
-    const { uri } = await Filesystem.getUri({
-      path: filename,
-      directory: Directory.Cache,
-    });
-    await Share.share({
-      title: `MILIKI Financial Report — ${data.monthName} ${data.year}`,
-      url: uri,
-      dialogTitle: "Save or share your MILIKI report",
-    });
-  } else {
-    // ── Browser / dev fallback ────────────────────────────────────
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url  = URL.createObjectURL(blob);
-    const win  = window.open(url, "_blank");
-    if (!win) throw new Error("Popup blocked — please allow popups for this site");
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
+  // Open the report immediately in a new tab — no auto-print.
+  // The "Save as PDF" button inside the report lets users save at their own pace.
+  const win = window.open(url, "_blank");
+  if (!win) throw new Error("Popup blocked — please allow popups for this site");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 
   return filename;
 }
