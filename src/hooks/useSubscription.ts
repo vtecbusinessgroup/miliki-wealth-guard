@@ -36,7 +36,6 @@
 
 import { useMemo, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Capacitor, App as CapApp } from "@capacitor/core"; // ADDED
 import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
 
 // ── Plan constants ────────────────────────────────────────────────
@@ -86,15 +85,17 @@ export function useSubscription() {
       queryClient.invalidateQueries({ queryKey: ["subscription"] });
     };
 
-    // For Capacitor native app
-    if (Capacitor.isNativePlatform()) {
-      CapApp.addListener("resume", invalidate);
-    }
-    // For web / PWA
+    // For Capacitor native app and web (visibilitychange works in WebView)
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") invalidate();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    // For web / PWA (focus might not fire in WebView, but visibilitychange does)
     window.addEventListener("focus", invalidate);
     
     return () => {
-      CapApp.removeAllListeners().catch(() => {}); // cleanup Capacitor listeners
+      document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("focus", invalidate);
     };
   }, [queryClient]);
