@@ -2,6 +2,30 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 
+// ─── Offline Storage Helpers ──────────────────────────────────────────────────
+const CACHE_KEY_PROFILE = "miliki_cached_profile";
+const CACHE_KEY_GOALS = "miliki_cached_goals";
+const CACHE_KEY_TRANSACTIONS = "miliki_cached_transactions";
+const CACHE_KEY_ASSETS = "miliki_cached_assets";
+const CACHE_KEY_BUDGETS = "miliki_cached_budgets";
+
+function getDiskCache<T>(key: string): T | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return undefined;
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function setDiskCache<T>(key: string, data: T): void {
+  try {
+    if (data === undefined || data === null) return;
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch {}
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type Goal = {
@@ -83,14 +107,15 @@ export type DeviceToken = {
 
 /**
  * FIX: queryFn wraps the Supabase call in try/catch.
- * An RLS 403, a missing table, or a network blip returns null
- * instead of throwing — keeping the Home tab alive.
+ * An RLS 403, a missing table, or a network blip returns the cached data
+ * instead of throwing or returning null — keeping the Home tab alive with real user data.
  */
 export function useProfile() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
+    initialData: () => getDiskCache<Profile>(CACHE_KEY_PROFILE),
     queryFn: async (): Promise<Profile | null> => {
       try {
         const { data, error } = await supabase
@@ -100,14 +125,18 @@ export function useProfile() {
           .maybeSingle();
         if (error) {
           console.error("[useProfile] Supabase error:", error.message, error.code);
-          return null; // Degrade gracefully — don't throw
+          return getDiskCache<Profile>(CACHE_KEY_PROFILE) ?? null; // Degrade gracefully to cache
         }
+        if (data) setDiskCache(CACHE_KEY_PROFILE, data);
         return data as Profile | null;
       } catch (e) {
         console.error("[useProfile] Unexpected error:", e);
-        return null;
+        return getDiskCache<Profile>(CACHE_KEY_PROFILE) ?? null;
       }
     },
+    networkMode: "offlineFirst",
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
@@ -128,14 +157,15 @@ export function useUpdateProfile() {
 }
 
 /**
- * FIX: Returns [] on any error so the Home tab renders an empty
- * goals list rather than throwing into the root ErrorComponent.
+ * FIX: Returns cached data on any error so the Home tab renders the actual
+ * offline goals list rather than showing an empty state or throwing.
  */
 export function useGoals() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["goals", user?.id],
     enabled: !!user,
+    initialData: () => getDiskCache<Goal[]>(CACHE_KEY_GOALS),
     queryFn: async (): Promise<Goal[]> => {
       try {
         const { data, error } = await supabase
@@ -144,25 +174,32 @@ export function useGoals() {
           .order("created_at", { ascending: false });
         if (error) {
           console.error("[useGoals] Supabase error:", error.message, error.code);
-          return []; // RLS miss or missing table — show empty state
+          return getDiskCache<Goal[]>(CACHE_KEY_GOALS) ?? []; // RLS miss or missing table — use cache
         }
+        if (data) setDiskCache(CACHE_KEY_GOALS, data);
         return (data ?? []) as Goal[];
       } catch (e) {
         console.error("[useGoals] Unexpected error:", e);
-        return [];
+        return getDiskCache<Goal[]>(CACHE_KEY_GOALS) ?? [];
       }
     },
+    networkMode: "offlineFirst",
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
 /**
- * FIX: Returns [] on any error — same pattern as useGoals.
+ * FIX: Returns cached data on any error — maintains transaction history offline.
  */
 export function useTransactions(limit?: number) {
   const { user } = useAuth();
+  const cacheKey = `${CACHE_KEY_TRANSACTIONS}_${limit ?? "all"}`;
+  
   return useQuery({
     queryKey: ["transactions", user?.id, limit ?? "all"],
     enabled: !!user,
+    initialData: () => getDiskCache<Transaction[]>(cacheKey),
     queryFn: async (): Promise<Transaction[]> => {
       try {
         let q = supabase
@@ -174,25 +211,30 @@ export function useTransactions(limit?: number) {
         const { data, error } = await q;
         if (error) {
           console.error("[useTransactions] Supabase error:", error.message, error.code);
-          return [];
+          return getDiskCache<Transaction[]>(cacheKey) ?? [];
         }
+        if (data) setDiskCache(cacheKey, data);
         return (data ?? []) as Transaction[];
       } catch (e) {
         console.error("[useTransactions] Unexpected error:", e);
-        return [];
+        return getDiskCache<Transaction[]>(cacheKey) ?? [];
       }
     },
+    networkMode: "offlineFirst",
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
 /**
- * FIX: Returns [] on any error.
+ * FIX: Returns cached data on any error.
  */
 export function useAssets() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["assets", user?.id],
     enabled: !!user,
+    initialData: () => getDiskCache<Asset[]>(CACHE_KEY_ASSETS),
     queryFn: async (): Promise<Asset[]> => {
       try {
         const { data, error } = await supabase
@@ -201,14 +243,18 @@ export function useAssets() {
           .order("created_at", { ascending: false });
         if (error) {
           console.error("[useAssets] Supabase error:", error.message, error.code);
-          return [];
+          return getDiskCache<Asset[]>(CACHE_KEY_ASSETS) ?? [];
         }
+        if (data) setDiskCache(CACHE_KEY_ASSETS, data);
         return (data ?? []) as Asset[];
       } catch (e) {
         console.error("[useAssets] Unexpected error:", e);
-        return [];
+        return getDiskCache<Asset[]>(CACHE_KEY_ASSETS) ?? [];
       }
     },
+    networkMode: "offlineFirst",
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
@@ -374,6 +420,7 @@ export function useBudgets() {
   return useQuery({
     queryKey: ["budgets", user?.id],
     enabled: !!user,
+    initialData: () => getDiskCache<{ id: string; category: string; monthly_limit: number }[]>(CACHE_KEY_BUDGETS),
     queryFn: async () => {
       try {
         const { data, error } = await supabase
@@ -382,14 +429,18 @@ export function useBudgets() {
           .order("category");
         if (error) {
           console.error("[useBudgets] Supabase error:", error.message, error.code);
-          return [] as { id: string; category: string; monthly_limit: number }[];
+          return getDiskCache<{ id: string; category: string; monthly_limit: number }[]>(CACHE_KEY_BUDGETS) ?? [];
         }
+        if (data) setDiskCache(CACHE_KEY_BUDGETS, data);
         return data as { id: string; category: string; monthly_limit: number }[];
       } catch (e) {
         console.error("[useBudgets] Unexpected error:", e);
-        return [] as { id: string; category: string; monthly_limit: number }[];
+        return getDiskCache<{ id: string; category: string; monthly_limit: number }[]>(CACHE_KEY_BUDGETS) ?? [];
       }
     },
+    networkMode: "offlineFirst",
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
