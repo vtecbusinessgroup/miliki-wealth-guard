@@ -48,28 +48,7 @@ function GreetingBlock({ title, subtitle, textPrimary, textMuted }: { title: str
     <div style={{ flex: 1, minWidth: 0 }}>
       <style>{GREETING_CSS}</style>
 
-      {/* ── Contextual pill ── */}
-      <div style={{
-        display: "inline-flex", alignItems: "center", gap: 6,
-        background: pill.pillBg, border: `1.5px solid ${pill.pillBorder}`,
-        borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4,
-        marginBottom: 8,
-        animation: "mg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
-        animationDelay: "0.05s",
-        boxShadow: `0 2px 14px ${pill.glowColor}`,
-      }}>
-        <span style={{
-          fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 800,
-          letterSpacing: 1.8, textTransform: "uppercase" as const,
-          color: pill.pillTextColor, lineHeight: 1,
-        }}>{pill.label}</span>
-        <span style={{
-          fontSize: 13, display: "inline-block", lineHeight: 1,
-          animation: "mg-emoji-bounce 2.4s ease-in-out 0.6s infinite",
-        }}>{pill.emoji}</span>
-      </div>
-
-      {/* ── Char-by-char title ── */}
+      {/* ── Title leads — char-by-char ── */}
       <div aria-label={title} style={{ display: "flex", flexWrap: "wrap" as const, gap: 0, lineHeight: 1, marginBottom: 6 }}>
         {chars.map((ch, i) => (
           <span key={i} style={{
@@ -85,14 +64,35 @@ function GreetingBlock({ title, subtitle, textPrimary, textMuted }: { title: str
         ))}
       </div>
 
-      {/* ── Shimmer underline ── */}
+      {/* ── Shimmer underline under the title ── */}
       <div style={{
         height: 2, borderRadius: 2,
         background: `linear-gradient(90deg, ${pill.glowColor}, ${pill.accentColor}, ${pill.glowColor})`,
         backgroundSize: "200% auto",
         animation: "mg-shimmer 2.5s linear infinite, mg-pulse-glow 3s ease-in-out infinite",
-        marginBottom: subtitle ? 7 : 0, maxWidth: 80,
+        marginBottom: 10, maxWidth: 80,
       }} />
+
+      {/* ── Pill below as contextual tagline ── */}
+      <div style={{
+        display: "inline-flex", alignItems: "center", gap: 6,
+        background: pill.pillBg, border: `1.5px solid ${pill.pillBorder}`,
+        borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4,
+        marginBottom: subtitle ? 7 : 0,
+        animation: "mg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
+        animationDelay: "0.3s",
+        boxShadow: `0 2px 14px ${pill.glowColor}`,
+      }}>
+        <span style={{
+          fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 800,
+          letterSpacing: 1.8, textTransform: "uppercase" as const,
+          color: pill.pillTextColor, lineHeight: 1,
+        }}>{pill.label}</span>
+        <span style={{
+          fontSize: 13, display: "inline-block", lineHeight: 1,
+          animation: "mg-emoji-bounce 2.4s ease-in-out 0.6s infinite",
+        }}>{pill.emoji}</span>
+      </div>
 
       {subtitle && (
         <p style={{
