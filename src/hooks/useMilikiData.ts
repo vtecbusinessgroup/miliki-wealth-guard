@@ -1,350 +1,503 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "./useAuth";
 
-// ── Cache Storage Keys ──────────────────────────────────────────
-const CACHE_KEY_PROFILE      = "miliki_cached_profile";
-const CACHE_KEY_TRANSACTIONS = "miliki_cached_transactions";
-const CACHE_KEY_GOALS        = "miliki_cached_goals";
-const CACHE_KEY_BUDGETS      = "miliki_cached_budgets";
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-// ── Types ───────────────────────────────────────────────────────
-export interface Profile {
-  id: string;
-  full_name: string | null;
-  email: string | null;
-  avatar_url: string | null;
-  plan: string;
-  rank: string;
-  streak?: number;
-  member_since?: string;
-  account_id?: string;
-  subscription_active?: boolean;
-  notification_preferences?: Record<string, boolean>;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface Transaction {
-  id: string;
-  user_id: string;
-  amount: number;
-  type: "income" | "expense";
-  category: string;
-  note?: string | null;
-  date: string;
-  created_at?: string;
-}
-
-export interface Goal {
+export type Goal = {
   id: string;
   user_id: string;
   name: string;
+  category: string;
   target_amount: number;
-  current_amount: number;
-  category?: string;
-  deadline?: string | null;
-  created_at?: string;
-}
+  saved_amount: number;
+  target_date: string | null;
+  status: string;
+  created_at: string;
+};
 
-export interface Budget {
+export type Transaction = {
   id: string;
   user_id: string;
-  category: string;
+  type: "income" | "expense";
   amount: number;
-  period: "monthly" | "weekly";
-  created_at?: string;
+  category: string;
+  description: string | null;
+  date: string;
+  receipt_number?: string | null; // Added to capture M-Pesa receipt codes
+  created_at: string;
+};
+
+export type Asset = {
+  id: string;
+  user_id: string;
+  name: string;
+  asset_type: string;
+  current_value: number;
+  purchase_value: number | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type NotificationPrefs = {
+  goal_reminders: boolean;
+  wealth_tips: boolean;
+  transaction_alerts: boolean;
+  miliki_updates: boolean;
+  investment_alerts: boolean;
+};
+
+export type Profile = {
+  id: string;
+  full_name: string | null;
+  nickname: string | null;
+  phone: string | null;
+  id_number: string | null;
+  avatar_url: string | null;
+  email: string | null;
+  plan: string;
+  rank: string;
+  streak: number;
+  notification_preferences: NotificationPrefs;
+  mpesa_sync_enabled: boolean;
+  mpesa_last_synced_at: string | null;
+  deletion_requested_at: string | null;
+  scheduled_deletion_at: string | null;
+  created_at: string;
+  miliki_id: string | null;
+};
+
+export type DeviceToken = {
+  id:                 string
+  user_id:            string
+  token:              string
+  platform:           'android' | 'ios' | 'web'
+  device_fingerprint: string
+  is_active:          boolean
+  app_version:        string | null
+  created_at:         string
+  updated_at:         string
 }
 
-// ── Synchronous Storage Helpers ─────────────────────────────────
-function getDiskCache<T>(key: string): T | undefined {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return undefined;
-    return JSON.parse(raw) as T;
-  } catch {
-    return undefined;
-  }
-}
+// ─── Read hooks ───────────────────────────────────────────────────────────────
 
-function setDiskCache<T>(key: string, data: T): void {
-  try {
-    if (data === undefined || data === null) return;
-    localStorage.setItem(key, JSON.stringify(data));
-  } catch {}
-}
-
-// ── 1. useProfile Hook (Offline-Hydrated) ────────────────────────
+/**
+ * FIX: queryFn wraps the Supabase call in try/catch.
+ * An RLS 403, a missing table, or a network blip returns null
+ * instead of throwing — keeping the Home tab alive.
+ */
 export function useProfile() {
-  const queryClient = useQueryClient();
-
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["profile"],
-    // 1. Instant 0ms hydration from disk storage before network request
-    initialData: () => getDiskCache<Profile>(CACHE_KEY_PROFILE),
+    queryKey: ["profile", user?.id],
+    enabled: !!user,
     queryFn: async (): Promise<Profile | null> => {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !sessionData?.session?.user) {
-        // Fall back to disk cache if session retrieval is offline
-        const cached = getDiskCache<Profile>(CACHE_KEY_PROFILE);
-        return cached ?? null;
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", user!.id)
+          .maybeSingle();
+        if (error) {
+          console.error("[useProfile] Supabase error:", error.message, error.code);
+          return null; // Degrade gracefully — don't throw
+        }
+        return data as Profile | null;
+      } catch (e) {
+        console.error("[useProfile] Unexpected error:", e);
+        return null;
       }
-
-      const userId = sessionData.session.user.id;
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .single();
-
-      if (error) {
-        console.warn("[useProfile] Fetch error, preserving local cache:", error.message);
-        return getDiskCache<Profile>(CACHE_KEY_PROFILE) ?? null;
-      }
-
-      if (data) {
-        setDiskCache(CACHE_KEY_PROFILE, data);
-      }
-
-      return data as Profile;
     },
-    networkMode: "offlineFirst",
-    staleTime: 1000 * 60 * 10,
-    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
-// ── 2. useTransactions Hook (Offline-Hydrated) ───────────────────
-export function useTransactions() {
-  return useQuery({
-    queryKey: ["transactions"],
-    initialData: () => getDiskCache<Transaction[]>(CACHE_KEY_TRANSACTIONS) ?? [],
-    queryFn: async (): Promise<Transaction[]> => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData?.session?.user?.id;
-      if (!userId) {
-        return getDiskCache<Transaction[]>(CACHE_KEY_TRANSACTIONS) ?? [];
-      }
-
-      const { data, error } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("user_id", userId)
-        .order("date", { ascending: false });
-
-      if (error) {
-        console.warn("[useTransactions] Network error, using cache:", error.message);
-        return getDiskCache<Transaction[]>(CACHE_KEY_TRANSACTIONS) ?? [];
-      }
-
-      if (data) {
-        setDiskCache(CACHE_KEY_TRANSACTIONS, data);
-      }
-
-      return (data as Transaction[]) ?? [];
-    },
-    networkMode: "offlineFirst",
-    staleTime: 1000 * 60 * 5,
-    gcTime: 1000 * 60 * 60 * 24 * 7,
-  });
-}
-
-// ── 3. useGoals Hook (Offline-Hydrated) ──────────────────────────
-export function useGoals() {
-  return useQuery({
-    queryKey: ["goals"],
-    initialData: () => getDiskCache<Goal[]>(CACHE_KEY_GOALS) ?? [],
-    queryFn: async (): Promise<Goal[]> => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData?.session?.user?.id;
-      if (!userId) {
-        return getDiskCache<Goal[]>(CACHE_KEY_GOALS) ?? [];
-      }
-
-      const { data, error } = await supabase
-        .from("goals")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.warn("[useGoals] Network error, using cache:", error.message);
-        return getDiskCache<Goal[]>(CACHE_KEY_GOALS) ?? [];
-      }
-
-      if (data) {
-        setDiskCache(CACHE_KEY_GOALS, data);
-      }
-
-      return (data as Goal[]) ?? [];
-    },
-    networkMode: "offlineFirst",
-    staleTime: 1000 * 60 * 10,
-    gcTime: 1000 * 60 * 60 * 24 * 7,
-  });
-}
-
-// ── 4. useBudgets Hook (Offline-Hydrated) ────────────────────────
-export function useBudgets() {
-  return useQuery({
-    queryKey: ["budgets"],
-    initialData: () => getDiskCache<Budget[]>(CACHE_KEY_BUDGETS) ?? [],
-    queryFn: async (): Promise<Budget[]> => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData?.session?.user?.id;
-      if (!userId) {
-        return getDiskCache<Budget[]>(CACHE_KEY_BUDGETS) ?? [];
-      }
-
-      const { data, error } = await supabase
-        .from("budgets")
-        .select("*")
-        .eq("user_id", userId);
-
-      if (error) {
-        console.warn("[useBudgets] Network error, using cache:", error.message);
-        return getDiskCache<Budget[]>(CACHE_KEY_BUDGETS) ?? [];
-      }
-
-      if (data) {
-        setDiskCache(CACHE_KEY_BUDGETS, data);
-      }
-
-      return (data as Budget[]) ?? [];
-    },
-    networkMode: "offlineFirst",
-    staleTime: 1000 * 60 * 10,
-    gcTime: 1000 * 60 * 60 * 24 * 7,
-  });
-}
-
-// ── 5. Consolidated useMilikiData Hook (Offline Computation) ────
-export function useMilikiData() {
-  const { data: profile, isLoading: isProfileLoading, refetch: refetchProfile } = useProfile();
-  const { data: transactions = [], isLoading: isTxLoading, refetch: refetchTx } = useTransactions();
-  const { data: goals = [], isLoading: isGoalsLoading, refetch: refetchGoals } = useGoals();
-  const { data: budgets = [], isLoading: isBudgetsLoading, refetch: refetchBudgets } = useBudgets();
-
-  // ── Compute Active Month Metrics Dynamically Offline ──────────
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth();
-
-  const monthlyTransactions = transactions.filter((tx) => {
-    const d = new Date(tx.date);
-    return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
-  });
-
-  const totalIncome = monthlyTransactions
-    .filter((tx) => tx.type === "income")
-    .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-
-  const totalSpent = monthlyTransactions
-    .filter((tx) => tx.type === "expense")
-    .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-
-  const netBalance = totalIncome - totalSpent;
-
-  // Monthly Budget Aggregate
-  const totalMonthlyBudget = budgets.reduce((acc, b) => acc + Number(b.amount || 0), 0);
-  const budgetUsedPercentage = totalMonthlyBudget > 0
-    ? Math.min(100, Math.round((totalSpent / totalMonthlyBudget) * 100))
-    : totalIncome > 0
-    ? Math.min(100, Math.round((totalSpent / totalIncome) * 100))
-    : 0;
-
-  // Goals progress
-  const goalsMetCount = goals.filter((g) => Number(g.current_amount) >= Number(g.target_amount)).length;
-
-  // Net worth computation
-  const totalSavings = goals.reduce((acc, g) => acc + Number(g.current_amount || 0), 0);
-  const netWorth = Math.max(0, netBalance + totalSavings);
-
-  const refetchAll = async () => {
-    await Promise.all([
-      refetchProfile(),
-      refetchTx(),
-      refetchGoals(),
-      refetchBudgets(),
-    ]);
-  };
-
-  return {
-    profile,
-    transactions,
-    goals,
-    budgets,
-    metrics: {
-      totalIncome,
-      totalSpent,
-      netBalance,
-      totalMonthlyBudget,
-      budgetUsedPercentage,
-      goalsMetCount,
-      totalGoalsCount: goals.length,
-      monthlyTxCount: monthlyTransactions.length,
-      totalSavings,
-      netWorth,
-    },
-    isLoading: isProfileLoading || isTxLoading || isGoalsLoading || isBudgetsLoading,
-    refetchAll,
-  };
-}
-
-// ── 6. Mutations with Optimistic Disk Sync ───────────────────────
 export function useUpdateProfile() {
-  const queryClient = useQueryClient();
-
+  const { user } = useAuth();
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (updated: Partial<Profile>) => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData?.session?.user?.id;
-      if (!userId) throw new Error("Unauthorized");
-
-      const { data, error } = await supabase
+    mutationFn: async (patch: Partial<Profile>) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase
         .from("profiles")
-        .update(updated)
-        .eq("id", userId)
-        .select()
-        .single();
-
+        .update(patch)
+        .eq("id", user.id);
       if (error) throw error;
-      return data as Profile;
     },
-    onSuccess: (newProfile) => {
-      if (newProfile) {
-        setDiskCache(CACHE_KEY_PROFILE, newProfile);
-        queryClient.setQueryData(["profile"], newProfile);
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
+  });
+}
+
+/**
+ * FIX: Returns [] on any error so the Home tab renders an empty
+ * goals list rather than throwing into the root ErrorComponent.
+ */
+export function useGoals() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["goals", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Goal[]> => {
+      try {
+        const { data, error } = await supabase
+          .from("goals")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) {
+          console.error("[useGoals] Supabase error:", error.message, error.code);
+          return []; // RLS miss or missing table — show empty state
+        }
+        return (data ?? []) as Goal[];
+      } catch (e) {
+        console.error("[useGoals] Unexpected error:", e);
+        return [];
       }
     },
   });
 }
+
+/**
+ * FIX: Returns [] on any error — same pattern as useGoals.
+ */
+export function useTransactions(limit?: number) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["transactions", user?.id, limit ?? "all"],
+    enabled: !!user,
+    queryFn: async (): Promise<Transaction[]> => {
+      try {
+        let q = supabase
+          .from("transactions")
+          .select("*")
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false });
+        if (limit) q = q.limit(limit);
+        const { data, error } = await q;
+        if (error) {
+          console.error("[useTransactions] Supabase error:", error.message, error.code);
+          return [];
+        }
+        return (data ?? []) as Transaction[];
+      } catch (e) {
+        console.error("[useTransactions] Unexpected error:", e);
+        return [];
+      }
+    },
+  });
+}
+
+/**
+ * FIX: Returns [] on any error.
+ */
+export function useAssets() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["assets", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Asset[]> => {
+      try {
+        const { data, error } = await supabase
+          .from("assets")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) {
+          console.error("[useAssets] Supabase error:", error.message, error.code);
+          return [];
+        }
+        return (data ?? []) as Asset[];
+      } catch (e) {
+        console.error("[useAssets] Unexpected error:", e);
+        return [];
+      }
+    },
+  });
+}
+
+// ─── Invalidation helper ──────────────────────────────────────────────────────
+
+export function useInvalidate() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ["profile"] });
+    qc.invalidateQueries({ queryKey: ["goals"] });
+    qc.invalidateQueries({ queryKey: ["transactions"] });
+    qc.invalidateQueries({ queryKey: ["assets"] });
+  };
+}
+
+// ─── Mutation hooks (unchanged — mutations should surface errors) ─────────────
 
 export function useAddTransaction() {
-  const queryClient = useQueryClient();
-
+  const { user } = useAuth();
+  const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async (newTx: Omit<Transaction, "id" | "user_id" | "created_at">) => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData?.session?.user?.id;
-      if (!userId) throw new Error("Unauthorized");
-
-      const payload = { ...newTx, user_id: userId };
-
-      const { data, error } = await supabase
-        .from("transactions")
-        .insert(payload)
-        .select()
-        .single();
-
+    mutationFn: async (input: {
+      type: "income" | "expense";
+      amount: number;
+      category: string;
+      description?: string;
+      date: string;
+      receipt_number?: string | null; // Passed securely to backend
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("transactions").insert({
+        user_id: user.id,
+        ...input, // receipt_number automatically injected into Supabase payload
+      });
       if (error) throw error;
-      return data as Transaction;
     },
-    onSuccess: (createdTx) => {
-      const prev = getDiskCache<Transaction[]>(CACHE_KEY_TRANSACTIONS) ?? [];
-      const updated = [createdTx, ...prev];
-      setDiskCache(CACHE_KEY_TRANSACTIONS, updated);
-      queryClient.setQueryData(["transactions"], updated);
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddRecurring() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (input: {
+      type: "income" | "expense";
+      amount: number;
+      category: string;
+      description?: string;
+      day_of_month?: number;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("recurring_transactions").insert({
+        user_id: user.id,
+        day_of_month: input.day_of_month ?? 1,
+        ...input,
+      });
+      if (error) throw error;
     },
+  });
+}
+
+export function useAddWaitlist() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (input: {
+      email: string;
+      partner_name: string;
+      interest_type: string;
+    }) => {
+      const { error } = await supabase.from("waitlist").insert({
+        user_id: user?.id ?? null,
+        ...input,
+      });
+      if (error) throw error;
+    },
+  });
+}
+
+export function useRecordTermsAcceptance() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async () => {
+      if (!user) return;
+      await supabase.from("terms_acceptance").insert({
+        user_id: user.id,
+        version: "2026-06",
+      });
+    },
+  });
+}
+
+export function useAddGoal() {
+  const { user } = useAuth();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (input: {
+      name: string;
+      category: string;
+      target_amount: number;
+      target_date?: string | null;
+      saved_amount?: number;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("goals").insert({
+        user_id: user.id,
+        name: input.name,
+        category: input.category,
+        target_amount: input.target_amount,
+        target_date: input.target_date ?? null,
+        saved_amount: input.saved_amount ?? 0,
+      });
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddAsset() {
+  const { user } = useAuth();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (input: {
+      name: string;
+      asset_type: string;
+      current_value: number;
+      purchase_value?: number | null;
+      notes?: string | null;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase.from("assets").insert({
+        user_id: user.id,
+        ...input,
+      });
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddFeedback() {
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (input: {
+      rating: number;
+      categories: string[];
+      message?: string;
+    }) => {
+      const { error } = await supabase.from("feedback").insert({
+        user_id: user?.id ?? null,
+        rating: input.rating,
+        categories: input.categories,
+        message: input.message ?? null,
+      });
+      if (error) throw error;
+    },
+  });
+}
+
+// ── Budget hooks ──────────────────────────────────────────────────────────────
+
+export function useBudgets() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["budgets", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      try {
+        const { data, error } = await supabase
+          .from("budgets")
+          .select("*")
+          .order("category");
+        if (error) {
+          console.error("[useBudgets] Supabase error:", error.message, error.code);
+          return [] as { id: string; category: string; monthly_limit: number }[];
+        }
+        return data as { id: string; category: string; monthly_limit: number }[];
+      } catch (e) {
+        console.error("[useBudgets] Unexpected error:", e);
+        return [] as { id: string; category: string; monthly_limit: number }[];
+      }
+    },
+  });
+}
+
+export function useUpsertBudget() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      category,
+      monthly_limit,
+    }: {
+      category: string;
+      monthly_limit: number;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const { error } = await supabase
+        .from("budgets")
+        .upsert(
+          { user_id: user.id, category, monthly_limit },
+          { onConflict: "user_id,category" }
+        );
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["budgets"] });
+    },
+  });
+}
+
+// ── Push notification / device token hooks ────────────────────────────────────
+
+/**
+ * Upserts an FCM/APNs token for the current user + device fingerprint.
+ * Called by usePushNotifications on every registration event (including
+ * token refreshes).  Uses onConflict: user_id,device_fingerprint so
+ * re-installs update the existing row rather than creating duplicates.
+ */
+export function useUpsertDeviceToken() {
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (input: {
+      token:              string
+      platform:           'android' | 'ios' | 'web'
+      device_fingerprint: string
+      app_version?:       string
+    }) => {
+      if (!user) throw new Error('Not signed in')
+      const { error } = await supabase
+        .from('device_tokens')
+        .upsert(
+          {
+            user_id:            user.id,
+            token:              input.token,
+            platform:           input.platform,
+            device_fingerprint: input.device_fingerprint,
+            is_active:          true,
+            app_version:        input.app_version ?? null,
+          },
+          { onConflict: 'user_id,device_fingerprint' }
+        )
+      if (error) throw error
+    },
+  })
+}
+
+/**
+ * Marks a device token as inactive (e.g. on sign-out or when FCM reports
+ * the token is stale).  Does not delete the row — preserves audit history.
+ */
+export function useDeactivateDeviceToken() {
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (device_fingerprint: string) => {
+      if (!user) throw new Error('Not signed in')
+      const { error } = await supabase
+        .from('device_tokens')
+        .update({ is_active: false })
+        .eq('user_id', user.id)
+        .eq('device_fingerprint', device_fingerprint)
+      if (error) throw error
+    },
+  })
+}
+
+export function useUpdateGoal() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      saved_amount,
+      status,
+    }: {
+      id: string;
+      saved_amount?: number;
+      status?: string;
+    }) => {
+      if (!user) throw new Error("Not signed in");
+      const patch: Record<string, unknown> = {};
+      if (saved_amount !== undefined) patch.saved_amount = saved_amount;
+      if (status !== undefined) patch.status = status;
+      const { error } = await supabase
+        .from("goals")
+        .update(patch)
+        .eq("id", id)
+        .eq("user_id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["goals"] }),
   });
 }
