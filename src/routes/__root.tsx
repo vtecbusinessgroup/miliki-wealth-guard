@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "MILIKI — Financial Co-Pilot" },
       { name: "description", content: "Premium personal finance and wealth management for Kenyans." },
       { name: "theme-color", content: "#0A0A0A" },
@@ -133,21 +133,6 @@ function RootComponent() {
   const [isNative, setIsNative] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // ── Global Offline Resilience & Persistence Configuration ──
-    queryClient.setDefaultOptions({
-      queries: {
-        gcTime: 1000 * 60 * 60 * 24 * 7, // Retain cache for 7 days
-        staleTime: 1000 * 60 * 10,       // Data remains fresh for 10 minutes
-        networkMode: "offlineFirst",     // Read immediately from cache when offline
-        refetchOnWindowFocus: false,     // Do not flash UI on app focus
-        refetchOnReconnect: "always",    // Silently re-sync when network returns
-        retry: 1,
-      },
-      mutations: {
-        networkMode: "offlineFirst",
-      },
-    });
-
     setMounted(true);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -162,55 +147,33 @@ function RootComponent() {
         try { await Geolocation.requestPermissions(); } catch (e) {}
       }, 1500);
     }
-  }, [queryClient]);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         
-        {/* OUTER CONTAINER: Centers the app and provides a dark background on tablets/desktop */}
-        <div 
-          className="flex justify-center w-full min-h-[100dvh]" 
-          style={{ 
-            display: mounted && isNative === false ? "none" : "flex",
-            backgroundColor: "#0A0A0A" 
-          }}
-        >
-          {/* INNER CONTAINER: Locks width for foldables/tablets and respects hardware safe areas */}
-          <div 
-            className="w-full max-w-[480px] relative bg-background shadow-2xl flex flex-col"
-            style={{ 
-              minHeight: "100dvh",
-              overflowX: "hidden",
-              paddingTop: "env(safe-area-inset-top, 0px)",
-              paddingBottom: "env(safe-area-inset-bottom, 0px)",
-              paddingLeft: "env(safe-area-inset-left, 0px)",
-              paddingRight: "env(safe-area-inset-right, 0px)",
+        <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
+          <Outlet />
+          <UpdatePromptModal />
+          <SupportChatButton />
+          <Toaster
+            position="bottom-center"
+            offset={90}
+            gap={8}
+            toastOptions={{
+              unstyled: false,
+              className: "miliki-toast",
             }}
-          >
-            <Outlet />
-            <UpdatePromptModal />
-            <SupportChatButton />
-            <Toaster
-              position="bottom-center"
-              offset={90}
-              gap={8}
-              toastOptions={{
-                unstyled: false,
-                className: "miliki-toast",
-              }}
-            />
-          </div>
+          />
         </div>
 
-        {/* WEB ACCESS BLOCKER */}
         {mounted && isNative === false && (
           <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
             <WebAccessBlocker />
           </div>
         )}
 
-        {/* LOADING SHIELD */}
         {!mounted && (
           <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
         )}
