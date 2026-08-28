@@ -133,6 +133,21 @@ function RootComponent() {
   const [isNative, setIsNative] = useState<boolean | null>(null);
 
   useEffect(() => {
+    // ── Global Offline Resilience & Persistence Configuration ──
+    queryClient.setDefaultOptions({
+      queries: {
+        gcTime: 1000 * 60 * 60 * 24 * 7, // Retain cache for 7 days
+        staleTime: 1000 * 60 * 10,       // Data remains fresh for 10 minutes
+        networkMode: "offlineFirst",     // Read immediately from cache when offline
+        refetchOnWindowFocus: false,     // Do not flash UI on app focus
+        refetchOnReconnect: "always",    // Silently re-sync when network returns
+        retry: 1,
+      },
+      mutations: {
+        networkMode: "offlineFirst",
+      },
+    });
+
     setMounted(true);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -147,7 +162,7 @@ function RootComponent() {
         try { await Geolocation.requestPermissions(); } catch (e) {}
       }, 1500);
     }
-  }, []);
+  }, [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
