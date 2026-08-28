@@ -232,7 +232,7 @@ export function OnboardingScreen() {
           — makes the action concrete and aspirational, not bureaucratic
           — the user taps knowing exactly what they're starting
 
-          Micro-copy below: "No card required · Secure · Cancel anytime"
+          Micro-copy below: "Reliable · Secure · Fast"
           — eliminates the three most common hesitations at the
             precise moment they arise (right before the tap)
           — "No card required" removes commitment fear (before and after tap);
@@ -297,7 +297,7 @@ export function OnboardingScreen() {
               opacity:       0.55,
             }}
           >
-            No card required · Secure · Cancel anytime
+            Reliable · Secure · Fast
           </p>
         </div>
 
