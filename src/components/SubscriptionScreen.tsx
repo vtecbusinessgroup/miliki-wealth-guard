@@ -483,6 +483,7 @@ async function pollForPlanUpgrade(
 }
 
 // ── Checkout modal ─────────────────────────────────────────────
+// ── Checkout modal ─────────────────────────────────────────────
 function PremiumCheckoutModal({
   plan,
   billing,
@@ -501,18 +502,14 @@ function PremiumCheckoutModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [stkSent, setStkSent]           = useState(false);
   const [phoneFocused, setPhoneFocused] = useState(false);
-  // Manual redemption state
   const [mpesaCode, setMpesaCode]       = useState("");
   const [codeFocused, setCodeFocused]   = useState(false);
   const [isRedeeming, setIsRedeeming]   = useState(false);
   const [redeemDone, setRedeemDone]     = useState(false);
   const stopPollRef                     = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
-    return () => { stopPollRef.current?.(); };
-  }, []);
+  useEffect(() => { return () => { stopPollRef.current?.(); }; }, []);
 
-  // Reset states when plan changes
   useEffect(() => {
     setActiveTab("stk");
     setStkSent(false);
@@ -525,31 +522,31 @@ function PremiumCheckoutModal({
 
   const planKey = plan.name.toLowerCase().replace(/\s+/g, "_");
 
-  // ── Dark-first token set (both themes render on dark modal) ──
-  const GOLD        = "#D4AF37";
-  const GOLD_DIM    = "rgba(212,175,55,0.65)";
-  const GOLD_GLOW   = "rgba(212,175,55,0.18)";
-  const TEXT_P      = "#FFFFFF";
-  const TEXT_M      = "#A0A0A0";
-  const TEXT_H      = "#555555";
-  const SURFACE     = "rgba(255,255,255,0.04)";
-  const SURF_BD     = "rgba(255,255,255,0.07)";
+  // ── Theme tokens — pulled directly from useTheme ─────────────
+  // Modal always sits on a rich dark card regardless of page theme.
+  // Day: warm near-black (matches AuthScreen's dark card on cream bg)
+  // Night: deep cool black
+  const MODAL_BG  = isDay
+    ? th.cardBg          // "linear-gradient(145deg,#2A2200,#1E1800,#141000)"
+    : th.heroGradient;   // "linear-gradient(145deg,#1C1A00,#1A1200,#0D0C00)"
+  const MODAL_BD  = th.cardBorder;
+  const MODAL_SH  = th.heroGlow;
+  const GOLD      = th.gold;
+  const GOLD_DIM  = th.goldDim;
+  const GOLD_GLOW = th.goldGlow;
+  const TEXT_P    = isDay ? "#FFFFFF" : th.textPrimary;
+  const TEXT_M    = isDay ? "rgba(255,255,255,0.60)" : th.textMuted;
+  const TEXT_H    = isDay ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.22)";
+  const SURF      = "rgba(255,255,255,0.06)";
+  const SURF_BD   = isDay ? `rgba(212,175,55,0.22)` : "rgba(255,255,255,0.08)";
 
-  // Day mode: rich near-black gradient; Night: deeper
-  const MODAL_BG = isDay
-    ? "linear-gradient(165deg, #1E1900 0%, #181400 45%, #0E0C00 100%)"
-    : "linear-gradient(165deg, #161200 0%, #111100 50%, #090900 100%)";
-  const MODAL_BD = isDay ? "rgba(212,175,55,0.50)" : "rgba(212,175,55,0.30)";
-  const MODAL_SH = `0 0 0 1.5px ${MODAL_BD}, 0 24px 80px -8px rgba(212,175,55,0.22), 0 48px 120px -16px rgba(0,0,0,0.9)`;
-
-  // ── STK pay handler ──────────────────────────────────────────
+  // ── STK handler ──────────────────────────────────────────────
   const handlePay = async () => {
     let cleaned = phone.replace(/[^0-9]/g, "");
     if (cleaned.startsWith("0"))        cleaned = "254" + cleaned.slice(1);
     else if (cleaned.startsWith("7") || cleaned.startsWith("1")) cleaned = "254" + cleaned;
-
     if (cleaned.length !== 12) {
-      notify.warning("Please enter a valid Kenyan phone number (e.g., 0712... or 2547...)");
+      notify.warning("Please enter a valid Kenyan phone number (e.g. 0712 345 678)");
       return;
     }
     setIsProcessing(true);
@@ -618,7 +615,7 @@ function PremiumCheckoutModal({
       });
       if (error) {
         if (error.code === "23505") {
-          notify.warning("This transaction code has already been submitted. Our team is reviewing it.");
+          notify.warning("This code was already submitted. Our team is reviewing it.");
         } else {
           notify.warning("Could not submit your code. Please try again or contact support.");
           console.error(error);
@@ -634,190 +631,188 @@ function PremiumCheckoutModal({
     }
   };
 
-  // ── Tab pill renderer ────────────────────────────────────────
-  const TabPill = ({ id, label, icon: Icon }: { id: CheckoutTab; label: string; icon: typeof Smartphone }) => {
-    const active = activeTab === id;
-    return (
-      <button
-        onClick={() => setActiveTab(id)}
-        style={{
-          flex: 1, height: 38, border: "none", borderRadius: 10, cursor: "pointer",
-          background: active ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent",
-          color: active ? "#000" : TEXT_M,
-          fontFamily: "Inter", fontSize: 12, fontWeight: active ? 800 : 600,
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-          transition: "all 0.2s ease",
-        }}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center"
-      style={{ background: "rgba(0,0,0,0.90)", backdropFilter: "blur(16px)" }}
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(18px)" }}
       onClick={onClose}
     >
       <style>{`
-        @keyframes co-up     { from { transform: translateY(48px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        @keyframes co-shim   { 0% { transform: translateX(-130%) skewX(-14deg); } 100% { transform: translateX(240%) skewX(-14deg); } }
-        @keyframes co-ring   { 0%,100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.4); } 55% { box-shadow: 0 0 0 8px rgba(212,175,55,0); } }
-        @keyframes co-spin   { to { transform: rotate(360deg); } }
-        @keyframes co-fade   { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
-        @keyframes co-bounce { 0%,80%,100% { transform:scale(0.55); opacity:0.35; } 40% { transform:scale(1); opacity:1; } }
-        @keyframes co-pulse  { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+        @keyframes co-up    { from { transform:translateY(36px);opacity:0; } to { transform:translateY(0);opacity:1; } }
+        @keyframes co-shim  { 0% { transform:translateX(-130%) skewX(-14deg); } 100% { transform:translateX(240%) skewX(-14deg); } }
+        @keyframes co-ring  { 0%,100% { box-shadow:0 0 0 0 rgba(212,175,55,0.5); } 55% { box-shadow:0 0 0 7px rgba(212,175,55,0); } }
+        @keyframes co-spin  { to { transform:rotate(360deg); } }
+        @keyframes co-fade  { from { opacity:0;transform:scale(0.96); } to { opacity:1;transform:scale(1); } }
+        @keyframes co-dot   { 0%,80%,100% { transform:scale(0.5);opacity:0.3; } 40% { transform:scale(1);opacity:1; } }
       `}</style>
 
-      {/* ── Full-screen modal card ───────────────────────────── */}
+      {/* ── Modal card — AuthScreen-style dark card ───────────── */}
       <div
-        className="w-full flex flex-col overflow-hidden"
+        className="w-full sm:max-w-[390px] flex flex-col overflow-hidden"
         style={{
-          height: "100dvh",
           background: MODAL_BG,
-          boxShadow: MODAL_SH,
-          animation: "co-up 0.40s cubic-bezier(0.22,1,0.36,1) forwards",
+          border: `1.5px solid ${MODAL_BD}`,
+          borderRadius: "28px 28px 0 0",
+          boxShadow: `${MODAL_SH}, 0 -8px 60px rgba(0,0,0,0.7)`,
+          animation: "co-up 0.38s cubic-bezier(0.22,1,0.36,1) forwards",
+          maxHeight: "96dvh",
+          overflow: "hidden",
+          position: "relative",
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ── Ambient shimmer ─────────────────────────────────── */}
-        <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
-          <div style={{ position: "absolute", top: 0, bottom: 0, width: "36%", background: `linear-gradient(90deg, transparent, ${GOLD_GLOW}, transparent)`, animation: "co-shim 5s ease-in-out 0.8s infinite" }} />
+        {/* Shimmer sweep */}
+        <div style={{ position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none",borderRadius:"inherit" }}>
+          <div style={{ position:"absolute",top:0,bottom:0,width:"38%",background:`linear-gradient(90deg,transparent,${GOLD_GLOW},transparent)`,animation:"co-shim 5s ease-in-out 1s infinite" }} />
         </div>
 
-        {/* ── Gold rule at top ─────────────────────────────────── */}
-        <div style={{ height: 3, flexShrink: 0, background: `linear-gradient(90deg, transparent, ${GOLD} 35%, #B8920A 70%, transparent)` }} />
+        {/* Gold top rule */}
+        <div style={{ height:3,flexShrink:0,background:`linear-gradient(90deg,transparent,${GOLD} 38%,${isDay?"#A8860C":"#C09030"} 68%,transparent)` }} />
 
-        {/* ── Scrollable body ──────────────────────────────────── */}
-        <div className="flex flex-col flex-1 overflow-y-auto" style={{ padding: "18px 22px 40px" }}>
+        {/* Drag handle */}
+        <div style={{ display:"flex",justifyContent:"center",padding:"10px 0 4px" }}>
+          <div style={{ width:34,height:4,borderRadius:99,background:"rgba(255,255,255,0.14)" }} />
+        </div>
 
-          {/* Header */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(212,175,55,0.10)", border: `1px solid rgba(212,175,55,0.28)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <Shield size={17} color={GOLD} />
+        {/* ── Scrollable body ────────────────────────────────── */}
+        <div style={{ padding:"8px 20px 28px",overflowY:"auto",flex:1 }}>
+
+          {/* ── HEADER ───────────────────────────────────────── */}
+          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16 }}>
+            <div style={{ display:"flex",alignItems:"center",gap:10 }}>
+              <div style={{ width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:`1px solid ${GOLD}44`,display:"flex",alignItems:"center",justifyContent:"center" }}>
+                <Shield size={18} color={GOLD} />
               </div>
               <div>
-                <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: GOLD, fontFamily: "Inter" }}>SECURE CHECKOUT</div>
-                <div style={{ fontSize: 10, color: TEXT_H, fontFamily: "Inter", letterSpacing: 0.5 }}>256-bit encrypted · Supabase verified</div>
+                <div style={{ fontSize:12,fontWeight:800,letterSpacing:2,color:GOLD,fontFamily:"Inter",lineHeight:1 }}>SECURE CHECKOUT</div>
+                <div style={{ fontSize:9.5,color:TEXT_M,fontFamily:"Inter",letterSpacing:0.3,marginTop:2 }}>256-bit encrypted · Supabase verified</div>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              style={{ width: 32, height: 32, borderRadius: 99, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: TEXT_M }}
-            >
-              <X size={15} />
+            <button onClick={onClose} aria-label="Close" style={{ width:30,height:30,borderRadius:99,background:"rgba(255,255,255,0.08)",border:`1px solid ${SURF_BD}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:TEXT_M }}>
+              <X size={14} />
             </button>
           </div>
 
-          {/* Plan summary */}
-          <div style={{ background: SURFACE, border: `1px solid ${SURF_BD}`, borderRadius: 18, padding: "16px 18px", marginBottom: 22, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          {/* ── PLAN SUMMARY ─────────────────────────────────── */}
+          <div style={{ background:SURF,border:`1px solid ${SURF_BD}`,borderRadius:16,padding:"12px 16px",marginBottom:14,display:"flex",alignItems:"center",justifyContent:"space-between" }}>
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                <Crown size={11} color={GOLD} />
-                <span style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 800, color: GOLD, letterSpacing: 1.8, textTransform: "uppercase" }}>Upgrading To</span>
+              <div style={{ display:"flex",alignItems:"center",gap:5,marginBottom:3 }}>
+                <Crown size={10} color={GOLD} />
+                <span style={{ fontFamily:"Inter",fontSize:8.5,fontWeight:800,color:GOLD,letterSpacing:1.8,textTransform:"uppercase" }}>Upgrading To</span>
               </div>
-              <div className="font-display" style={{ fontSize: 20, fontWeight: 700, color: TEXT_P, lineHeight: 1.1 }}>{plan.name}</div>
-              <div style={{ fontFamily: "Inter", fontSize: 10, color: TEXT_M, marginTop: 3 }}>
+              <div className="font-display" style={{ fontSize:17,fontWeight:700,color:TEXT_P,lineHeight:1.1 }}>{plan.name}</div>
+              <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,marginTop:2 }}>
                 Billed {billing === "monthly" ? "monthly" : "annually"} · cancel anytime
               </div>
             </div>
-            <div style={{ textAlign: "right" }}>
-              <div className="font-display" style={{ fontSize: 30, fontWeight: 800, color: GOLD, lineHeight: 1 }}>KES {plan.price.toLocaleString()}</div>
-              <div style={{ fontFamily: "Inter", fontSize: 10, color: TEXT_M }}>/{billing === "monthly" ? "mo" : "yr"}</div>
+            <div style={{ textAlign:"right" }}>
+              <div className="font-display" style={{ fontSize:26,fontWeight:800,color:GOLD,lineHeight:1 }}>KES {plan.price.toLocaleString()}</div>
+              <div style={{ fontFamily:"Inter",fontSize:9,color:TEXT_M }}>/{billing === "monthly" ? "mo" : "yr"}</div>
             </div>
           </div>
 
-          {/* ── Payment rail with gateway descriptions ─────────── */}
-          <div style={{ marginBottom: 22 }}>
-            <div style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 700, color: TEXT_H, letterSpacing: 2, textTransform: "uppercase", marginBottom: 10 }}>
+          {/* ── PAYMENT RAIL — compact single-line cards ──────── */}
+          <div style={{ marginBottom:14 }}>
+            <div style={{ fontFamily:"Inter",fontSize:8.5,fontWeight:700,color:TEXT_H,letterSpacing:2,textTransform:"uppercase",marginBottom:8 }}>
               Secured Payment Rail
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display:"flex",flexDirection:"column",gap:6 }}>
 
-              {/* Safaricom row */}
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, background: SURFACE, border: `1px solid rgba(34,197,94,0.18)`, borderRadius: 14, padding: "11px 14px" }}>
-                <div style={{ width: 38, height: 38, borderRadius: "50%", overflow: "hidden", background: "#fff", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  <img src="/safaricom-logo.jpg" alt="Safaricom" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              {/* Safaricom */}
+              <div style={{ display:"flex",alignItems:"center",gap:10,background:SURF,border:`1px solid rgba(34,197,94,0.15)`,borderRadius:12,padding:"9px 12px" }}>
+                <div style={{ width:32,height:32,borderRadius:"50%",overflow:"hidden",background:"#fff",flexShrink:0,boxShadow:"0 2px 6px rgba(0,0,0,0.5)" }}>
+                  <img src="/safaricom-logo.jpg" alt="Safaricom" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: TEXT_P, lineHeight: 1.2 }}>Safaricom</div>
-                  <div style={{ fontFamily: "Inter", fontSize: 10, color: TEXT_M, marginTop: 2, lineHeight: 1.5 }}>
-                    Kenya's #1 telco network. Your STK Push is routed directly through Safaricom's secure infrastructure — same network that powers 30M+ Kenyan transactions daily.
-                  </div>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontFamily:"Inter",fontSize:11.5,fontWeight:700,color:TEXT_P }}>Safaricom</div>
+                  <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,lineHeight:1.4 }}>Kenya's #1 telco — your STK Push routes through 30M+ daily transactions.</div>
                 </div>
               </div>
 
-              {/* M-Pesa row */}
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, background: SURFACE, border: `1px solid rgba(34,197,94,0.18)`, borderRadius: 14, padding: "11px 14px" }}>
-                <div style={{ width: 38, height: 38, borderRadius: "50%", overflow: "hidden", background: "#fff", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  <img src="/mpesa-logo.jpg" alt="M-Pesa" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              {/* M-Pesa */}
+              <div style={{ display:"flex",alignItems:"center",gap:10,background:SURF,border:`1px solid rgba(34,197,94,0.15)`,borderRadius:12,padding:"9px 12px" }}>
+                <div style={{ width:32,height:32,borderRadius:"50%",overflow:"hidden",background:"#fff",flexShrink:0,boxShadow:"0 2px 6px rgba(0,0,0,0.5)" }}>
+                  <img src="/mpesa-logo.jpg" alt="M-Pesa" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: TEXT_P, lineHeight: 1.2 }}>M-Pesa</div>
-                  <div style={{ fontFamily: "Inter", fontSize: 10, color: TEXT_M, marginTop: 2, lineHeight: 1.5 }}>
-                    Africa's most trusted mobile money platform. PIN-protected, real-time confirmation, and instant upgrade activation — your money moves only when you approve it.
-                  </div>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontFamily:"Inter",fontSize:11.5,fontWeight:700,color:TEXT_P }}>M-Pesa</div>
+                  <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,lineHeight:1.4 }}>PIN-protected — your money moves only when you approve it.</div>
                 </div>
               </div>
 
-              {/* SmartPay row */}
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, background: SURFACE, border: `1px solid rgba(212,175,55,0.18)`, borderRadius: 14, padding: "11px 14px" }}>
-                <div style={{ width: 38, height: 38, borderRadius: 10, overflow: "hidden", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  <img src="/smartpay-logo.jpg" alt="SmartPay" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              {/* SmartPay */}
+              <div style={{ display:"flex",alignItems:"center",gap:10,background:SURF,border:`1px solid ${GOLD}22`,borderRadius:12,padding:"9px 12px" }}>
+                <div style={{ width:32,height:32,borderRadius:9,overflow:"hidden",flexShrink:0,boxShadow:"0 2px 6px rgba(0,0,0,0.5)" }}>
+                  <img src="/smartpay-logo.jpg" alt="SmartPay" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <div style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: TEXT_P, lineHeight: 1.2 }}>SmartPay</div>
-                    <div style={{ fontFamily: "Inter", fontSize: 8, fontWeight: 800, color: GOLD, letterSpacing: 1.5, textTransform: "uppercase" }}>Gateway</div>
+                <div style={{ flex:1 }}>
+                  <div style={{ display:"flex",alignItems:"center",gap:6 }}>
+                    <span style={{ fontFamily:"Inter",fontSize:11.5,fontWeight:700,color:TEXT_P }}>SmartPay</span>
+                    <span style={{ fontFamily:"Inter",fontSize:7.5,fontWeight:800,color:GOLD,letterSpacing:1.5,textTransform:"uppercase" }}>Gateway</span>
                   </div>
-                  <div style={{ fontFamily: "Inter", fontSize: 10, color: TEXT_M, marginTop: 2, lineHeight: 1.5 }}>
-                    MILIKI's certified payment processor. Handles STK orchestration, real-time plan activation, and automatic reconciliation — so your upgrade is never left waiting.
-                  </div>
+                  <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,lineHeight:1.4 }}>MILIKI's certified processor — instant plan activation, no waiting.</div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0, marginTop: 2 }}>
+                <div style={{ display:"flex",alignItems:"center",gap:3,flexShrink:0 }}>
                   <Lock size={9} color={GOLD_DIM} />
-                  <span style={{ fontFamily: "Inter", fontSize: 8, color: TEXT_H }}>SSL</span>
+                  <span style={{ fontFamily:"Inter",fontSize:8,color:TEXT_H }}>SSL</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* ── Tab switcher ─────────────────────────────────────── */}
-          <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 13, padding: 4, display: "flex", gap: 4, marginBottom: 20 }}>
-            <TabPill id="stk" label="STK Push" icon={Smartphone} />
-            <TabPill id="manual" label="Vault Code" icon={KeyRound} />
+          {/* ── TAB SWITCHER ─────────────────────────────────── */}
+          <div style={{ background:"rgba(255,255,255,0.05)",border:`1px solid ${SURF_BD}`,borderRadius:12,padding:4,display:"flex",gap:4,marginBottom:14 }}>
+            {(["stk","manual"] as CheckoutTab[]).map((id) => {
+              const active = activeTab === id;
+              const Icon   = id === "stk" ? Smartphone : KeyRound;
+              const label  = id === "stk" ? "STK Push" : "Vault Code";
+              return (
+                <button
+                  key={id}
+                  onClick={() => setActiveTab(id)}
+                  style={{
+                    flex:1,height:36,border:"none",borderRadius:9,cursor:"pointer",
+                    background: active ? `linear-gradient(135deg,${GOLD},${isDay?"#7A5C0A":"#A8860C"})` : "transparent",
+                    color: active ? "#000" : TEXT_M,
+                    fontFamily:"Inter",fontSize:12,fontWeight:active?800:600,
+                    display:"flex",alignItems:"center",justifyContent:"center",gap:6,
+                    transition:"all 0.2s ease",
+                  }}
+                >
+                  <Icon size={12} />
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* ── STK Push tab ─────────────────────────────────────── */}
+          {/* ── STK PUSH TAB ─────────────────────────────────── */}
           {activeTab === "stk" && (
-            <div style={{ animation: "co-fade 0.25s ease forwards" }}>
+            <div style={{ animation:"co-fade 0.22s ease forwards" }}>
               {!stkSent ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  {/* Phone field */}
+                <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
+                  {/* Phone input */}
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                      <div style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: TEXT_M, letterSpacing: 1, textTransform: "uppercase" }}>M-Pesa Number</div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                        <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#22C55E", animation: "co-ring 2s infinite" }} />
-                        <span style={{ fontFamily: "Inter", fontSize: 9, color: "#22C55E", fontWeight: 700, letterSpacing: 1 }}>LIVE</span>
+                    <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:7 }}>
+                      <span style={{ fontFamily:"Inter",fontSize:9.5,fontWeight:700,color:TEXT_M,letterSpacing:1,textTransform:"uppercase" }}>M-Pesa Number</span>
+                      <div style={{ display:"flex",alignItems:"center",gap:5 }}>
+                        <div style={{ width:6,height:6,borderRadius:"50%",background:"#22C55E",animation:"co-ring 2s infinite" }} />
+                        <span style={{ fontFamily:"Inter",fontSize:8.5,color:"#22C55E",fontWeight:700,letterSpacing:0.5 }}>LIVE</span>
                       </div>
                     </div>
-                    <div style={{ display: "flex", borderRadius: 14, overflow: "hidden", border: `1.5px solid ${phoneFocused ? GOLD : "rgba(255,255,255,0.09)"}`, transition: "border-color 0.2s ease, box-shadow 0.2s ease", boxShadow: phoneFocused ? `0 0 0 3px ${GOLD_GLOW}` : "none" }}>
-                      <div style={{ padding: "0 14px", background: "rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 6, borderRight: "1px solid rgba(255,255,255,0.06)", flexShrink: 0 }}>
-                        <Smartphone size={13} color={GOLD} />
-                        <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: GOLD }}>+254</span>
+                    <div style={{ display:"flex",borderRadius:13,overflow:"hidden",border:`1.5px solid ${phoneFocused ? GOLD : SURF_BD}`,transition:"border-color 0.2s,box-shadow 0.2s",boxShadow:phoneFocused?`0 0 0 3px ${GOLD_GLOW}`:"none" }}>
+                      <div style={{ padding:"0 13px",background:"rgba(255,255,255,0.05)",display:"flex",alignItems:"center",gap:6,borderRight:`1px solid ${SURF_BD}`,flexShrink:0 }}>
+                        <Smartphone size={12} color={GOLD} />
+                        <span style={{ fontFamily:"Inter",fontSize:13,fontWeight:700,color:GOLD }}>+254</span>
                       </div>
                       <input
-                        type="tel" value={phone}
+                        type="tel"
+                        value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         onFocus={() => setPhoneFocused(true)}
                         onBlur={() => setPhoneFocused(false)}
-                        placeholder="712 345 678"
-                        style={{ flex: 1, height: 52, background: "transparent", border: "none", outline: "none", padding: "0 16px", color: TEXT_P, fontFamily: "Inter", fontSize: 16, fontWeight: 600, letterSpacing: 0.5 }}
+                        placeholder="7XX XXX XXX"
+                        style={{ flex:1,height:48,background:"transparent",border:"none",outline:"none",padding:"0 14px",color:TEXT_P,fontFamily:"Inter",fontSize:15,fontWeight:600,letterSpacing:0.8 }}
                       />
                     </div>
                   </div>
@@ -827,62 +822,57 @@ function PremiumCheckoutModal({
                     onClick={handlePay}
                     disabled={isProcessing}
                     style={{
-                      width: "100%", height: 56, border: "none", borderRadius: 16,
-                      cursor: isProcessing ? "not-allowed" : "pointer",
-                      background: isProcessing ? "rgba(212,175,55,0.35)" : "linear-gradient(135deg, #D4AF37 0%, #C09030 55%, #A8860C 100%)",
-                      color: "#000", fontFamily: "Inter", fontSize: 16, fontWeight: 800, letterSpacing: 0.3,
-                      display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
-                      boxShadow: isProcessing ? "none" : "0 8px 32px rgba(212,175,55,0.38)",
-                      position: "relative", overflow: "hidden",
+                      width:"100%",height:52,border:"none",borderRadius:14,
+                      cursor:isProcessing?"not-allowed":"pointer",
+                      background:isProcessing?`${GOLD}55`:`linear-gradient(135deg,${GOLD},${isDay?"#7A5C0A":"#A8860C"})`,
+                      color:"#000",fontFamily:"Inter",fontSize:15,fontWeight:800,letterSpacing:0.3,
+                      display:"flex",alignItems:"center",justifyContent:"center",gap:8,
+                      boxShadow:isProcessing?"none":`0 6px 28px ${GOLD_GLOW}`,
+                      position:"relative",overflow:"hidden",
                     }}
                   >
                     {!isProcessing && (
-                      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden", borderRadius: 16 }}>
-                        <div style={{ position: "absolute", top: 0, bottom: 0, width: "40%", background: "linear-gradient(90deg,transparent,rgba(255,255,255,0.20),transparent)", animation: "co-shim 3s ease-in-out 2s infinite" }} />
+                      <div style={{ position:"absolute",inset:0,overflow:"hidden",borderRadius:14,pointerEvents:"none" }}>
+                        <div style={{ position:"absolute",top:0,bottom:0,width:"40%",background:"linear-gradient(90deg,transparent,rgba(255,255,255,0.18),transparent)",animation:"co-shim 3s ease-in-out 2s infinite" }} />
                       </div>
                     )}
                     {isProcessing
-                      ? <><Loader2 size={18} style={{ animation: "co-spin 0.8s linear infinite" }} /> Processing…</>
-                      : <><Lock size={16} /> Pay KES {plan.price.toLocaleString()}</>}
+                      ? <><Loader2 size={17} style={{ animation:"co-spin 0.8s linear infinite" }} /> Processing…</>
+                      : <><Lock size={15} /> Pay KES {plan.price.toLocaleString()}</>}
                   </button>
 
                   {/* Micro-trust */}
-                  <div style={{ display: "flex", justifyContent: "center", gap: 20 }}>
-                    {[{ icon: Shield, label: "Secure" }, { icon: Lock, label: "Private" }, { icon: RefreshCw, label: "Cancel Anytime" }].map(({ icon: Ic, label }) => (
-                      <div key={label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <div style={{ display:"flex",justifyContent:"center",gap:18 }}>
+                    {[{Icon:Shield,l:"Secure"},{Icon:Lock,l:"Private"},{Icon:RefreshCw,l:"Cancel Anytime"}].map(({Icon:Ic,l}) => (
+                      <div key={l} style={{ display:"flex",alignItems:"center",gap:4 }}>
                         <Ic size={10} color={GOLD_DIM} />
-                        <span style={{ fontFamily: "Inter", fontSize: 9.5, color: TEXT_H, fontWeight: 600 }}>{label}</span>
+                        <span style={{ fontFamily:"Inter",fontSize:9,color:TEXT_H,fontWeight:600 }}>{l}</span>
                       </div>
                     ))}
                   </div>
 
                   {/* STK notice */}
-                  <div style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(212,175,55,0.05)", border: "1px solid rgba(212,175,55,0.18)", display: "flex", gap: 10 }}>
-                    <AlertCircle size={14} color={GOLD} style={{ flexShrink: 0, marginTop: 1 }} />
-                    <p style={{ fontFamily: "Inter", fontSize: 11, color: "#C0C0C0", lineHeight: 1.65, margin: 0 }}>
-                      You'll receive an <strong style={{ color: TEXT_P }}>M-Pesa STK Push</strong> on your phone. Enter your PIN — your plan upgrades the instant payment clears.
+                  <div style={{ padding:"10px 12px",borderRadius:11,background:`${GOLD}08`,border:`1px solid ${GOLD}22`,display:"flex",gap:9 }}>
+                    <AlertCircle size={13} color={GOLD} style={{ flexShrink:0,marginTop:1 }} />
+                    <p style={{ fontFamily:"Inter",fontSize:10.5,color:TEXT_M,lineHeight:1.6,margin:0 }}>
+                      You'll receive an <strong style={{ color:TEXT_P }}>M-Pesa STK Push</strong>. Enter your PIN — plan upgrades instantly.
                     </p>
                   </div>
                 </div>
               ) : (
-                /* STK waiting state */
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "24px 0", animation: "co-fade 0.3s ease forwards" }}>
-                  <div style={{ width: 72, height: 72, borderRadius: "50%", border: `2px solid ${GOLD}`, display: "flex", alignItems: "center", justifyContent: "center", animation: "co-ring 1.6s ease-in-out infinite" }}>
-                    <Smartphone size={28} color={GOLD} />
+                /* STK waiting */
+                <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:14,padding:"16px 0",animation:"co-fade 0.3s ease forwards" }}>
+                  <div style={{ width:64,height:64,borderRadius:"50%",border:`2px solid ${GOLD}`,display:"flex",alignItems:"center",justifyContent:"center",animation:"co-ring 1.6s ease-in-out infinite" }}>
+                    <Smartphone size={26} color={GOLD} />
                   </div>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} style={{ width: 7, height: 7, borderRadius: "50%", background: GOLD, animation: `co-bounce 1.2s ease-in-out ${i * 0.18}s infinite` }} />
-                    ))}
+                  <div style={{ display:"flex",gap:5 }}>
+                    {[0,1,2].map((i) => <div key={i} style={{ width:6,height:6,borderRadius:"50%",background:GOLD,animation:`co-dot 1.2s ease-in-out ${i*0.18}s infinite` }} />)}
                   </div>
-                  <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: TEXT_P, textAlign: "center" }}>Check your phone</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 13, color: TEXT_M, textAlign: "center", lineHeight: 1.65, maxWidth: 280 }}>
+                  <p style={{ fontFamily:"Inter",fontSize:15,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Check your phone</p>
+                  <p style={{ fontFamily:"Inter",fontSize:12,color:TEXT_M,textAlign:"center",lineHeight:1.65,maxWidth:260 }}>
                     Enter your M-Pesa PIN to confirm.<br />Your plan upgrades the instant payment clears.
                   </p>
-                  <button
-                    onClick={() => setStkSent(false)}
-                    style={{ fontFamily: "Inter", fontSize: 12, color: TEXT_H, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}
-                  >
+                  <button onClick={() => setStkSent(false)} style={{ fontFamily:"Inter",fontSize:11,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline" }}>
                     Didn't receive it? Try again
                   </button>
                 </div>
@@ -890,56 +880,53 @@ function PremiumCheckoutModal({
             </div>
           )}
 
-          {/* ── Vault Code tab (manual redemption) ───────────────── */}
+          {/* ── VAULT CODE TAB ───────────────────────────────── */}
           {activeTab === "manual" && (
-            <div style={{ animation: "co-fade 0.25s ease forwards" }}>
+            <div style={{ animation:"co-fade 0.22s ease forwards" }}>
               {!redeemDone ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  {/* Explainer banner */}
-                  <div style={{ padding: "14px 16px", borderRadius: 14, background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.22)" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                      <KeyRound size={15} color={GOLD} />
-                      <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 800, color: GOLD, letterSpacing: 0.5 }}>VAULT CODE — Emergency Unlock</span>
+                <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
+                  {/* Explainer */}
+                  <div style={{ padding:"12px 14px",borderRadius:13,background:`${GOLD}08`,border:`1px solid ${GOLD}28` }}>
+                    <div style={{ display:"flex",alignItems:"center",gap:7,marginBottom:6 }}>
+                      <KeyRound size={13} color={GOLD} />
+                      <span style={{ fontFamily:"Inter",fontSize:11,fontWeight:800,color:GOLD,letterSpacing:0.4 }}>VAULT CODE — Emergency Unlock</span>
                     </div>
-                    <p style={{ fontFamily: "Inter", fontSize: 11, color: TEXT_M, lineHeight: 1.65, margin: 0 }}>
-                      If your M-Pesa payment went through but the STK Push didn't trigger a plan upgrade, submit your <strong style={{ color: TEXT_P }}>M-Pesa transaction code</strong> here. Our system will verify and activate your plan — typically within 30 minutes.
+                    <p style={{ fontFamily:"Inter",fontSize:10,color:TEXT_M,lineHeight:1.6,margin:0 }}>
+                      Paid via M-Pesa but your plan didn't upgrade? Submit your <strong style={{ color:TEXT_P }}>transaction code</strong> — our team verifies and activates within 30 min.
                     </p>
                   </div>
 
-                  {/* Step hints */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {[
-                      "Open your M-Pesa SMS inbox",
-                      "Copy the transaction code (e.g. QJK7LM2N1P)",
-                      "Paste it below and hit Unlock Plan",
-                    ].map((step, i) => (
-                      <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                        <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.30)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>
-                          <span style={{ fontFamily: "Inter", fontSize: 8, fontWeight: 800, color: GOLD }}>{i + 1}</span>
+                  {/* Steps */}
+                  <div style={{ display:"flex",flexDirection:"column",gap:5 }}>
+                    {["Open M-Pesa SMS inbox","Copy the transaction code (e.g. QJK7LM2N1P)","Paste below and tap Unlock Plan"].map((step,i) => (
+                      <div key={i} style={{ display:"flex",alignItems:"center",gap:9 }}>
+                        <div style={{ width:18,height:18,borderRadius:"50%",background:`${GOLD}18`,border:`1px solid ${GOLD}35`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
+                          <span style={{ fontFamily:"Inter",fontSize:8,fontWeight:800,color:GOLD }}>{i+1}</span>
                         </div>
-                        <span style={{ fontFamily: "Inter", fontSize: 11, color: TEXT_M, lineHeight: 1.55 }}>{step}</span>
+                        <span style={{ fontFamily:"Inter",fontSize:10.5,color:TEXT_M,lineHeight:1.45 }}>{step}</span>
                       </div>
                     ))}
                   </div>
 
                   {/* Code input */}
                   <div>
-                    <div style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: TEXT_M, letterSpacing: 1, textTransform: "uppercase", marginBottom: 8 }}>M-Pesa Transaction Code</div>
+                    <div style={{ fontFamily:"Inter",fontSize:9.5,fontWeight:700,color:TEXT_M,letterSpacing:1,textTransform:"uppercase",marginBottom:7 }}>M-Pesa Transaction Code</div>
                     <input
                       type="text"
                       value={mpesaCode}
                       onChange={(e) => setMpesaCode(e.target.value.toUpperCase())}
                       onFocus={() => setCodeFocused(true)}
                       onBlur={() => setCodeFocused(false)}
-                      placeholder="e.g. QJK7LM2N1P"
+                      placeholder="E.G. QJK7LM2N1P"
                       maxLength={20}
                       style={{
-                        width: "100%", height: 52, borderRadius: 14, border: `1.5px solid ${codeFocused ? GOLD : "rgba(255,255,255,0.09)"}`,
-                        background: "rgba(255,255,255,0.04)", outline: "none", padding: "0 16px",
-                        color: GOLD, fontFamily: "monospace", fontSize: 18, fontWeight: 700, letterSpacing: 2,
-                        transition: "border-color 0.2s ease, box-shadow 0.2s ease",
-                        boxShadow: codeFocused ? `0 0 0 3px ${GOLD_GLOW}` : "none",
-                        textTransform: "uppercase",
+                        width:"100%",height:50,borderRadius:13,
+                        border:`1.5px solid ${codeFocused ? GOLD : SURF_BD}`,
+                        background:SURF,outline:"none",padding:"0 16px",
+                        color:GOLD,fontFamily:"monospace",fontSize:17,fontWeight:700,
+                        letterSpacing:2.5,transition:"border-color 0.2s,box-shadow 0.2s",
+                        boxShadow:codeFocused?`0 0 0 3px ${GOLD_GLOW}`:"none",
+                        textTransform:"uppercase",
                       }}
                     />
                   </div>
@@ -949,53 +936,51 @@ function PremiumCheckoutModal({
                     onClick={handleRedeem}
                     disabled={isRedeeming || mpesaCode.trim().length < 8}
                     style={{
-                      width: "100%", height: 54, border: "none", borderRadius: 16,
-                      cursor: (isRedeeming || mpesaCode.trim().length < 8) ? "not-allowed" : "pointer",
-                      background: (isRedeeming || mpesaCode.trim().length < 8)
-                        ? "rgba(212,175,55,0.25)"
-                        : "linear-gradient(135deg, #D4AF37 0%, #C09030 55%, #A8860C 100%)",
-                      color: "#000", fontFamily: "Inter", fontSize: 15, fontWeight: 800,
-                      display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                      boxShadow: (isRedeeming || mpesaCode.trim().length < 8) ? "none" : "0 6px 28px rgba(212,175,55,0.32)",
+                      width:"100%",height:50,border:"none",borderRadius:14,
+                      cursor:(isRedeeming||mpesaCode.trim().length<8)?"not-allowed":"pointer",
+                      background:(isRedeeming||mpesaCode.trim().length<8)
+                        ?`${GOLD}30`
+                        :`linear-gradient(135deg,${GOLD},${isDay?"#7A5C0A":"#A8860C"})`,
+                      color:"#000",fontFamily:"Inter",fontSize:14,fontWeight:800,
+                      display:"flex",alignItems:"center",justifyContent:"center",gap:8,
+                      boxShadow:(isRedeeming||mpesaCode.trim().length<8)?"none":`0 5px 24px ${GOLD_GLOW}`,
                     }}
                   >
                     {isRedeeming
-                      ? <><Loader2 size={17} style={{ animation: "co-spin 0.8s linear infinite" }} /> Submitting…</>
-                      : <><KeyRound size={15} /> Unlock Plan with Code</>}
+                      ? <><Loader2 size={16} style={{ animation:"co-spin 0.8s linear infinite" }} /> Submitting…</>
+                      : <><KeyRound size={14} /> Unlock Plan with Code</>}
                   </button>
 
                   {/* Disclaimer */}
-                  <div style={{ padding: "10px 14px", borderRadius: 11, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", display: "flex", gap: 9 }}>
-                    <AlertCircle size={13} color={TEXT_H} style={{ flexShrink: 0, marginTop: 1 }} />
-                    <p style={{ fontFamily: "Inter", fontSize: 10, color: TEXT_H, lineHeight: 1.6, margin: 0 }}>
-                      Vault Code submissions are reviewed by the MILIKI team. One code unlocks one plan upgrade. Fraudulent codes are permanently blacklisted.
+                  <div style={{ padding:"9px 12px",borderRadius:10,background:"rgba(255,255,255,0.03)",border:`1px solid ${SURF_BD}`,display:"flex",gap:8 }}>
+                    <AlertCircle size={12} color={TEXT_H} style={{ flexShrink:0,marginTop:1 }} />
+                    <p style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_H,lineHeight:1.55,margin:0 }}>
+                      Vault Code submissions are reviewed by the MILIKI team. One code unlocks one plan. Fraudulent codes are permanently blacklisted.
                     </p>
                   </div>
                 </div>
               ) : (
-                /* Success state */
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "32px 0", animation: "co-fade 0.35s ease forwards" }}>
-                  <div style={{ width: 72, height: 72, borderRadius: "50%", background: "rgba(34,197,94,0.12)", border: "2px solid #22C55E", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <CheckCircle2 size={32} color="#22C55E" />
+                /* Success */
+                <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:14,padding:"20px 0",animation:"co-fade 0.3s ease forwards" }}>
+                  <div style={{ width:64,height:64,borderRadius:"50%",background:"rgba(34,197,94,0.10)",border:"2px solid #22C55E",display:"flex",alignItems:"center",justifyContent:"center" }}>
+                    <CheckCircle2 size={28} color="#22C55E" />
                   </div>
-                  <div style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: TEXT_P, textAlign: "center" }}>Code Submitted</div>
-                  <p style={{ fontFamily: "Inter", fontSize: 13, color: TEXT_M, textAlign: "center", lineHeight: 1.7, maxWidth: 290 }}>
-                    Your M-Pesa code <strong style={{ color: GOLD, fontFamily: "monospace" }}>{mpesaCode}</strong> has been logged. The MILIKI team will verify and activate your <strong style={{ color: TEXT_P }}>{plan.name}</strong> plan — typically within 30 minutes.
+                  <div style={{ fontFamily:"Inter",fontSize:15,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Code Submitted</div>
+                  <p style={{ fontFamily:"Inter",fontSize:12,color:TEXT_M,textAlign:"center",lineHeight:1.7,maxWidth:280 }}>
+                    Code <strong style={{ color:GOLD,fontFamily:"monospace" }}>{mpesaCode}</strong> logged. MILIKI team will activate your <strong style={{ color:TEXT_P }}>{plan.name}</strong> plan within 30 minutes.
                   </p>
-                  <div style={{ padding: "10px 18px", borderRadius: 99, background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.25)" }}>
-                    <span style={{ fontFamily: "Inter", fontSize: 11, color: "#22C55E", fontWeight: 700 }}>We'll notify you the moment it's live.</span>
+                  <div style={{ padding:"8px 16px",borderRadius:99,background:"rgba(34,197,94,0.07)",border:"1px solid rgba(34,197,94,0.22)" }}>
+                    <span style={{ fontFamily:"Inter",fontSize:10.5,color:"#22C55E",fontWeight:700 }}>We'll notify you the moment it's live.</span>
                   </div>
-                  <button
-                    onClick={onClose}
-                    style={{ marginTop: 8, fontFamily: "Inter", fontSize: 12, color: TEXT_H, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}
-                  >
+                  <button onClick={onClose} style={{ fontFamily:"Inter",fontSize:11,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline",marginTop:4 }}>
                     Close and return to MILIKI
                   </button>
                 </div>
               )}
             </div>
           )}
-        </div>
+
+        </div>{/* end scrollable body */}
       </div>
     </div>
   );
@@ -1058,4 +1043,3 @@ export function SubscriptionScreen() {
     </div>
   );
 }
-
