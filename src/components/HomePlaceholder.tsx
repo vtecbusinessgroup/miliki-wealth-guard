@@ -54,8 +54,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 
 // ─────────────────────────────────────────────────────────────────
 // All helper functions and sub-components preserved exactly from
-// original HomePlaceholder.tsx (bubbles, greeting, TrendChart,
-// UpcomingBillsStrip, CashFlowForecast, generateMilikiPDF, etc.)
+// original HomePlaceholder.tsx
 // ─────────────────────────────────────────────────────────────────
 
 const FALLBACK_TIPS = [
@@ -197,7 +196,7 @@ const GREETING_CSS = `
 `;
 
 interface GreetingBlockProps {
-  firstName: string;
+  firstName: string | null;
   greeting: ReturnType<typeof getGreeting>;
   isDay: boolean;
   textPrimary: string;
@@ -208,6 +207,18 @@ function GreetingBlock({ firstName, greeting, isDay, textPrimary, textMuted }: G
   const [charsVisible, setCharsVisible] = useState(false);
   const { mood, sub } = greeting;
   useEffect(() => { const t = setTimeout(() => setCharsVisible(true), 120); return () => clearTimeout(t); }, []);
+  
+  if (!firstName) {
+    return (
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <style>{GREETING_CSS}</style>
+        <div style={{ width: 110, height: 22, borderRadius: 100, background: isDay ? "rgba(139,105,20,0.1)" : "rgba(212,175,55,0.1)", marginBottom: 10, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+        <div style={{ width: 140, height: 38, borderRadius: 8, background: isDay ? "rgba(139,105,20,0.12)" : "rgba(212,175,55,0.12)", marginBottom: 15, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+        <div style={{ width: 200, height: 12, borderRadius: 4, background: isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+      </div>
+    );
+  }
+
   const chars = firstName.split("");
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
@@ -254,18 +265,12 @@ function computeWealthScore(p: {
   monthIncome: number; investments: number;
   activeGoals: number; completedGoals: number; streakMonths: number;
 }) {
-  // Saving consistency (0-250): streak months × 30, capped
   const saving = Math.min(250, p.streakMonths * 30 + (p.monthIncome > 0 ? 20 : 0));
-  // Budget discipline (0-200): invert budget usage
   const budget = p.monthIncome > 0 ? Math.max(0, Math.round(200 - (p.budgetUsedPct / 100) * 200)) : 0;
-  // Emergency fund (0-200): 3-month cushion
   const emergencyTarget = p.monthIncome * 3;
   const emergency = emergencyTarget > 0 ? Math.min(200, Math.round((p.savingsBalance / emergencyTarget) * 200)) : 0;
-  // Investment habit (0-150): investments as ratio to income
   const invest = p.monthIncome > 0 ? Math.min(150, Math.round((p.investments / (p.monthIncome * 12)) * 150)) : 0;
-  // Goal progress (0-100)
   const goalPts = Math.min(100, p.completedGoals * 30 + p.activeGoals * 15);
-  // Income stability (0-100)
   const income = Math.min(100, p.streakMonths * 10);
 
   const score = saving + budget + emergency + invest + goalPts + income;
@@ -335,7 +340,7 @@ function TrendChart({ transactions, isDay, textMuted, textPrimary, surface }: {
 
   return (
     <div style={{ ...surface, borderRadius: 20, padding: 20 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", justify-content: "space-between", marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div style={{ width: 28, height: 28, borderRadius: "50%", background: isDay ? "rgba(139,105,20,0.1)" : "rgba(212,175,55,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <BarChart2 size={14} color={isDay ? "#8B6914" : "#D4AF37"} />
@@ -468,7 +473,7 @@ function CashFlowForecast({ monthIncome, monthExpenses, isDay, textMuted, textPr
         ))}
       </div>
       <div style={{ marginTop: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+        <div style={{ display: "flex", justify-content: "space-between", marginBottom: 5 }}>
           <span style={{ fontFamily: "Inter", fontSize: 9, color: textMuted }}>Projected month-end usage</span>
           <span style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 700, color: forecastColor }}>{projectedUsedPct}%</span>
         </div>
@@ -480,7 +485,7 @@ function CashFlowForecast({ monthIncome, monthExpenses, isDay, textMuted, textPr
   );
 }
 
-// ── NEW: TrialCountdownBanner ────────────────────────────────────
+// ── TrialCountdownBanner ────────────────────────────────────
 function TrialCountdownBanner({
   daysLeft, insightValue, isDay, onUpgrade,
 }: { daysLeft: number; insightValue: string; isDay: boolean; onUpgrade: () => void }) {
@@ -497,10 +502,9 @@ function TrialCountdownBanner({
       position: "relative", overflow: "hidden",
     }}>
       <style>{`@keyframes trial-pulse{0%,100%{opacity:0.6}50%{opacity:1}}`}</style>
-      {/* shimmer strip */}
       <div style={{ position: "absolute", top: 0, left: "-50%", width: "30%", height: "100%", background: `linear-gradient(90deg,transparent,${urgencyColor}15,transparent)`, animation: "miliki-card-shimmer 3s ease-in-out infinite", pointerEvents: "none" }} />
 
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, position: "relative", zIndex: 1 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justify-content: "space-between", gap: 10, position: "relative", zIndex: 1 }}>
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
             <Gift size={14} color={urgencyColor} />
@@ -518,7 +522,6 @@ function TrialCountdownBanner({
               ? "Last day to keep your momentum."
               : `${daysLeft} days left to continue building your wealth.`}
           </p>
-          {/* Progress bar — depleting */}
           <div style={{ height: 4, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)", borderRadius: 99, overflow: "hidden", marginTop: 10 }}>
             <div style={{ height: "100%", width: `${pct}%`, borderRadius: 99, background: `linear-gradient(90deg, ${urgencyColor}, ${urgencyColor}BB)`, transition: "width 0.8s ease" }} />
           </div>
@@ -534,7 +537,7 @@ function TrialCountdownBanner({
   );
 }
 
-// ── NEW: LoomingLossModal ────────────────────────────────────────
+// ── LoomingLossModal ────────────────────────────────────────
 function LoomingLossModal({ daysLeft, onClose, onUpgrade }: { daysLeft: number; onClose: () => void; onUpgrade: () => void }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 999, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 20px" }}>
@@ -563,7 +566,7 @@ function LoomingLossModal({ daysLeft, onClose, onUpgrade }: { daysLeft: number; 
   );
 }
 
-// ── NEW: PlanUsageBanner ─────────────────────────────────────────
+// ── PlanUsageBanner ─────────────────────────────────────────
 function PlanUsageBanner({
   goalCount, goalLimit, txCount, txLimit, isDay, textMuted, onUpgrade,
 }: {
@@ -581,7 +584,7 @@ function PlanUsageBanner({
       border: `1px solid ${isWarning ? "#F59E0B44" : isDay ? "rgba(139,105,20,0.15)" : "rgba(255,255,255,0.06)"}`,
       borderRadius: 14, padding: "12px 14px",
     }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", justify-content: "space-between", marginBottom: 10 }}>
         <span style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.5, color: accent, fontWeight: 700 }}>
           {isWarning ? "⚠ PLAN LIMIT APPROACHING" : "STARTER PLAN USAGE"}
         </span>
@@ -592,7 +595,7 @@ function PlanUsageBanner({
         { label: "Transactions", used: txCount,   limit: txLimit,   pct: txPct  },
       ].map((item) => (
         <div key={item.label} style={{ marginBottom: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+          <div style={{ display: "flex", justify-content: "space-between", marginBottom: 4 }}>
             <span style={{ fontFamily: "Inter", fontSize: 10, color: textMuted }}>{item.label}</span>
             <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: item.pct >= 80 ? "#F59E0B" : textMuted }}>
               {item.used}/{item.limit}
@@ -608,10 +611,6 @@ function PlanUsageBanner({
 }
 
 // ── ProGatedButton (Quick Action) ────────────────────────────────
-// Locked cards show the feature fully (no blur/dim) with a gold
-// outlined PRO badge in the top-right and an "Unlock" CTA at the
-// bottom.  Clicking anywhere on the card triggers onClick, which
-// the parent routes to /subscription when locked.
 function ProGatedButton({
   icon: Icon, label, onClick, locked, isDay, gold, textPrimary,
 }: {
@@ -640,7 +639,6 @@ function ProGatedButton({
         overflow: "hidden",
       }}
     >
-      {/* ── Gold-outlined PRO badge — top-right, no overlay ── */}
       {locked && (
         <span style={{
           position: "absolute", top: 6, right: 6,
@@ -654,8 +652,6 @@ function ProGatedButton({
           PRO
         </span>
       )}
-
-      {/* ── Icon circle ── */}
       <div style={{
         width: 36, height: 36, borderRadius: "50%",
         background: isDay
@@ -665,8 +661,6 @@ function ProGatedButton({
       }}>
         <Icon size={18} color={gold} strokeWidth={1.75} />
       </div>
-
-      {/* ── Label ── */}
       <span style={{
         fontFamily: "Inter", fontSize: 10, color: textPrimary,
         textAlign: "center", lineHeight: 1.4,
@@ -674,8 +668,6 @@ function ProGatedButton({
       }}>
         {label}
       </span>
-
-      {/* ── Unlock CTA — only on locked cards ── */}
       {locked && (
         <span style={{
           fontFamily: "Inter", fontSize: 9, fontWeight: 700,
@@ -885,10 +877,11 @@ export function HomePlaceholder(_props: { title?: string }) {
   const theme = useTheme();
   const isDay = theme.mode === "day";
 
-  const { data: profile } = useProfile();
-  const { data: assets = [] } = useAssets();
-  const { data: goals = [] } = useGoals();
-  const { data: transactions = [] } = useTransactions(200);
+  // ── Modified Hooks: Pulling isLoading to manage skeletons ────────
+  const { data: profile, isLoading: profileLoading } = useProfile();
+  const { data: assets = [], isLoading: assetsLoading } = useAssets();
+  const { data: goals = [], isLoading: goalsLoading } = useGoals();
+  const { data: transactions = [], isLoading: txLoading } = useTransactions(200);
 
   // ── Subscription state ──────────────────────────────────────────
   const sub = useSubscription();
@@ -965,8 +958,11 @@ export function HomePlaceholder(_props: { title?: string }) {
   const savings      = assets.filter((a) => a.asset_type === "Savings").reduce((s, a) => s + Number(a.current_value), 0);
   const investments  = assets.filter((a) => ["Stocks", "T-Bills", "Sacco"].includes(a.asset_type)).reduce((s, a) => s + Number(a.current_value), 0);
   const goalsMet     = goals.filter((g) => g.status === "completed").length;
-  const firstName    = (profile?.full_name || "Friend").split(" ")[0];
-  const initial      = firstName[0]?.toUpperCase() ?? "M";
+  
+  // FIXED "Friend" fallbacks — returns null if loading so skeletons trigger
+  const firstName    = profileLoading ? null : (profile?.full_name?.split(" ")[0] || "Member");
+  const initial      = firstName ? firstName[0].toUpperCase() : null;
+  
   const recentTxs    = transactions.slice(0, 5);
   const streakMonths = useMemo(() => new Set(transactions.map((t) => t.date?.slice(0, 7)).filter(Boolean)).size, [transactions]);
 
@@ -984,7 +980,8 @@ export function HomePlaceholder(_props: { title?: string }) {
 
   const milestone = useMemo(() => detectMilestone({ savings, completedGoals: goalsMet, streakMonths, transactions, monthIncome, monthExpenses }), [savings, goalsMet, streakMonths, transactions, monthIncome, monthExpenses]);
 
-  const greeting = getGreeting(firstName, monthRemaining, healthScore, monthIncome);
+  // Pass firstName (possibly null) down. GreetingBlock handles the skeleton rendering.
+  const greeting = getGreeting(firstName || "", monthRemaining, healthScore, monthIncome);
 
   const notifications = useMemo(() => {
     const items: { id: string; icon: typeof AlertTriangle; color: string; text: string }[] = [];
@@ -1048,8 +1045,7 @@ export function HomePlaceholder(_props: { title?: string }) {
   const textMuted   = isDay ? "#6B5A2A" : "#A0A0A0";
   const gold        = isDay ? "#8B6914" : "#D4AF37";
   const goldDim     = isDay ? "rgba(139,105,20,0.7)" : "rgba(212,175,55,0.7)";
-  const fig = (val: string) => figuresHidden ? "••••••" : val;
-
+  
   // ── Dynamic goal limit label for hero card ──────────────────────
   const goalLimitLabel = sub.goalLimit === null ? "∞" : String(sub.goalLimit);
   const handleGoalLimitCTA = () => {
@@ -1100,8 +1096,8 @@ export function HomePlaceholder(_props: { title?: string }) {
                 <div style={{ position: "absolute", top: 6, right: 6, width: 8, height: 8, borderRadius: "50%", background: "#EF4444", border: `1.5px solid ${isDay ? "#F5F0E8" : "#0A0A0A"}` }} />
               )}
             </button>
-            <button onClick={() => navigate({ to: "/profile" })} style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #D4AF37, #A8860C)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter", fontWeight: 700, fontSize: 16, color: "#0A0A0A", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer", padding: 0, userSelect: "none" }}>
-              {initial}
+            <button onClick={() => navigate({ to: "/profile" })} style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #D4AF37, #A8860C)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter", fontWeight: 700, fontSize: 16, color: "#0A0A0A", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer", padding: 0, userSelect: "none", position: "relative", overflow: "hidden" }}>
+              {initial ? initial : <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.15)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />}
             </button>
           </div>
         </div>
@@ -1194,9 +1190,13 @@ export function HomePlaceholder(_props: { title?: string }) {
                     <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
                     <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)" }}>{item.label}</p>
                   </div>
-                  <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: item.color, lineHeight: 1.2, filter: figuresHidden ? "blur(6px)" : "none", transition: "filter 0.2s ease", userSelect: figuresHidden ? "none" : "auto" }}>
-                    {item.value}
-                  </p>
+                  {txLoading ? (
+                     <div style={{ width: "80%", height: 14, borderRadius: 4, background: "rgba(255,255,255,0.1)", animation: "mg-pulse-glow 1.5s ease-in-out infinite", marginTop: 2 }} />
+                  ) : (
+                     <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: item.color, lineHeight: 1.2, filter: figuresHidden ? "blur(6px)" : "none", transition: "filter 0.2s ease", userSelect: figuresHidden ? "none" : "auto" }}>
+                       {item.value}
+                     </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -1205,7 +1205,9 @@ export function HomePlaceholder(_props: { title?: string }) {
             <div style={{ marginBottom: 16 }}>
               <div className="flex items-center justify-between" style={{ marginBottom: 7 }}>
                 <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.4)" }}>Budget used</span>
-                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: budgetUsedPct >= 80 ? "#EF4444" : "#D4AF37", filter: figuresHidden ? "blur(4px)" : "none" }}>{budgetUsedPct}%</span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: budgetUsedPct >= 80 ? "#EF4444" : "#D4AF37", filter: figuresHidden ? "blur(4px)" : "none" }}>
+                  {txLoading ? <div style={{ width: 24, height: 12, background: "rgba(255,255,255,0.1)", borderRadius: 3, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : `${budgetUsedPct}%`}
+                </span>
               </div>
               <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
                 <div style={{ height: "100%", width: `${budgetUsedPct}%`, borderRadius: 99, background: budgetUsedPct >= 80 ? "linear-gradient(90deg, #EF4444, #DC2626)" : "linear-gradient(90deg, #D4AF37, #F0C040, #A8860C)", transition: "width 1s cubic-bezier(0.4,0,0.2,1)", boxShadow: budgetUsedPct >= 80 ? "0 0 10px rgba(239,68,68,0.6)" : "0 0 10px rgba(212,175,55,0.5)" }} />
@@ -1216,8 +1218,11 @@ export function HomePlaceholder(_props: { title?: string }) {
 
             {/* Goals met row — dynamic limit */}
             <div className="flex items-center justify-between">
-              <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.45)" }}>
-                Goals met: <span style={{ color: "#FFFFFF", fontWeight: 700 }}>{goalsMet}/{goalLimitLabel}</span>
+              <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.45)", display: "flex", alignItems: "center", gap: 6 }}>
+                Goals met: 
+                <span style={{ color: "#FFFFFF", fontWeight: 700, display: "inline-flex", alignItems: "center" }}>
+                   {goalsLoading ? <div style={{ width: 20, height: 10, background: "rgba(255,255,255,0.1)", borderRadius: 2, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : `${goalsMet}/${goalLimitLabel}`}
+                </span>
               </span>
               {sub.goalLimitHit ? (
                 <button
@@ -1256,16 +1261,24 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── Net Worth strip ─────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 12 }}>
-        <div style={{ ...surface, borderRadius: 14, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ ...surface, borderRadius: 14, padding: "14px 16px", display: "flex", alignItems: "center", justify-content: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Wallet size={15} color={gold} strokeWidth={1.5} />
             <span style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 1.5 }}>NET WORTH</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: gold, filter: figuresHidden ? "blur(5px)" : "none", transition: "filter 0.2s ease" }}>{fmtKES(totalWealth)}</span>
+            {assetsLoading ? (
+               <div style={{ width: 70, height: 18, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)", borderRadius: 4, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+            ) : (
+               <span style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: gold, filter: figuresHidden ? "blur(5px)" : "none", transition: "filter 0.2s ease" }}>{fmtKES(totalWealth)}</span>
+            )}
             <div style={{ width: 1, height: 14, background: isDay ? "#D4C89A" : "#2A2A2A" }} />
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>S: <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(savings)}</span></span>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>I: <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(investments)}</span></span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, display: "flex", alignItems: "center", gap: 4 }}>
+              S: {assetsLoading ? <div style={{ width: 24, height: 10, background: isDay ? "rgba(139,105,20,0.1)" : "rgba(255,255,255,0.1)", borderRadius: 2, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(savings)}</span>}
+            </span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, display: "flex", alignItems: "center", gap: 4 }}>
+              I: {assetsLoading ? <div style={{ width: 24, height: 10, background: isDay ? "rgba(139,105,20,0.1)" : "rgba(255,255,255,0.1)", borderRadius: 2, animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(investments)}</span>}
+            </span>
           </div>
         </div>
       </div>
@@ -1295,15 +1308,23 @@ export function HomePlaceholder(_props: { title?: string }) {
 
           <div className="flex items-end" style={{ gap: 16, marginBottom: 16 }}>
             <div>
-              <p className="font-display" style={{ fontSize: 52, fontWeight: 900, lineHeight: 1, color: wealthScore.color, transition: "color 0.5s ease", filter: figuresHidden ? "blur(8px)" : "none" }}>
-                {figuresHidden ? "---" : animatedScore}
-              </p>
+              {profileLoading || txLoading || assetsLoading || goalsLoading ? (
+                 <div style={{ width: 100, height: 52, borderRadius: 8, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+              ) : (
+                 <p className="font-display" style={{ fontSize: 52, fontWeight: 900, lineHeight: 1, color: wealthScore.color, transition: "color 0.5s ease", filter: figuresHidden ? "blur(8px)" : "none" }}>
+                   {figuresHidden ? "---" : animatedScore}
+                 </p>
+              )}
               <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A20" : "#A0A0A0", marginTop: 2 }}>out of 1000</p>
             </div>
             <div style={{ paddingBottom: 8 }}>
-              <span style={{ display: "inline-block", fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: wealthScore.color, background: `${wealthScore.color}22`, border: `1px solid ${wealthScore.color}55`, borderRadius: 999, padding: "3px 10px" }}>
-                {wealthScore.label}
-              </span>
+              {profileLoading || txLoading ? (
+                 <div style={{ width: 70, height: 20, borderRadius: 999, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} />
+              ) : (
+                 <span style={{ display: "inline-block", fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: wealthScore.color, background: `${wealthScore.color}22`, border: `1px solid ${wealthScore.color}55`, borderRadius: 999, padding: "3px 10px" }}>
+                   {wealthScore.label}
+                 </span>
+              )}
             </div>
           </div>
 
@@ -1358,15 +1379,21 @@ export function HomePlaceholder(_props: { title?: string }) {
         <div style={{ ...surface, borderRadius: 20, padding: 20, display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ flex: 1 }}>
             <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: textMuted }}>FINANCIAL HEALTH</p>
-            <p className="font-display" style={{ fontSize: 32, fontWeight: 700, marginTop: 6, lineHeight: 1, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : healthColor }}>{animatedHealth}%</p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 6, lineHeight: 1.5 }}>{healthLabel}</p>
+            <p className="font-display" style={{ fontSize: 32, fontWeight: 700, marginTop: 6, lineHeight: 1, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : healthColor }}>
+              {txLoading ? <div style={{ width: 60, height: 32, borderRadius: 6, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : `${animatedHealth}%`}
+            </p>
+            <div style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 6, lineHeight: 1.5 }}>
+              {txLoading ? <div style={{ width: 120, height: 12, borderRadius: 4, background: isDay ? "rgba(139,105,20,0.1)" : "rgba(255,255,255,0.06)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : healthLabel}
+            </div>
           </div>
           <div style={{ position: "relative", width: 76, height: 76, flexShrink: 0 }}>
             <svg width={76} height={76} style={{ transform: "rotate(-90deg)" }}>
               <circle cx={38} cy={38} r={34} fill="none" stroke={isDay ? "rgba(139,105,20,0.1)" : "rgba(255,255,255,0.05)"} strokeWidth={7} />
               <circle cx={38} cy={38} r={34} fill="none" stroke={healthScore === 0 ? (isDay ? "#D4C89A" : "#2A2A2A") : healthColor} strokeOpacity={0.85} strokeWidth={7} strokeDasharray={`${(healthScore / 100) * 213.6} 213.6`} strokeLinecap="round" style={{ transition: "stroke-dasharray 1s ease" }} />
             </svg>
-            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : textPrimary }}>{animatedHealth}%</div>
+            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : textPrimary }}>
+               {txLoading ? <div style={{ width: 24, height: 14, borderRadius: 3, background: isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)", animation: "mg-pulse-glow 1.5s ease-in-out infinite" }} /> : `${animatedHealth}%`}
+            </div>
           </div>
         </div>
       </div>
