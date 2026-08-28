@@ -485,6 +485,7 @@ async function pollForPlanUpgrade(
 // ── Checkout modal ─────────────────────────────────────────────
 // ── Checkout modal ─────────────────────────────────────────────
 // ── Checkout modal ─────────────────────────────────────────────
+// ── Checkout modal ─────────────────────────────────────────────
 function PremiumCheckoutModal({
   plan,
   billing,
@@ -518,36 +519,67 @@ function PremiumCheckoutModal({
   if (!plan) return null;
   const planKey = plan.name.toLowerCase().replace(/\s+/g, "_");
 
-  // ── Theme token set ──────────────────────────────────────────
-  // DAY:   cream card (#EDE0C4 page, #F5EDD8 card surface, warm dark text)
-  // NIGHT: rich dark gold-tinted card
-  const MODAL_BG   = isDay ? "#F5EDD8"   : "linear-gradient(155deg,#1C1900 0%,#181400 45%,#0D0C00 100%)";
-  const MODAL_BD   = isDay ? "rgba(168,134,12,0.45)" : "rgba(212,175,55,0.38)";
+  // ─────────────────────────────────────────────────────────────
+  // THEME TOKENS
+  // DAY  — mirrors AuthScreen exactly:
+  //   Page bg:    #EDE0C4 (warm cream)
+  //   Modal bg:   #EDE0C4 (same cream — modal IS the page)
+  //   Cards:      #FFFFFF pure white with shadow (key AuthScreen signature)
+  //   Text:       #0A0A00 near-black on white cards
+  //   Gold:       #7A5C0A (dark olive, readable on white & cream)
+  //   CTA:        #6B4F08 solid dark olive → white text (matches AuthScreen primary btn)
+  //
+  // NIGHT — rich dark gold card, unchanged from previous
+  // ─────────────────────────────────────────────────────────────
+
+  // Overlay & modal shell
+  const OVERLAY    = isDay ? "rgba(60,40,0,0.45)"  : "rgba(0,0,0,0.82)";
+  const MODAL_BG   = isDay ? "#EDE0C4"              : "linear-gradient(158deg,#1C1900 0%,#171400 48%,#0D0C00 100%)";
+  const MODAL_BD   = isDay ? "rgba(122,92,10,0.30)" : "rgba(212,175,55,0.30)";
   const MODAL_SH   = isDay
-    ? "0 -4px 40px rgba(139,105,20,0.18), 0 0 0 1.5px rgba(168,134,12,0.30)"
-    : "0 -4px 60px rgba(212,175,55,0.14), 0 0 0 1.5px rgba(212,175,55,0.28)";
+    ? "0 -2px 32px rgba(122,92,10,0.12)"
+    : "0 -4px 60px rgba(212,175,55,0.12), 0 0 0 1px rgba(212,175,55,0.18)";
 
-  // Gold — day uses the darker olive gold, night uses bright gold
-  const GOLD       = isDay ? "#8B6914"  : "#D4AF37";
-  const GOLD_DIM   = isDay ? "rgba(139,105,20,0.75)" : "rgba(212,175,55,0.65)";
-  const GOLD_GLOW  = isDay ? "rgba(139,105,20,0.14)" : "rgba(212,175,55,0.16)";
+  // Gold tones
+  const GOLD       = isDay ? "#7A5C0A"              : "#D4AF37";
+  const GOLD_DIM   = isDay ? "rgba(122,92,10,0.65)" : "rgba(212,175,55,0.60)";
+  const GOLD_GLOW  = isDay ? "rgba(122,92,10,0.12)" : "rgba(212,175,55,0.14)";
 
-  // Text
-  const TEXT_P     = isDay ? "#1A1200"  : "#FFFFFF";
-  const TEXT_M     = isDay ? "#5C4A1E"  : "#A8A8A8";
-  const TEXT_H     = isDay ? "#9A7A30"  : "#555555";
+  // Text — on the cream modal bg OR on white cards
+  const TEXT_P     = isDay ? "#0A0A00"              : "#FFFFFF";       // primary — near black / white
+  const TEXT_S     = isDay ? "#1A1200"              : "#E8E8E8";       // secondary on white cards
+  const TEXT_M     = isDay ? "#5C4010"              : "#A0A0A0";       // muted
+  const TEXT_H     = isDay ? "#8A6C30"              : "#505050";       // hint / disabled
 
-  // Surfaces inside the card
-  const SURF       = isDay ? "rgba(168,134,12,0.07)"  : "rgba(255,255,255,0.05)";
-  const SURF_BD    = isDay ? "rgba(168,134,12,0.22)"  : "rgba(255,255,255,0.08)";
-  const INPUT_BG   = isDay ? "rgba(255,255,255,0.70)" : "rgba(255,255,255,0.05)";
-  const DIVIDER    = isDay ? "rgba(139,105,20,0.15)"  : "rgba(255,255,255,0.06)";
+  // Cards — AuthScreen uses pure white cards on cream bg
+  const CARD_BG    = isDay ? "#FFFFFF"              : "rgba(255,255,255,0.05)";
+  const CARD_BD    = isDay ? "rgba(0,0,0,0.06)"     : "rgba(255,255,255,0.08)";
+  const CARD_SH    = isDay ? "0 2px 12px rgba(0,0,0,0.07)" : "none";
 
-  // CTA gradient
+  // Input
+  const INPUT_BG   = isDay ? "#FFFFFF"              : "rgba(255,255,255,0.06)";
+  const INPUT_BD_I = isDay ? GOLD                   : "#D4AF37";       // focused border
+  const INPUT_BD_N = isDay ? "rgba(0,0,0,0.12)"     : "rgba(255,255,255,0.10)"; // normal border
+  const INPUT_PFX  = isDay ? "#F5F0E8"              : "rgba(255,255,255,0.04)"; // prefix bg
+
+  // Divider
+  const DIVIDER    = isDay ? "rgba(0,0,0,0.07)"     : "rgba(255,255,255,0.06)";
+
+  // Section label
+  const LABEL_C    = isDay ? "#8A6C30"              : "#585858";
+
+  // CTA — AuthScreen primary button: solid dark olive, bold, white text
   const CTA_BG     = isDay
-    ? "linear-gradient(135deg,#8B6914,#6B4F0A)"
-    : "linear-gradient(135deg,#D4AF37,#A8860C)";
-  const CTA_COLOR  = "#FFFFFF";
+    ? "#6B4F08"
+    : "linear-gradient(135deg,#D4AF37 0%,#B8920A 60%,#A8860C 100%)";
+  const CTA_SH     = isDay
+    ? "0 4px 18px rgba(107,79,8,0.28)"
+    : "0 6px 28px rgba(212,175,55,0.28)";
+  const CTA_CLR    = "#FFFFFF";
+
+  // Tab active
+  const TAB_ACT_BG = isDay ? "#6B4F08" : "linear-gradient(135deg,#D4AF37,#A8860C)";
+  const TAB_ACT_CL = "#FFFFFF";
 
   // ── STK handler ──────────────────────────────────────────────
   const handlePay = async () => {
@@ -574,7 +606,7 @@ function PremiumCheckoutModal({
         body: JSON.stringify({ phone: cleaned, amount: plan.price, planKey }),
       });
       let data;
-      try { data = await res.json(); } catch { throw new Error("Invalid response from payment gateway."); }
+      try { data = await res.json(); } catch { throw new Error("Invalid response from gateway."); }
       if (!res.ok || !data?.success) {
         notify.warning(data?.message || data?.error || "Could not initiate payment. Please try again.");
         setIsProcessing(false); return;
@@ -584,12 +616,12 @@ function PremiumCheckoutModal({
       const stopPoll = await pollForPlanUpgrade(
         planKey,
         (upgradedPlan) => { onUpgradeConfirmed(upgradedPlan); },
-        () => { notify.info("Payment pending. Your plan will upgrade automatically once confirmed."); setStkSent(false); },
+        () => { notify.info("Payment pending — your plan upgrades automatically once confirmed."); setStkSent(false); },
       );
       stopPollRef.current = stopPoll;
     } catch (err: any) {
       console.error("Payment Error:", err);
-      notify.warning("Network error. Please check your connection and try again.");
+      notify.warning("Network error. Please check your connection.");
       setIsProcessing(false);
     }
   };
@@ -611,7 +643,7 @@ function PremiumCheckoutModal({
       });
       if (error) {
         if (error.code === "23505") notify.warning("This code was already submitted. Our team is reviewing it.");
-        else { notify.warning("Could not submit your code. Please try again."); console.error(error); }
+        else { notify.warning("Could not submit. Please try again or contact support."); console.error(error); }
         setIsRedeeming(false); return;
       }
       setRedeemDone(true); setIsRedeeming(false);
@@ -621,23 +653,24 @@ function PremiumCheckoutModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-      style={{ background: isDay ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.80)", backdropFilter: "blur(20px)" }}
+      style={{ background: OVERLAY, backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}
       onClick={onClose}
     >
       <style>{`
-        @keyframes co-up   { from{transform:translateY(36px);opacity:0} to{transform:translateY(0);opacity:1} }
-        @keyframes co-shim { 0%{transform:translateX(-130%) skewX(-14deg)} 100%{transform:translateX(240%) skewX(-14deg)} }
-        @keyframes co-ring { 0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,0.5)} 55%{box-shadow:0 0 0 7px rgba(34,197,94,0)} }
+        @keyframes co-up   { from{transform:translateY(40px);opacity:0} to{transform:translateY(0);opacity:1} }
+        @keyframes co-shim { 0%{transform:translateX(-140%) skewX(-14deg)} 100%{transform:translateX(250%) skewX(-14deg)} }
+        @keyframes co-ring { 0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,0.55)} 55%{box-shadow:0 0 0 8px rgba(34,197,94,0)} }
         @keyframes co-spin { to{transform:rotate(360deg)} }
         @keyframes co-fade { from{opacity:0;transform:scale(0.97)} to{opacity:1;transform:scale(1)} }
-        @keyframes co-dot  { 0%,80%,100%{transform:scale(0.5);opacity:0.3} 40%{transform:scale(1);opacity:1} }
+        @keyframes co-dot  { 0%,80%,100%{transform:scale(0.45);opacity:0.25} 40%{transform:scale(1);opacity:1} }
       `}</style>
 
+      {/* ── Modal shell ────────────────────────────────────────── */}
       <div
-        className="w-full sm:max-w-[390px] flex flex-col"
+        className="w-full sm:max-w-[400px] flex flex-col"
         style={{
           background: MODAL_BG,
-          border: `1.5px solid ${MODAL_BD}`,
+          border: `1px solid ${MODAL_BD}`,
           borderRadius: "28px 28px 0 0",
           boxShadow: MODAL_SH,
           animation: "co-up 0.36s cubic-bezier(0.22,1,0.36,1) forwards",
@@ -647,114 +680,178 @@ function PremiumCheckoutModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Shimmer sweep — only on night (day card is light, shimmer is invisible) */}
+        {/* Night shimmer sweep only */}
         {!isDay && (
           <div style={{ position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none",borderRadius:"inherit" }}>
-            <div style={{ position:"absolute",top:0,bottom:0,width:"36%",background:"linear-gradient(90deg,transparent,rgba(212,175,55,0.08),transparent)",animation:"co-shim 5s ease-in-out 1s infinite" }} />
+            <div style={{ position:"absolute",top:0,bottom:0,width:"36%",background:"linear-gradient(90deg,transparent,rgba(212,175,55,0.06),transparent)",animation:"co-shim 6s ease-in-out 1.5s infinite" }} />
           </div>
         )}
 
-        {/* Top accent rule */}
-        <div style={{ height:3,flexShrink:0,background:`linear-gradient(90deg,transparent,${GOLD} 35%,${isDay?"#6B4F0A":"#C09030"} 68%,transparent)` }} />
+        {/* Top gold rule */}
+        <div style={{ height:3,flexShrink:0,background:isDay
+          ? `linear-gradient(90deg,transparent,${GOLD} 32%,#4A3006 70%,transparent)`
+          : `linear-gradient(90deg,transparent,#D4AF37 32%,#C09030 70%,transparent)`
+        }} />
 
         {/* Drag handle */}
-        <div style={{ display:"flex",justifyContent:"center",padding:"10px 0 4px" }}>
-          <div style={{ width:34,height:4,borderRadius:99,background:isDay?"rgba(139,105,20,0.20)":"rgba(255,255,255,0.14)" }} />
+        <div style={{ display:"flex",justifyContent:"center",paddingTop:10,paddingBottom:4 }}>
+          <div style={{ width:36,height:4,borderRadius:99,background:isDay?"rgba(0,0,0,0.12)":"rgba(255,255,255,0.15)" }} />
         </div>
 
-        {/* ── Scrollable body ──────────────────────────────────── */}
-        <div style={{ padding:"8px 20px 28px",overflowY:"auto",flex:1 }}>
+        {/* ── Scrollable content ──────────────────────────────── */}
+        <div style={{ padding:"10px 20px 32px",overflowY:"auto",flex:1 }}>
 
-          {/* HEADER */}
-          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16 }}>
-            <div style={{ display:"flex",alignItems:"center",gap:10 }}>
-              <div style={{ width:38,height:38,borderRadius:12,background:SURF,border:`1px solid ${SURF_BD}`,display:"flex",alignItems:"center",justifyContent:"center" }}>
-                <Shield size={18} color={GOLD} />
+          {/* ── HEADER ─────────────────────────────────────────── */}
+          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:18 }}>
+            <div style={{ display:"flex",alignItems:"center",gap:11 }}>
+              {/* Icon box — white card style in day, matches AuthScreen feature icons */}
+              <div style={{
+                width:42,height:42,borderRadius:13,
+                background: CARD_BG,
+                border: `1px solid ${CARD_BD}`,
+                boxShadow: CARD_SH,
+                display:"flex",alignItems:"center",justifyContent:"center",
+              }}>
+                <Shield size={19} color={GOLD} />
               </div>
               <div>
-                <div style={{ fontSize:11.5,fontWeight:800,letterSpacing:2,color:GOLD,fontFamily:"Inter",lineHeight:1 }}>SECURE CHECKOUT</div>
-                <div style={{ fontSize:9.5,color:TEXT_M,fontFamily:"Inter",marginTop:2 }}>256-bit encrypted · Supabase verified</div>
+                <div style={{ fontSize:12,fontWeight:800,letterSpacing:1.8,color:GOLD,fontFamily:"Inter",lineHeight:1 }}>SECURE CHECKOUT</div>
+                <div style={{ fontSize:10,color:TEXT_M,fontFamily:"Inter",marginTop:2.5,letterSpacing:0.2 }}>256-bit encrypted · Supabase verified</div>
               </div>
             </div>
             <button
               onClick={onClose}
               aria-label="Close"
-              style={{ width:30,height:30,borderRadius:99,background:SURF,border:`1px solid ${SURF_BD}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:TEXT_M }}
+              style={{
+                width:32,height:32,borderRadius:99,
+                background: CARD_BG,
+                border:`1px solid ${CARD_BD}`,
+                boxShadow: CARD_SH,
+                display:"flex",alignItems:"center",justifyContent:"center",
+                cursor:"pointer",color:TEXT_M,
+              }}
             >
-              <X size={14} />
+              <X size={15} />
             </button>
           </div>
 
-          {/* PLAN SUMMARY */}
-          <div style={{ background:SURF,border:`1px solid ${SURF_BD}`,borderRadius:16,padding:"12px 16px",marginBottom:16,display:"flex",alignItems:"center",justifyContent:"space-between" }}>
+          {/* ── PLAN SUMMARY — white card ───────────────────────── */}
+          <div style={{
+            background: CARD_BG,
+            border: `1px solid ${CARD_BD}`,
+            borderRadius: 18,
+            boxShadow: CARD_SH,
+            padding: "14px 18px",
+            marginBottom: 18,
+            display:"flex",alignItems:"center",justifyContent:"space-between",
+          }}>
             <div>
-              <div style={{ display:"flex",alignItems:"center",gap:5,marginBottom:3 }}>
-                <Crown size={10} color={GOLD} />
-                <span style={{ fontFamily:"Inter",fontSize:8.5,fontWeight:800,color:GOLD,letterSpacing:1.8,textTransform:"uppercase" }}>Upgrading To</span>
+              <div style={{ display:"flex",alignItems:"center",gap:5,marginBottom:4 }}>
+                <Crown size={11} color={GOLD} />
+                <span style={{ fontFamily:"Inter",fontSize:9,fontWeight:800,color:GOLD,letterSpacing:2,textTransform:"uppercase" }}>Upgrading To</span>
               </div>
-              <div className="font-display" style={{ fontSize:17,fontWeight:700,color:TEXT_P,lineHeight:1.1 }}>{plan.name}</div>
-              <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,marginTop:2 }}>
+              <div className="font-display" style={{ fontSize:19,fontWeight:700,color:TEXT_P,lineHeight:1.1 }}>{plan.name}</div>
+              <div style={{ fontFamily:"Inter",fontSize:10,color:TEXT_M,marginTop:3 }}>
                 Billed {billing === "monthly" ? "monthly" : "annually"} · cancel anytime
               </div>
             </div>
             <div style={{ textAlign:"right" }}>
-              <div className="font-display" style={{ fontSize:26,fontWeight:800,color:GOLD,lineHeight:1 }}>KES {plan.price.toLocaleString()}</div>
-              <div style={{ fontFamily:"Inter",fontSize:9,color:TEXT_M }}>/{billing === "monthly" ? "mo" : "yr"}</div>
+              <div className="font-display" style={{ fontSize:28,fontWeight:800,color:GOLD,lineHeight:1 }}>
+                KES {plan.price.toLocaleString()}
+              </div>
+              <div style={{ fontFamily:"Inter",fontSize:10,color:TEXT_M }}>/{billing === "monthly" ? "mo" : "yr"}</div>
             </div>
           </div>
 
-          {/* PAYMENT RAIL */}
-          <div style={{ marginBottom:14 }}>
-            <div style={{ fontFamily:"Inter",fontSize:8.5,fontWeight:700,color:TEXT_H,letterSpacing:2,textTransform:"uppercase",marginBottom:8 }}>Secured Payment Rail</div>
-            <div style={{ display:"flex",flexDirection:"column",gap:6 }}>
+          {/* ── PAYMENT RAIL ────────────────────────────────────── */}
+          <div style={{ marginBottom:18 }}>
+            <div style={{ fontFamily:"Inter",fontSize:9,fontWeight:700,color:LABEL_C,letterSpacing:2,textTransform:"uppercase",marginBottom:10 }}>
+              Secured Payment Rail
+            </div>
+            <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
 
-              {/* Safaricom */}
-              <div style={{ display:"flex",alignItems:"center",gap:10,background:SURF,border:`1px solid ${isDay?"rgba(34,139,34,0.20)":"rgba(34,197,94,0.14)"}`,borderRadius:12,padding:"9px 12px" }}>
-                <div style={{ width:32,height:32,borderRadius:"50%",overflow:"hidden",background:"#fff",flexShrink:0,boxShadow:isDay?"0 1px 4px rgba(0,0,0,0.15)":"0 2px 6px rgba(0,0,0,0.5)" }}>
-                  <img src="/safaricom-logo.jpg" alt="Safaricom" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
-                </div>
-                <div style={{ flex:1 }}>
-                  <div style={{ fontFamily:"Inter",fontSize:12,fontWeight:700,color:TEXT_P }}>Safaricom</div>
-                  <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,lineHeight:1.4 }}>Kenya's #1 telco — STK Push routes through 30M+ daily transactions.</div>
-                </div>
-              </div>
-
-              {/* M-Pesa */}
-              <div style={{ display:"flex",alignItems:"center",gap:10,background:SURF,border:`1px solid ${isDay?"rgba(34,139,34,0.20)":"rgba(34,197,94,0.14)"}`,borderRadius:12,padding:"9px 12px" }}>
-                <div style={{ width:32,height:32,borderRadius:"50%",overflow:"hidden",background:"#fff",flexShrink:0,boxShadow:isDay?"0 1px 4px rgba(0,0,0,0.15)":"0 2px 6px rgba(0,0,0,0.5)" }}>
-                  <img src="/mpesa-logo.jpg" alt="M-Pesa" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
-                </div>
-                <div style={{ flex:1 }}>
-                  <div style={{ fontFamily:"Inter",fontSize:12,fontWeight:700,color:TEXT_P }}>M-Pesa</div>
-                  <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,lineHeight:1.4 }}>PIN-protected — your money moves only when you approve it.</div>
-                </div>
-              </div>
-
-              {/* SmartPay */}
-              <div style={{ display:"flex",alignItems:"center",gap:10,background:SURF,border:`1px solid ${SURF_BD}`,borderRadius:12,padding:"9px 12px" }}>
-                <div style={{ width:32,height:32,borderRadius:9,overflow:"hidden",flexShrink:0,boxShadow:isDay?"0 1px 4px rgba(0,0,0,0.15)":"0 2px 6px rgba(0,0,0,0.5)" }}>
-                  <img src="/smartpay-logo.jpg" alt="SmartPay" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
-                </div>
-                <div style={{ flex:1 }}>
-                  <div style={{ display:"flex",alignItems:"center",gap:6 }}>
-                    <span style={{ fontFamily:"Inter",fontSize:12,fontWeight:700,color:TEXT_P }}>SmartPay</span>
-                    <span style={{ fontFamily:"Inter",fontSize:7.5,fontWeight:800,color:GOLD,letterSpacing:1.5,textTransform:"uppercase" }}>Gateway</span>
+              {/* Each gateway — white card with logo + 1-line description */}
+              {[
+                {
+                  src: "/safaricom-logo.jpg",
+                  alt: "Safaricom",
+                  name: "Safaricom",
+                  desc: "Kenya's #1 telco — STK Push routes through 30M+ daily transactions.",
+                  round: true,
+                  accentBd: isDay ? "rgba(34,139,34,0.15)" : "rgba(34,197,94,0.12)",
+                },
+                {
+                  src: "/mpesa-logo.jpg",
+                  alt: "M-Pesa",
+                  name: "M-Pesa",
+                  desc: "PIN-protected — your money moves only when you approve it.",
+                  round: true,
+                  accentBd: isDay ? "rgba(34,139,34,0.15)" : "rgba(34,197,94,0.12)",
+                },
+                {
+                  src: "/smartpay-logo.jpg",
+                  alt: "SmartPay",
+                  name: "SmartPay",
+                  badge: "Gateway",
+                  desc: "MILIKI's certified processor — instant plan activation, no waiting.",
+                  round: false,
+                  accentBd: isDay ? `rgba(122,92,10,0.18)` : `rgba(212,175,55,0.12)`,
+                  ssl: true,
+                },
+              ].map((gw) => (
+                <div
+                  key={gw.name}
+                  style={{
+                    display:"flex",alignItems:"center",gap:12,
+                    background: CARD_BG,
+                    border: `1px solid ${gw.accentBd}`,
+                    borderRadius: 14,
+                    boxShadow: CARD_SH,
+                    padding: "10px 14px",
+                  }}
+                >
+                  <div style={{
+                    width:36,height:36,
+                    borderRadius: gw.round ? "50%" : 10,
+                    overflow:"hidden",background:"#fff",flexShrink:0,
+                    boxShadow: "0 1px 5px rgba(0,0,0,0.12)",
+                  }}>
+                    <img src={gw.src} alt={gw.alt} style={{ width:"100%",height:"100%",objectFit:"cover" }} />
                   </div>
-                  <div style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_M,lineHeight:1.4 }}>MILIKI's certified processor — instant plan activation, no waiting.</div>
+                  <div style={{ flex:1,minWidth:0 }}>
+                    <div style={{ display:"flex",alignItems:"center",gap:7,marginBottom:2 }}>
+                      <span style={{ fontFamily:"Inter",fontSize:12.5,fontWeight:700,color:TEXT_P }}>{gw.name}</span>
+                      {gw.badge && (
+                        <span style={{ fontFamily:"Inter",fontSize:7.5,fontWeight:800,color:GOLD,letterSpacing:1.4,textTransform:"uppercase" }}>
+                          {gw.badge}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontFamily:"Inter",fontSize:10,color:TEXT_M,lineHeight:1.45 }}>{gw.desc}</div>
+                  </div>
+                  {gw.ssl && (
+                    <div style={{ display:"flex",alignItems:"center",gap:3,flexShrink:0 }}>
+                      <Lock size={9} color={GOLD_DIM} />
+                      <span style={{ fontFamily:"Inter",fontSize:8,color:TEXT_H }}>SSL</span>
+                    </div>
+                  )}
                 </div>
-                <div style={{ display:"flex",alignItems:"center",gap:3,flexShrink:0 }}>
-                  <Lock size={9} color={GOLD_DIM} />
-                  <span style={{ fontFamily:"Inter",fontSize:8,color:TEXT_H }}>SSL</span>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
-          {/* DIVIDER */}
-          <div style={{ height:1,background:DIVIDER,marginBottom:14 }} />
+          {/* ── DIVIDER ─────────────────────────────────────────── */}
+          <div style={{ height:1,background:DIVIDER,marginBottom:16 }} />
 
-          {/* TAB SWITCHER */}
-          <div style={{ background:SURF,border:`1px solid ${SURF_BD}`,borderRadius:12,padding:4,display:"flex",gap:4,marginBottom:14 }}>
+          {/* ── TAB SWITCHER ────────────────────────────────────── */}
+          <div style={{
+            background: isDay ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)",
+            border: `1px solid ${isDay?"rgba(0,0,0,0.08)":"rgba(255,255,255,0.07)"}`,
+            borderRadius: 13,
+            padding: 4,
+            display:"flex",gap:4,
+            marginBottom: 18,
+          }}>
             {(["stk","manual"] as CheckoutTab[]).map((id) => {
               const active = activeTab === id;
               const Icon   = id === "stk" ? Smartphone : KeyRound;
@@ -764,114 +861,152 @@ function PremiumCheckoutModal({
                   key={id}
                   onClick={() => setActiveTab(id)}
                   style={{
-                    flex:1,height:36,border:"none",borderRadius:9,cursor:"pointer",
-                    background: active ? CTA_BG : "transparent",
-                    color: active ? CTA_COLOR : TEXT_M,
-                    fontFamily:"Inter",fontSize:12,fontWeight:active?800:600,
+                    flex:1,height:38,border:"none",borderRadius:10,cursor:"pointer",
+                    background: active ? TAB_ACT_BG : "transparent",
+                    color: active ? TAB_ACT_CL : TEXT_M,
+                    fontFamily:"Inter",fontSize:12.5,fontWeight:active?800:600,
                     display:"flex",alignItems:"center",justifyContent:"center",gap:6,
                     transition:"all 0.2s ease",
-                    boxShadow: active ? (isDay?"0 3px 12px rgba(139,105,20,0.25)":"0 3px 14px rgba(212,175,55,0.25)") : "none",
+                    boxShadow: active ? CTA_SH : "none",
                   }}
                 >
-                  <Icon size={12} />
+                  <Icon size={13} />
                   {label}
                 </button>
               );
             })}
           </div>
 
-          {/* STK PUSH TAB */}
+          {/* ── STK PUSH TAB ────────────────────────────────────── */}
           {activeTab === "stk" && (
             <div style={{ animation:"co-fade 0.22s ease forwards" }}>
               {!stkSent ? (
-                <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
+                <div style={{ display:"flex",flexDirection:"column",gap:12 }}>
 
-                  {/* Phone input */}
+                  {/* Phone input — white card */}
                   <div>
-                    <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:7 }}>
-                      <span style={{ fontFamily:"Inter",fontSize:9.5,fontWeight:700,color:TEXT_M,letterSpacing:1,textTransform:"uppercase" }}>M-Pesa Number</span>
+                    <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8 }}>
+                      <span style={{ fontFamily:"Inter",fontSize:9.5,fontWeight:700,color:LABEL_C,letterSpacing:1.2,textTransform:"uppercase" }}>M-Pesa Number</span>
                       <div style={{ display:"flex",alignItems:"center",gap:5 }}>
                         <div style={{ width:6,height:6,borderRadius:"50%",background:"#22C55E",animation:"co-ring 2s infinite" }} />
-                        <span style={{ fontFamily:"Inter",fontSize:8.5,color:"#22C55E",fontWeight:700,letterSpacing:0.5 }}>LIVE</span>
+                        <span style={{ fontFamily:"Inter",fontSize:8.5,color:"#22C55E",fontWeight:700 }}>LIVE</span>
                       </div>
                     </div>
                     <div style={{
-                      display:"flex",borderRadius:13,overflow:"hidden",
-                      border:`1.5px solid ${phoneFocused ? GOLD : SURF_BD}`,
-                      transition:"border-color 0.2s,box-shadow 0.2s",
-                      boxShadow: phoneFocused ? `0 0 0 3px ${GOLD_GLOW}` : "none",
+                      display:"flex",
+                      borderRadius:14,overflow:"hidden",
+                      background: INPUT_BG,
+                      border:`1.5px solid ${phoneFocused ? INPUT_BD_I : INPUT_BD_N}`,
+                      boxShadow: phoneFocused
+                        ? `0 0 0 3px ${GOLD_GLOW}, ${CARD_SH}`
+                        : CARD_SH,
+                      transition:"border-color 0.18s,box-shadow 0.18s",
                     }}>
-                      <div style={{ padding:"0 13px",background:SURF,display:"flex",alignItems:"center",gap:6,borderRight:`1px solid ${SURF_BD}`,flexShrink:0 }}>
-                        <Smartphone size={12} color={GOLD} />
-                        <span style={{ fontFamily:"Inter",fontSize:13,fontWeight:700,color:GOLD }}>+254</span>
+                      <div style={{
+                        padding:"0 14px",
+                        background: INPUT_PFX,
+                        display:"flex",alignItems:"center",gap:7,
+                        borderRight:`1px solid ${INPUT_BD_N}`,
+                        flexShrink:0,
+                      }}>
+                        <Smartphone size={13} color={GOLD} />
+                        <span style={{ fontFamily:"Inter",fontSize:14,fontWeight:700,color:GOLD }}>+254</span>
                       </div>
                       <input
-                        type="tel" value={phone}
+                        type="tel"
+                        value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         onFocus={() => setPhoneFocused(true)}
                         onBlur={() => setPhoneFocused(false)}
                         placeholder="7XX XXX XXX"
-                        style={{ flex:1,height:48,background:INPUT_BG,border:"none",outline:"none",padding:"0 14px",color:TEXT_P,fontFamily:"Inter",fontSize:15,fontWeight:600,letterSpacing:0.8 }}
+                        style={{
+                          flex:1,height:52,background:"transparent",
+                          border:"none",outline:"none",
+                          padding:"0 16px",
+                          color:TEXT_P,fontFamily:"Inter",fontSize:16,
+                          fontWeight:600,letterSpacing:0.8,
+                        }}
                       />
                     </div>
                   </div>
 
-                  {/* Pay CTA */}
+                  {/* Pay CTA — matches AuthScreen primary button exactly */}
                   <button
                     onClick={handlePay}
                     disabled={isProcessing}
                     style={{
-                      width:"100%",height:52,border:"none",borderRadius:14,
+                      width:"100%",height:54,
+                      border:"none",borderRadius:16,
                       cursor:isProcessing?"not-allowed":"pointer",
-                      background:isProcessing?`${GOLD}44`:CTA_BG,
-                      color:CTA_COLOR,fontFamily:"Inter",fontSize:15,fontWeight:800,letterSpacing:0.3,
-                      display:"flex",alignItems:"center",justifyContent:"center",gap:8,
-                      boxShadow:isProcessing?"none":(isDay?"0 6px 22px rgba(139,105,20,0.30)":"0 6px 28px rgba(212,175,55,0.28)"),
+                      background: isProcessing ? (isDay?"rgba(107,79,8,0.38)":"rgba(212,175,55,0.35)") : CTA_BG,
+                      color: CTA_CLR,
+                      fontFamily:"Inter",fontSize:16,fontWeight:800,letterSpacing:0.2,
+                      display:"flex",alignItems:"center",justifyContent:"center",gap:9,
+                      boxShadow: isProcessing ? "none" : CTA_SH,
                       position:"relative",overflow:"hidden",
+                      transition:"opacity 0.2s",
                     }}
                   >
-                    {!isProcessing && !isDay && (
-                      <div style={{ position:"absolute",inset:0,overflow:"hidden",borderRadius:14,pointerEvents:"none" }}>
-                        <div style={{ position:"absolute",top:0,bottom:0,width:"40%",background:"linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent)",animation:"co-shim 3.2s ease-in-out 2s infinite" }} />
+                    {/* Night shimmer on CTA */}
+                    {!isDay && !isProcessing && (
+                      <div style={{ position:"absolute",inset:0,overflow:"hidden",borderRadius:16,pointerEvents:"none" }}>
+                        <div style={{ position:"absolute",top:0,bottom:0,width:"40%",background:"linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent)",animation:"co-shim 3.5s ease-in-out 2.5s infinite" }} />
                       </div>
                     )}
                     {isProcessing
-                      ? <><Loader2 size={17} style={{ animation:"co-spin 0.8s linear infinite" }} /> Processing…</>
-                      : <><Lock size={15} /> Pay KES {plan.price.toLocaleString()}</>}
+                      ? <><Loader2 size={18} style={{ animation:"co-spin 0.8s linear infinite" }} /> Processing…</>
+                      : <><Lock size={16} /> Pay KES {plan.price.toLocaleString()}</>
+                    }
                   </button>
 
-                  {/* Micro-trust */}
-                  <div style={{ display:"flex",justifyContent:"center",gap:18 }}>
-                    {[{Icon:Shield,l:"Secure"},{Icon:Lock,l:"Private"},{Icon:RefreshCw,l:"Cancel Anytime"}].map(({Icon:Ic,l}) => (
+                  {/* Micro-trust row */}
+                  <div style={{ display:"flex",justifyContent:"center",gap:20 }}>
+                    {[{I:Shield,l:"Secure"},{I:Lock,l:"Private"},{I:RefreshCw,l:"Cancel Anytime"}].map(({I:Ic,l}) => (
                       <div key={l} style={{ display:"flex",alignItems:"center",gap:4 }}>
                         <Ic size={10} color={GOLD_DIM} />
-                        <span style={{ fontFamily:"Inter",fontSize:9,color:TEXT_H,fontWeight:600 }}>{l}</span>
+                        <span style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_H,fontWeight:600 }}>{l}</span>
                       </div>
                     ))}
                   </div>
 
-                  {/* STK notice */}
-                  <div style={{ padding:"10px 12px",borderRadius:11,background:SURF,border:`1px solid ${SURF_BD}`,display:"flex",gap:9 }}>
-                    <AlertCircle size={13} color={GOLD} style={{ flexShrink:0,marginTop:1 }} />
-                    <p style={{ fontFamily:"Inter",fontSize:10.5,color:TEXT_M,lineHeight:1.6,margin:0 }}>
+                  {/* STK notice — white card */}
+                  <div style={{
+                    padding:"11px 14px",borderRadius:13,
+                    background: CARD_BG,
+                    border:`1px solid ${CARD_BD}`,
+                    boxShadow: CARD_SH,
+                    display:"flex",gap:10,
+                  }}>
+                    <AlertCircle size={14} color={GOLD} style={{ flexShrink:0,marginTop:1 }} />
+                    <p style={{ fontFamily:"Inter",fontSize:11,color:TEXT_M,lineHeight:1.65,margin:0 }}>
                       You'll receive an <strong style={{ color:TEXT_P }}>M-Pesa STK Push</strong>. Enter your PIN — plan upgrades instantly.
                     </p>
                   </div>
                 </div>
               ) : (
-                /* STK waiting */
-                <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:14,padding:"16px 0",animation:"co-fade 0.3s ease forwards" }}>
-                  <div style={{ width:64,height:64,borderRadius:"50%",border:`2px solid ${GOLD}`,display:"flex",alignItems:"center",justifyContent:"center",animation:"co-ring 1.6s ease-in-out infinite" }}>
-                    <Smartphone size={26} color={GOLD} />
+                /* STK waiting state */
+                <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:16,padding:"20px 0",animation:"co-fade 0.3s ease forwards" }}>
+                  <div style={{
+                    width:70,height:70,borderRadius:"50%",
+                    border:`2px solid ${GOLD}`,
+                    display:"flex",alignItems:"center",justifyContent:"center",
+                    animation:"co-ring 1.8s ease-in-out infinite",
+                  }}>
+                    <Smartphone size={28} color={GOLD} />
                   </div>
-                  <div style={{ display:"flex",gap:5 }}>
-                    {[0,1,2].map((i) => <div key={i} style={{ width:6,height:6,borderRadius:"50%",background:GOLD,animation:`co-dot 1.2s ease-in-out ${i*0.18}s infinite` }} />)}
+                  <div style={{ display:"flex",gap:6 }}>
+                    {[0,1,2].map((i) => (
+                      <div key={i} style={{ width:7,height:7,borderRadius:"50%",background:GOLD,animation:`co-dot 1.2s ease-in-out ${i*0.18}s infinite` }} />
+                    ))}
                   </div>
-                  <p style={{ fontFamily:"Inter",fontSize:15,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Check your phone</p>
-                  <p style={{ fontFamily:"Inter",fontSize:12,color:TEXT_M,textAlign:"center",lineHeight:1.65,maxWidth:260 }}>
+                  <p style={{ fontFamily:"Inter",fontSize:16,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Check your phone</p>
+                  <p style={{ fontFamily:"Inter",fontSize:12.5,color:TEXT_M,textAlign:"center",lineHeight:1.65,maxWidth:270 }}>
                     Enter your M-Pesa PIN to confirm.<br />Your plan upgrades the instant payment clears.
                   </p>
-                  <button onClick={() => setStkSent(false)} style={{ fontFamily:"Inter",fontSize:11,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline" }}>
+                  <button
+                    onClick={() => setStkSent(false)}
+                    style={{ fontFamily:"Inter",fontSize:11.5,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline" }}
+                  >
                     Didn't receive it? Try again
                   </button>
                 </div>
@@ -879,37 +1014,57 @@ function PremiumCheckoutModal({
             </div>
           )}
 
-          {/* VAULT CODE TAB */}
+          {/* ── VAULT CODE TAB ──────────────────────────────────── */}
           {activeTab === "manual" && (
             <div style={{ animation:"co-fade 0.22s ease forwards" }}>
               {!redeemDone ? (
-                <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
-                  {/* Explainer */}
-                  <div style={{ padding:"12px 14px",borderRadius:13,background:SURF,border:`1px solid ${SURF_BD}` }}>
-                    <div style={{ display:"flex",alignItems:"center",gap:7,marginBottom:6 }}>
-                      <KeyRound size={13} color={GOLD} />
-                      <span style={{ fontFamily:"Inter",fontSize:11,fontWeight:800,color:GOLD,letterSpacing:0.4 }}>VAULT CODE — Emergency Unlock</span>
+                <div style={{ display:"flex",flexDirection:"column",gap:11 }}>
+
+                  {/* Explainer — white card */}
+                  <div style={{
+                    padding:"13px 15px",borderRadius:14,
+                    background: CARD_BG,
+                    border:`1px solid ${isDay?"rgba(122,92,10,0.18)":CARD_BD}`,
+                    boxShadow: CARD_SH,
+                  }}>
+                    <div style={{ display:"flex",alignItems:"center",gap:8,marginBottom:7 }}>
+                      <KeyRound size={14} color={GOLD} />
+                      <span style={{ fontFamily:"Inter",fontSize:11.5,fontWeight:800,color:GOLD,letterSpacing:0.3 }}>VAULT CODE — Emergency Unlock</span>
                     </div>
-                    <p style={{ fontFamily:"Inter",fontSize:10,color:TEXT_M,lineHeight:1.6,margin:0 }}>
-                      Paid via M-Pesa but your plan didn't upgrade? Submit your <strong style={{ color:TEXT_P }}>transaction code</strong> — our team verifies and activates within 30 min.
+                    <p style={{ fontFamily:"Inter",fontSize:10.5,color:TEXT_M,lineHeight:1.65,margin:0 }}>
+                      Paid via M-Pesa but your plan didn't upgrade? Submit your{" "}
+                      <strong style={{ color:TEXT_P }}>transaction code</strong> — our team verifies and activates within 30 min.
                     </p>
                   </div>
 
                   {/* Steps */}
-                  <div style={{ display:"flex",flexDirection:"column",gap:5 }}>
-                    {["Open M-Pesa SMS inbox","Copy the transaction code (e.g. QJK7LM2N1P)","Paste below and tap Unlock Plan"].map((step,i) => (
-                      <div key={i} style={{ display:"flex",alignItems:"center",gap:9 }}>
-                        <div style={{ width:18,height:18,borderRadius:"50%",background:SURF,border:`1px solid ${SURF_BD}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
-                          <span style={{ fontFamily:"Inter",fontSize:8,fontWeight:800,color:GOLD }}>{i+1}</span>
+                  <div style={{ display:"flex",flexDirection:"column",gap:7 }}>
+                    {[
+                      "Open your M-Pesa SMS inbox",
+                      "Copy the transaction code (e.g. QJK7LM2N1P)",
+                      "Paste below and tap Unlock Plan",
+                    ].map((step, i) => (
+                      <div key={i} style={{ display:"flex",alignItems:"flex-start",gap:10 }}>
+                        <div style={{
+                          width:20,height:20,borderRadius:"50%",
+                          background: CARD_BG,
+                          border:`1px solid ${isDay?"rgba(122,92,10,0.25)":CARD_BD}`,
+                          boxShadow: CARD_SH,
+                          display:"flex",alignItems:"center",justifyContent:"center",
+                          flexShrink:0,marginTop:1,
+                        }}>
+                          <span style={{ fontFamily:"Inter",fontSize:9,fontWeight:800,color:GOLD }}>{i+1}</span>
                         </div>
-                        <span style={{ fontFamily:"Inter",fontSize:10.5,color:TEXT_M,lineHeight:1.45 }}>{step}</span>
+                        <span style={{ fontFamily:"Inter",fontSize:11,color:TEXT_M,lineHeight:1.5 }}>{step}</span>
                       </div>
                     ))}
                   </div>
 
                   {/* Code input */}
                   <div>
-                    <div style={{ fontFamily:"Inter",fontSize:9.5,fontWeight:700,color:TEXT_M,letterSpacing:1,textTransform:"uppercase",marginBottom:7 }}>M-Pesa Transaction Code</div>
+                    <div style={{ fontFamily:"Inter",fontSize:9.5,fontWeight:700,color:LABEL_C,letterSpacing:1.2,textTransform:"uppercase",marginBottom:8 }}>
+                      M-Pesa Transaction Code
+                    </div>
                     <input
                       type="text"
                       value={mpesaCode}
@@ -919,13 +1074,14 @@ function PremiumCheckoutModal({
                       placeholder="E.G. QJK7LM2N1P"
                       maxLength={20}
                       style={{
-                        width:"100%",height:50,borderRadius:13,
-                        border:`1.5px solid ${codeFocused ? GOLD : SURF_BD}`,
-                        background:INPUT_BG,outline:"none",padding:"0 16px",
-                        color:GOLD,fontFamily:"monospace",fontSize:17,fontWeight:700,
-                        letterSpacing:2.5,transition:"border-color 0.2s,box-shadow 0.2s",
-                        boxShadow:codeFocused?`0 0 0 3px ${GOLD_GLOW}`:"none",
-                        textTransform:"uppercase",
+                        width:"100%",height:52,borderRadius:14,
+                        border:`1.5px solid ${codeFocused ? INPUT_BD_I : INPUT_BD_N}`,
+                        background: INPUT_BG,
+                        outline:"none",padding:"0 18px",
+                        color:GOLD,fontFamily:"monospace",fontSize:18,fontWeight:700,
+                        letterSpacing:3,textTransform:"uppercase",
+                        boxShadow: codeFocused ? `0 0 0 3px ${GOLD_GLOW},${CARD_SH}` : CARD_SH,
+                        transition:"border-color 0.18s,box-shadow 0.18s",
                       }}
                     />
                   </div>
@@ -935,41 +1091,51 @@ function PremiumCheckoutModal({
                     onClick={handleRedeem}
                     disabled={isRedeeming || mpesaCode.trim().length < 8}
                     style={{
-                      width:"100%",height:50,border:"none",borderRadius:14,
+                      width:"100%",height:52,border:"none",borderRadius:16,
                       cursor:(isRedeeming||mpesaCode.trim().length<8)?"not-allowed":"pointer",
-                      background:(isRedeeming||mpesaCode.trim().length<8)?`${GOLD}28`:CTA_BG,
-                      color:CTA_COLOR,fontFamily:"Inter",fontSize:14,fontWeight:800,
+                      background:(isRedeeming||mpesaCode.trim().length<8)
+                        ? (isDay?"rgba(107,79,8,0.30)":"rgba(212,175,55,0.25)")
+                        : CTA_BG,
+                      color: CTA_CLR,
+                      fontFamily:"Inter",fontSize:14.5,fontWeight:800,
                       display:"flex",alignItems:"center",justifyContent:"center",gap:8,
-                      boxShadow:(isRedeeming||mpesaCode.trim().length<8)?"none":(isDay?"0 5px 20px rgba(139,105,20,0.28)":"0 5px 22px rgba(212,175,55,0.22)"),
+                      boxShadow:(isRedeeming||mpesaCode.trim().length<8)?"none":CTA_SH,
                     }}
                   >
                     {isRedeeming
-                      ? <><Loader2 size={16} style={{ animation:"co-spin 0.8s linear infinite" }} /> Submitting…</>
-                      : <><KeyRound size={14} /> Unlock Plan with Code</>}
+                      ? <><Loader2 size={17} style={{ animation:"co-spin 0.8s linear infinite" }} /> Submitting…</>
+                      : <><KeyRound size={15} /> Unlock Plan with Code</>
+                    }
                   </button>
 
                   {/* Disclaimer */}
-                  <div style={{ padding:"9px 12px",borderRadius:10,background:SURF,border:`1px solid ${SURF_BD}`,display:"flex",gap:8 }}>
-                    <AlertCircle size={12} color={TEXT_H} style={{ flexShrink:0,marginTop:1 }} />
-                    <p style={{ fontFamily:"Inter",fontSize:9.5,color:TEXT_H,lineHeight:1.55,margin:0 }}>
+                  <div style={{
+                    padding:"10px 14px",borderRadius:12,
+                    background: CARD_BG,
+                    border:`1px solid ${CARD_BD}`,
+                    boxShadow: CARD_SH,
+                    display:"flex",gap:9,
+                  }}>
+                    <AlertCircle size={13} color={TEXT_H} style={{ flexShrink:0,marginTop:1 }} />
+                    <p style={{ fontFamily:"Inter",fontSize:10,color:TEXT_H,lineHeight:1.6,margin:0 }}>
                       Vault Code submissions are reviewed by the MILIKI team. One code unlocks one plan. Fraudulent codes are permanently blacklisted.
                     </p>
                   </div>
                 </div>
               ) : (
-                /* Redeem success */
-                <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:14,padding:"20px 0",animation:"co-fade 0.3s ease forwards" }}>
-                  <div style={{ width:64,height:64,borderRadius:"50%",background:"rgba(34,197,94,0.10)",border:"2px solid #22C55E",display:"flex",alignItems:"center",justifyContent:"center" }}>
-                    <CheckCircle2 size={28} color="#22C55E" />
+                /* Vault Code success */
+                <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:15,padding:"22px 0",animation:"co-fade 0.3s ease forwards" }}>
+                  <div style={{ width:70,height:70,borderRadius:"50%",background:isDay?"rgba(34,197,94,0.08)":"rgba(34,197,94,0.10)",border:"2px solid #22C55E",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 4px 20px rgba(34,197,94,0.18)" }}>
+                    <CheckCircle2 size={30} color="#22C55E" />
                   </div>
-                  <div style={{ fontFamily:"Inter",fontSize:15,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Code Submitted</div>
-                  <p style={{ fontFamily:"Inter",fontSize:12,color:TEXT_M,textAlign:"center",lineHeight:1.7,maxWidth:280 }}>
-                    Code <strong style={{ color:GOLD,fontFamily:"monospace" }}>{mpesaCode}</strong> logged. MILIKI team will activate your <strong style={{ color:TEXT_P }}>{plan.name}</strong> plan within 30 minutes.
+                  <div style={{ fontFamily:"Inter",fontSize:16,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Code Submitted</div>
+                  <p style={{ fontFamily:"Inter",fontSize:12.5,color:TEXT_M,textAlign:"center",lineHeight:1.7,maxWidth:285 }}>
+                    Code <strong style={{ color:GOLD,fontFamily:"monospace" }}>{mpesaCode}</strong> has been logged. The MILIKI team will activate your <strong style={{ color:TEXT_P }}>{plan.name}</strong> plan within 30 minutes.
                   </p>
-                  <div style={{ padding:"8px 16px",borderRadius:99,background:"rgba(34,197,94,0.08)",border:"1px solid rgba(34,197,94,0.22)" }}>
-                    <span style={{ fontFamily:"Inter",fontSize:10.5,color:"#22C55E",fontWeight:700 }}>We'll notify you the moment it's live.</span>
+                  <div style={{ padding:"9px 20px",borderRadius:99,background:isDay?"rgba(34,197,94,0.08)":"rgba(34,197,94,0.07)",border:"1px solid rgba(34,197,94,0.25)" }}>
+                    <span style={{ fontFamily:"Inter",fontSize:11,color:"#16A34A",fontWeight:700 }}>We'll notify you the moment it's live.</span>
                   </div>
-                  <button onClick={onClose} style={{ fontFamily:"Inter",fontSize:11,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline",marginTop:4 }}>
+                  <button onClick={onClose} style={{ fontFamily:"Inter",fontSize:11.5,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline",marginTop:4 }}>
                     Close and return to MILIKI
                   </button>
                 </div>
