@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Sparkles, Trophy, TrendingUp, Scissors, Target,
   CreditCard, ChevronRight, Calculator, ArrowLeft,
@@ -12,6 +12,53 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { UpgradeModal } from "./modals/UpgradeModal";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
+
+// ─── Greeting pill (same system as Home tab) ────────────────────────────────
+type TimeMood = {
+  emoji: string; timeLabel: string; accentColor: string;
+  pillBg: string; pillBorder: string; pillTextColor: string; glowColor: string;
+};
+function getTimeMood(): TimeMood {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return { emoji: "☀️", timeLabel: "Good morning", accentColor: "#16A34A", pillBg: "#0A1A0D", pillBorder: "#15803D", pillTextColor: "#4ADE80", glowColor: "rgba(22,163,74,0.4)" };
+  if (h >= 12 && h < 17) return { emoji: "🌤️", timeLabel: "Good afternoon", accentColor: "#16A34A", pillBg: "#0A1A0D", pillBorder: "#15803D", pillTextColor: "#4ADE80", glowColor: "rgba(22,163,74,0.4)" };
+  if (h >= 17 && h < 21) return { emoji: "🌆", timeLabel: "Good evening", accentColor: "#D4AF37", pillBg: "rgba(20,14,0,0.85)", pillBorder: "rgba(212,175,55,0.5)", pillTextColor: "#F4D06F", glowColor: "rgba(212,175,55,0.45)" };
+  return { emoji: "🌙", timeLabel: "Good night", accentColor: "#818CF8", pillBg: "rgba(15,12,35,0.9)", pillBorder: "rgba(129,140,248,0.5)", pillTextColor: "#A5B4FC", glowColor: "rgba(129,140,248,0.4)" };
+}
+const GREETING_CSS = `
+  @keyframes mg-fade-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes mg-char{from{opacity:0;transform:translateY(6px) scale(0.92);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+  @keyframes mg-shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+  @keyframes mg-pulse-glow{0%,100%{opacity:0.5;transform:scaleX(0.85)}50%{opacity:1;transform:scaleX(1)}}
+  @keyframes mg-pill-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes mg-sub-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes mg-emoji-bounce{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-4px) rotate(-8deg)}60%{transform:translateY(-2px) rotate(5deg)}}
+`;
+function GreetingBlock({ title, subtitle, textPrimary, textMuted }: { title: string; subtitle?: string; textPrimary: string; textMuted: string }) {
+  const [charsVisible, setCharsVisible] = useState(false);
+  const mood = getTimeMood();
+  useEffect(() => { const t = setTimeout(() => setCharsVisible(true), 120); return () => clearTimeout(t); }, []);
+  const chars = title.split("");
+  return (
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <style>{GREETING_CSS}</style>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: mood.pillBg, border: `1.5px solid ${mood.pillBorder}`, borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4, marginBottom: 8, animation: "mg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both", animationDelay: "0.05s", boxShadow: `0 2px 12px ${mood.glowColor}` }}>
+        <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, fontWeight: 800, letterSpacing: 1.6, textTransform: "uppercase" as const, color: mood.pillTextColor, lineHeight: 1 }}>{mood.timeLabel}</span>
+        <span style={{ fontSize: 14, animation: "mg-emoji-bounce 2.4s ease-in-out 0.6s infinite", display: "inline-block", lineHeight: 1 }}>{mood.emoji}</span>
+      </div>
+      <div aria-label={title} style={{ display: "flex", flexWrap: "wrap" as const, gap: 0, lineHeight: 1, marginBottom: 6 }}>
+        {chars.map((ch, i) => (
+          <span key={i} style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontSize: 30, fontWeight: 700, letterSpacing: -0.5, color: i === chars.length - 1 ? mood.accentColor : textPrimary, opacity: charsVisible ? 1 : 0, animation: charsVisible ? "mg-char 0.42s cubic-bezier(0.22,1,0.36,1) both" : undefined, animationDelay: charsVisible ? `${0.18 + i * 0.048}s` : undefined }}>
+            {ch === " " ? "\u00A0" : ch}
+          </span>
+        ))}
+      </div>
+      <div style={{ height: 2, borderRadius: 2, background: `linear-gradient(90deg, ${mood.glowColor}, ${mood.accentColor}, ${mood.glowColor})`, backgroundSize: "200% auto", animation: "mg-shimmer 2.5s linear infinite, mg-pulse-glow 3s ease-in-out infinite", marginBottom: subtitle ? 7 : 0, maxWidth: 80 }} />
+      {subtitle && <p style={{ fontFamily: "Inter, sans-serif", fontSize: 12, fontWeight: 500, color: textMuted, lineHeight: 1.55, animation: "mg-sub-in 0.5s ease both", animationDelay: "0.6s" }}>{subtitle}</p>}
+    </div>
+  );
+}
+// ────────────────────────────────────────────────────────────────────────────
 
 const PERIODS = [
   { label: "1 yr", years: 1 },
@@ -236,9 +283,12 @@ export function ProjectorScreen() {
     >
       {/* Header */}
       <div className="px-5 pt-2">
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, letterSpacing: 2 }}>KARIBU,</p>
-        <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700, marginTop: 2, color: theme.textPrimary }}>Wealth Projector</h1>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textMuted, marginTop: 4 }}>Plan, simulate and grow your wealth.</p>
+        <GreetingBlock
+          title="Wealth Projector"
+          subtitle="Plan, simulate and grow your wealth."
+          textPrimary={theme.textPrimary}
+          textMuted={theme.textMuted}
+        />
       </div>
 
       {/* ── LANDING ── */}
