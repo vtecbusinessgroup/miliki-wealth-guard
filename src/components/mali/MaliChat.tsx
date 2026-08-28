@@ -7,8 +7,7 @@ import React, {
 } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
-// ↓ Adjust this import path to match your project structure
-import { useTheme, type Theme } from "./useTheme";
+import { useTheme, type Theme } from "@/hooks/useTheme";
 
 // ─── SUPABASE FIX — Root cause of AI non-responsiveness ──────────────────────
 //
