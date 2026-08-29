@@ -15,8 +15,8 @@ import { EditProfileModal } from "./modals/EditProfileModal";
 import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
-  VTECCommunityModal,
 } from "./modals/SettingsModals";
+import { VTECCommunityModal } from "./modals/VTECCommunityModal";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import {
   BRAND_GOLD, PLAN_RANK_MAP,
