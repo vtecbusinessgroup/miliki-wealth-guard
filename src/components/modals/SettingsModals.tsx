@@ -775,3 +775,4 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
       </div>
     </BottomSheet>
   );
+}
