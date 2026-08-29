@@ -4,7 +4,7 @@ import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
   Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut,
   Crown, Sun, Moon, Flame, Sparkles, Gift, Timer, Zap,
-  Fingerprint, ShieldCheck, ShieldOff
+  Fingerprint, ShieldCheck, ShieldOff, Users
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,7 @@ import { EditProfileModal } from "./modals/EditProfileModal";
 import {
   NotificationsModal, SecurityModal, ConnectedAccountsModal,
   EducationModal, HelpModal, AboutModal,
+  VTECCommunityModal,
 } from "./modals/SettingsModals";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 import {
@@ -182,7 +183,7 @@ const STATUS_COPY: Record<string, { tag: string; note: string; shimmer: boolean 
   trial:          { tag: "PREMIUM TRIAL",             note: "Explore every MILIKI feature for 14 days.",    shimmer: true  },
 };
 
-type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about";
+type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about" | "vtec-community";
 type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
 
 const SETTINGS: SettingItem[] = [
@@ -191,6 +192,7 @@ const SETTINGS: SettingItem[] = [
   { icon: Lock,       label: "Security & Privacy",     modal: "security"        },
   { icon: Smartphone, label: "Connected Accounts",     modal: "connected"       },
   { icon: BookOpen,   label: "Financial Education",    badge: "IMA", modal: "education" },
+  { icon: Users,      label: "VTEC Community",         modal: "vtec-community"  },
   { icon: HelpCircle, label: "Help & Support",         modal: "help"            },
   { icon: Info,       label: "About MILIKI",           modal: "about"           },
 ];
@@ -921,6 +923,7 @@ export function ProfileScreen() {
       <EducationModal     open={openModal === "education"}     onClose={() => setOpenModal(null)} />
       <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
       <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
+      <VTECCommunityModal open={openModal === "vtec-community"} onClose={() => setOpenModal(null)} />
       <CelebrationModal   planKey={celebratingPlan}            onDone={() => setCelebratingPlan(null)} />
       <BottomNav />
     </div>
