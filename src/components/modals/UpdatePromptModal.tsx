@@ -33,7 +33,7 @@ export function UpdatePromptModal() {
 
   if (!updateAvailable) return null;
 
-  const downloadUrl = "https://bqeffpcdryvdurfzkjyu.supabase.co/storage/v1/object/public/apk/miliki.apk";
+  const downloadUrl = "https://cdn.vtecgroup.co.ke/miliki.apk";
 
   const handleUpdate = (e: React.MouseEvent) => {
     if (isDownloading) {
