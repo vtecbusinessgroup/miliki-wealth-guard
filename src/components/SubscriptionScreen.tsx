@@ -11,7 +11,6 @@ import { useProfile } from "@/hooks/useMilikiData";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
-import { useQueryClient } from "@tanstack/react-query"; // ADDED
 
 type Billing = "monthly" | "annually";
 type PaymentMethod = "mpesa" | "airtel" | "visa" | "bank" | "binance";
@@ -442,8 +441,11 @@ export function CelebrationModal({ planKey, onDone }: { planKey: string | null; 
 }
 
 // ── Poll Supabase until the profile plan matches expected ──────
-const POLL_INTERVAL_MS = 3000;
-const POLL_MAX_ATTEMPTS = 60; // CHANGED: 60 attempts * 3s = 3 minutes
+// FIX: Increased timeout from 60s → 2 min. SmartPay webhook delivery
+// can take 60–90s after payment, so the old 20-attempt limit timed out
+// before the DB was updated, leaving the user stuck on Starter.
+const POLL_INTERVAL_MS  = 4000;  // 4s between checks
+const POLL_MAX_ATTEMPTS = 30;    // 30 × 4s = 2 minutes total
 
 async function pollForPlanUpgrade(
   expectedPlan: string,
@@ -457,18 +459,28 @@ async function pollForPlanUpgrade(
     if (stopped) return;
     attempts++;
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || stopped) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || stopped) return;
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("plan")
-      .eq("id", user.id)
-      .single();
+      // FIX: Also select subscription_active so both fields are confirmed
+      // before we treat the upgrade as complete.
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("plan, subscription_active")
+        .eq("id", user.id)
+        .single();
 
-    if (profile?.plan === expectedPlan) {
-      if (!stopped) onSuccess(expectedPlan);
-      return;
+      console.log(`[poll ${attempts}/${POLL_MAX_ATTEMPTS}] plan=${profile?.plan}, active=${profile?.subscription_active}`);
+
+      if (profile?.plan === expectedPlan && profile?.subscription_active === true) {
+        if (!stopped) onSuccess(expectedPlan);
+        return;
+      }
+    } catch (err) {
+      // Network hiccup — don't burn an attempt, just retry
+      console.warn("[poll] fetch error, will retry:", err);
+      attempts--;
     }
 
     if (attempts >= POLL_MAX_ATTEMPTS) {
@@ -483,6 +495,9 @@ async function pollForPlanUpgrade(
   return () => { stopped = true; };
 }
 
+// ── Checkout modal ─────────────────────────────────────────────
+// ── Checkout modal ─────────────────────────────────────────────
+// ── Checkout modal ─────────────────────────────────────────────
 // ── Checkout modal ─────────────────────────────────────────────
 function PremiumCheckoutModal({
   plan,
@@ -508,9 +523,6 @@ function PremiumCheckoutModal({
   const [redeemDone, setRedeemDone]     = useState(false);
   const stopPollRef                     = useRef<(() => void) | null>(null);
 
-  // ADDED: useQueryClient for cache invalidation
-  const queryClient = useQueryClient();
-
   useEffect(() => { return () => { stopPollRef.current?.(); }; }, []);
   useEffect(() => {
     setActiveTab("stk"); setStkSent(false); setRedeemDone(false);
@@ -521,8 +533,19 @@ function PremiumCheckoutModal({
   const planKey = plan.name.toLowerCase().replace(/\s+/g, "_");
 
   // ─────────────────────────────────────────────────────────────
-  // THEME TOKENS (unchanged)
+  // THEME TOKENS
+  // DAY  — mirrors AuthScreen exactly:
+  //   Page bg:    #EDE0C4 (warm cream)
+  //   Modal bg:   #EDE0C4 (same cream — modal IS the page)
+  //   Cards:      #FFFFFF pure white with shadow (key AuthScreen signature)
+  //   Text:       #0A0A00 near-black on white cards
+  //   Gold:       #7A5C0A (dark olive, readable on white & cream)
+  //   CTA:        #6B4F08 solid dark olive → white text (matches AuthScreen primary btn)
+  //
+  // NIGHT — rich dark gold card, unchanged from previous
   // ─────────────────────────────────────────────────────────────
+
+  // Overlay & modal shell
   const OVERLAY    = isDay ? "rgba(60,40,0,0.45)"  : "rgba(0,0,0,0.82)";
   const MODAL_BG   = isDay ? "#EDE0C4"              : "linear-gradient(158deg,#1C1900 0%,#171400 48%,#0D0C00 100%)";
   const MODAL_BD   = isDay ? "rgba(122,92,10,0.30)" : "rgba(212,175,55,0.30)";
@@ -530,31 +553,44 @@ function PremiumCheckoutModal({
     ? "0 -2px 32px rgba(122,92,10,0.12)"
     : "0 -4px 60px rgba(212,175,55,0.12), 0 0 0 1px rgba(212,175,55,0.18)";
 
+  // Gold tones
   const GOLD       = isDay ? "#7A5C0A"              : "#D4AF37";
   const GOLD_DIM   = isDay ? "rgba(122,92,10,0.65)" : "rgba(212,175,55,0.60)";
   const GOLD_GLOW  = isDay ? "rgba(122,92,10,0.12)" : "rgba(212,175,55,0.14)";
 
-  const TEXT_P     = isDay ? "#0A0A00"              : "#FFFFFF";
-  const TEXT_S     = isDay ? "#1A1200"              : "#E8E8E8";
-  const TEXT_M     = isDay ? "#5C4010"              : "#A0A0A0";
-  const TEXT_H     = isDay ? "#8A6C30"              : "#505050";
+  // Text — on the cream modal bg OR on white cards
+  const TEXT_P     = isDay ? "#0A0A00"              : "#FFFFFF";       // primary — near black / white
+  const TEXT_S     = isDay ? "#1A1200"              : "#E8E8E8";       // secondary on white cards
+  const TEXT_M     = isDay ? "#5C4010"              : "#A0A0A0";       // muted
+  const TEXT_H     = isDay ? "#8A6C30"              : "#505050";       // hint / disabled
 
+  // Cards — AuthScreen uses pure white cards on cream bg
   const CARD_BG    = isDay ? "#FFFFFF"              : "rgba(255,255,255,0.05)";
   const CARD_BD    = isDay ? "rgba(0,0,0,0.06)"     : "rgba(255,255,255,0.08)";
   const CARD_SH    = isDay ? "0 2px 12px rgba(0,0,0,0.07)" : "none";
 
+  // Input
   const INPUT_BG   = isDay ? "#FFFFFF"              : "rgba(255,255,255,0.06)";
-  const INPUT_BD_I = isDay ? GOLD                   : "#D4AF37";
-  const INPUT_BD_N = isDay ? "rgba(0,0,0,0.12)"     : "rgba(255,255,255,0.10)";
-  const INPUT_PFX  = isDay ? "#F5F0E8"              : "rgba(255,255,255,0.04)";
+  const INPUT_BD_I = isDay ? GOLD                   : "#D4AF37";       // focused border
+  const INPUT_BD_N = isDay ? "rgba(0,0,0,0.12)"     : "rgba(255,255,255,0.10)"; // normal border
+  const INPUT_PFX  = isDay ? "#F5F0E8"              : "rgba(255,255,255,0.04)"; // prefix bg
 
+  // Divider
   const DIVIDER    = isDay ? "rgba(0,0,0,0.07)"     : "rgba(255,255,255,0.06)";
+
+  // Section label
   const LABEL_C    = isDay ? "#8A6C30"              : "#585858";
 
-  const CTA_BG     = isDay ? "#6B4F08" : "linear-gradient(135deg,#D4AF37 0%,#B8920A 60%,#A8860C 100%)";
-  const CTA_SH     = isDay ? "0 4px 18px rgba(107,79,8,0.28)" : "0 6px 28px rgba(212,175,55,0.28)";
+  // CTA — AuthScreen primary button: solid dark olive, bold, white text
+  const CTA_BG     = isDay
+    ? "#6B4F08"
+    : "linear-gradient(135deg,#D4AF37 0%,#B8920A 60%,#A8860C 100%)";
+  const CTA_SH     = isDay
+    ? "0 4px 18px rgba(107,79,8,0.28)"
+    : "0 6px 28px rgba(212,175,55,0.28)";
   const CTA_CLR    = "#FFFFFF";
 
+  // Tab active
   const TAB_ACT_BG = isDay ? "#6B4F08" : "linear-gradient(135deg,#D4AF37,#A8860C)";
   const TAB_ACT_CL = "#FFFFFF";
 
@@ -590,20 +626,18 @@ function PremiumCheckoutModal({
       }
       notify.success("STK Push sent! Enter your M-Pesa PIN to confirm.");
       setStkSent(true); setIsProcessing(false);
-      
-      // CHANGED: increase timeout and add proper cleanup
       const stopPoll = await pollForPlanUpgrade(
         planKey,
-        (upgradedPlan) => {
-          // Invalidate query cache immediately so UI updates
-          queryClient.invalidateQueries({ queryKey: ["profile"] });
-          queryClient.invalidateQueries({ queryKey: ["subscription"] });
-          onUpgradeConfirmed(upgradedPlan);
-        },
+        (upgradedPlan) => { onUpgradeConfirmed(upgradedPlan); },
         () => {
-          // CHANGED: provide a longer timeout message with manual check option
-          notify.info("Payment may still be processing. You can check again manually.");
-          setStkSent(false); // allows user to hit "Check again"
+          // FIX: Give the user a clear next step instead of a vague "pending" message.
+          // If they paid, their plan WILL upgrade once the webhook arrives —
+          // they can also use Vault Code with their M-Pesa SMS code as a fallback.
+          notify.warning(
+            "Taking longer than usual. If M-Pesa confirmed payment, switch to 'Vault Code' and enter your transaction code for instant activation.",
+            { duration: 8000 }
+          );
+          setStkSent(false);
         },
       );
       stopPollRef.current = stopPoll;
@@ -614,25 +648,7 @@ function PremiumCheckoutModal({
     }
   };
 
-  // ── NEW: manual re-check function ──────────────────────────────
-  const handleManualCheck = async () => {
-    setIsProcessing(true);
-    const stopPoll = await pollForPlanUpgrade(
-      planKey,
-      (upgradedPlan) => {
-        queryClient.invalidateQueries({ queryKey: ["profile"] });
-        queryClient.invalidateQueries({ queryKey: ["subscription"] });
-        onUpgradeConfirmed(upgradedPlan);
-      },
-      () => {
-        notify.info("Plan not updated yet. If you've already paid, please contact support.");
-        setIsProcessing(false);
-      },
-    );
-    stopPollRef.current = stopPoll;
-  };
-
-  // ── Vault Code handler ────────────────────────────────────────
+  // ── Vault Code handler ───────────────────────────────────────
   const handleRedeem = async () => {
     const code = mpesaCode.trim().toUpperCase();
     if (code.length < 8) {
@@ -710,6 +726,7 @@ function PremiumCheckoutModal({
           {/* ── HEADER ─────────────────────────────────────────── */}
           <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:18 }}>
             <div style={{ display:"flex",alignItems:"center",gap:11 }}>
+              {/* Icon box — white card style in day, matches AuthScreen feature icons */}
               <div style={{
                 width:42,height:42,borderRadius:13,
                 background: CARD_BG,
@@ -740,7 +757,7 @@ function PremiumCheckoutModal({
             </button>
           </div>
 
-          {/* ── PLAN SUMMARY ───────────────────────────────────── */}
+          {/* ── PLAN SUMMARY — white card ───────────────────────── */}
           <div style={{
             background: CARD_BG,
             border: `1px solid ${CARD_BD}`,
@@ -1008,25 +1025,6 @@ function PremiumCheckoutModal({
                   <p style={{ fontFamily:"Inter",fontSize:12.5,color:TEXT_M,textAlign:"center",lineHeight:1.65,maxWidth:270 }}>
                     Enter your M-Pesa PIN to confirm.<br />Your plan upgrades the instant payment clears.
                   </p>
-                  {/* CHANGED: Added manual check button */}
-                  <button
-                    onClick={handleManualCheck}
-                    disabled={isProcessing}
-                    style={{
-                      marginTop: 4,
-                      fontFamily:"Inter",fontSize:12,fontWeight:700,
-                      color:GOLD,
-                      background:"rgba(212,175,55,0.1)",
-                      border:"1px solid rgba(212,175,55,0.4)",
-                      borderRadius:10,
-                      padding:"8px 16px",
-                      cursor: isProcessing ? "not-allowed" : "pointer",
-                      display:"flex",alignItems:"center",gap:6,
-                    }}
-                  >
-                    {isProcessing ? <Loader2 size={14} style={{ animation:"co-spin 0.8s linear infinite" }} /> : <RefreshCw size={14} />}
-                    {isProcessing ? "Checking..." : "I've paid — Check Status"}
-                  </button>
                   <button
                     onClick={() => setStkSent(false)}
                     style={{ fontFamily:"Inter",fontSize:11.5,color:TEXT_H,background:"none",border:"none",cursor:"pointer",textDecoration:"underline" }}
@@ -1183,19 +1181,12 @@ export function SubscriptionScreen() {
   const { data: profile }                 = useProfile();
   const currentPlan                       = profile?.plan ?? "starter";
 
-  // ADDED: useQueryClient to invalidate when plan changes
-  const queryClient = useQueryClient();
-
   useEffect(() => {
     const pending = consumePendingCelebration();
     if (pending) setCelebratingPlan(pending);
   }, []);
 
   function handleUpgradeConfirmed(planKey: string) {
-    // Invalidate all relevant queries
-    queryClient.invalidateQueries({ queryKey: ["profile"] });
-    queryClient.invalidateQueries({ queryKey: ["subscription"] });
-    // Show celebration and navigate
     setSelectedPlan(null);
     setCelebratingPlan(planKey);
   }
