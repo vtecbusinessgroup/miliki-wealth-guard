@@ -17,6 +17,7 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
+import { VTECCommunityProvider, useVTECCommunity } from "@/lib/vtecCommunityState";
 
 function NotFoundComponent() {
   return (
@@ -127,6 +128,38 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AppInner({ mounted, isNative }: { mounted: boolean; isNative: boolean | null }) {
+  const { isOpen: vtecOpen } = useVTECCommunity();
+  return (
+    <>
+      <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
+        <Outlet />
+        <UpdatePromptModal />
+        {!vtecOpen && <SupportChatButton />}
+        <Toaster
+          position="bottom-center"
+          offset={90}
+          gap={8}
+          toastOptions={{
+            unstyled: false,
+            className: "miliki-toast",
+          }}
+        />
+      </div>
+
+      {mounted && isNative === false && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
+          <WebAccessBlocker />
+        </div>
+      )}
+
+      {!mounted && (
+        <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
+      )}
+    </>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const [mounted, setMounted] = useState(false);
@@ -152,32 +185,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        
-        <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
-          <Outlet />
-          <UpdatePromptModal />
-          <SupportChatButton />
-          <Toaster
-            position="bottom-center"
-            offset={90}
-            gap={8}
-            toastOptions={{
-              unstyled: false,
-              className: "miliki-toast",
-            }}
-          />
-        </div>
-
-        {mounted && isNative === false && (
-          <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
-            <WebAccessBlocker />
-          </div>
-        )}
-
-        {!mounted && (
-          <div style={{ backgroundColor: "#0A0A0A", position: "fixed", inset: 0, zIndex: 99999 }} />
-        )}
-
+        <VTECCommunityProvider>
+          <AppInner mounted={mounted} isNative={isNative} />
+        </VTECCommunityProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
