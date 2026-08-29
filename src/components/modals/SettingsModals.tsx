@@ -777,8 +777,6 @@ export function AboutModal({ open, onClose }: { open: boolean; onClose: () => vo
     </BottomSheet>
   );
 }
-// ── Brand tokens ───────────────────────────────────────────────
-const BRAND_GOLD  = "#D4AF37";
 const BRAND_GREEN = "#16A34A";
 
 // ── Community definitions ──────────────────────────────────────
