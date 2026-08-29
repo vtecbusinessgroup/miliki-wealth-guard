@@ -62,7 +62,6 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   
-                  // Force SMS Permission Prompt on App Launch natively
                   if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
                       ActivityCompat.requestPermissions(this, new String[]{
                           Manifest.permission.READ_SMS, 
@@ -112,16 +111,31 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleDebug
 
-      - name: Prepare Direct APK File
+      - name: Prepare APK
         run: |
           mkdir -p release-apk
           cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/miliki.apk
 
-      - name: Create Direct Download Release
+      - name: Install AWS CLI
+        run: pip install awscli
+
+      - name: Upload APK to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          aws s3 cp release-apk/miliki.apk s3://miliki-apk/miliki.apk \
+            --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com \
+            --region auto \
+            --content-type application/vnd.android.package-archive \
+            --content-disposition 'attachment; filename="miliki.apk"'
+
+      - name: Create GitHub Release (backup record)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: "MILIKI Android APK"
+          body: "Latest build. Download from https://cdn.vtecgroup.co.ke/miliki.apk"
           files: release-apk/miliki.apk
           draft: false
           prerelease: false
