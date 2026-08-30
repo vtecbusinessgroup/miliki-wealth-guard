@@ -748,7 +748,6 @@ export function ProfileScreen() {
           onUpgrade={() => navigate({ to: "/subscription" })}
         />
       ) : (
-        {/* FIX: pass displayPlan so trial shows "PREMIUM TRIAL" status, not "MEMBER" */}
         <MilikiStatusCard plan={displayPlan} planColor={planColor} joinDate={joinDate} />
       )}
 
