@@ -435,14 +435,22 @@ export function ProfileScreen() {
 
   const sub = useSubscription();
 
-  const fullName   = profile?.full_name || "Friend";
-  const initial    = fullName[0]?.toUpperCase() ?? "M";
-  const storedPlan = (profile?.plan ?? "starter") as string;
-  const joinDate   = formatJoinDate(profile?.created_at);
-  const planColor  = PLAN_COLOR[storedPlan] ?? BRAND_GOLD;
-  const planLabel  = PLAN_LABEL[storedPlan] ?? "Starter Plan";
+  const fullName       = profile?.full_name || "Friend";
+  const initial        = fullName[0]?.toUpperCase() ?? "M";
+  const storedPlan     = (profile?.plan ?? "starter") as string;
+  const effectivePlan  = sub.effectivePlan; // 'trial' | 'starter' | 'wealth_builder' | 'financial_free'
+  const joinDate       = formatJoinDate(profile?.created_at);
 
-  const rank           = PLAN_RANK_MAP[storedPlan] ?? "Starter";
+  // FIX: Use effectivePlan for display — during trial, show Financial Free level
+  // storedPlan stays 'starter' in DB, but effectivePlan is 'trial' which
+  // grants full Financial Free features. Map trial → financial_free for rank display.
+  const displayPlan    = effectivePlan === "trial" ? "financial_free" : effectivePlan;
+  const planColor      = PLAN_COLOR[displayPlan] ?? BRAND_GOLD;
+  const planLabel      = PLAN_LABEL[displayPlan] ?? "Starter Plan";
+
+  // FIX: Rank is based on effectivePlan, not storedPlan
+  // Trial users see Financial Free rank (all features unlocked)
+  const rank           = PLAN_RANK_MAP[displayPlan] ?? "Starter";
   const currentRankIdx = ALL_RANKS.indexOf(rank);
   const activeGoals    = goals.filter((g) => g.status === "active").length;
   const totalSaved     = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
@@ -452,16 +460,24 @@ export function ProfileScreen() {
 
   const req = RANK_REQUIREMENTS[rank] ?? RANK_REQUIREMENTS["Starter"];
 
-  let progressPct = 0;
+  let progressPct   = 0;
   let progressLabel = "";
-  let progressSub = "";
+  let progressSub   = "";
 
-  if (rank === "Starter") {
-    const goalPct = sub.goalLimit ? Math.min(100, Math.round((activeGoals / sub.goalLimit) * 100)) : 0;
-    const txPct   = sub.txLimit   ? Math.min(100, Math.round((sub.monthlyTxCount / sub.txLimit) * 100)) : 0;
-    progressPct   = Math.round((goalPct + txPct) / 2);
-    progressLabel = req.label;
-    progressSub   = `Goals: ${activeGoals}/${sub.goalLimit ?? 2} · Transactions: ${sub.monthlyTxCount}/${sub.txLimit ?? 20}`;
+  if (effectivePlan === "trial") {
+    // Trial = Financial Free level — show max rank, all features unlocked
+    progressPct   = 100;
+    progressLabel = "Financial Free (Max Rank)";
+    progressSub   = "All features unlocked during your 14-day trial";
+  } else if (rank === "Starter") {
+    // FIX: Use actual plan limits from useSubscription (100/200 not 20/50)
+    const goalLimit = sub.goalLimit ?? 2;
+    const txLimit   = sub.txLimit   ?? 100;
+    const goalPct   = Math.min(100, Math.round((activeGoals / goalLimit) * 100));
+    const txPct     = Math.min(100, Math.round((sub.monthlyTxCount / txLimit) * 100));
+    progressPct     = Math.round((goalPct + txPct) / 2);
+    progressLabel   = req.label;
+    progressSub     = `Goals: ${activeGoals}/${goalLimit} · Transactions: ${sub.monthlyTxCount}/${txLimit}`;
   } else if (rank === "Wealth Builder") {
     progressPct   = Math.min(100, Math.round((totalSaved / req.target) * 100));
     progressLabel = req.label;
@@ -473,7 +489,8 @@ export function ProfileScreen() {
   }
 
   const nextRank         = ALL_RANKS[currentRankIdx + 1];
-  const qualifiesToClaim = progressPct >= 100 && !!nextRank;
+  // FIX: trial users are already at max rank — no upgrade nudge mid-trial
+  const qualifiesToClaim = progressPct >= 100 && !!nextRank && effectivePlan !== "trial";
 
   const [celebratingPlan, setCelebratingPlan] = useState<string | null>(null);
   useEffect(() => {
@@ -731,7 +748,8 @@ export function ProfileScreen() {
           onUpgrade={() => navigate({ to: "/subscription" })}
         />
       ) : (
-        <MilikiStatusCard plan={storedPlan} planColor={planColor} joinDate={joinDate} />
+        {/* FIX: pass displayPlan so trial shows "PREMIUM TRIAL" status, not "MEMBER" */}
+        <MilikiStatusCard plan={displayPlan} planColor={planColor} joinDate={joinDate} />
       )}
 
       <div className="px-5" style={{ marginTop: 16 }}>
@@ -775,12 +793,28 @@ export function ProfileScreen() {
           <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
             {ALL_RANKS.map((r) => {
               const isCurrent = r === rank;
-              const isLocked  = ALL_RANKS.indexOf(r) > currentRankIdx;
+              // FIX: During trial, ALL ranks are unlocked (financial_free level)
+              // isLocked = false for all ranks during trial
+              const rIdx    = ALL_RANKS.indexOf(r);
+              const isLocked = effectivePlan === "trial" ? false : rIdx > currentRankIdx;
               return (
                 <div key={r} className="flex items-center justify-between">
                   <div className="flex items-center" style={{ gap: 10 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: isCurrent ? BRAND_GOLD : !isLocked ? `${BRAND_GOLD}88` : "transparent", border: isCurrent || !isLocked ? "none" : "1px solid #333333", display: "inline-block" }} />
-                    <span style={{ fontFamily: "Inter", fontSize: 12, color: isCurrent ? BRAND_GOLD : isLocked ? "#333333" : "#999999", fontWeight: isCurrent ? 700 : 400 }}>{r}</span>
+                    <span style={{
+                      width: 8, height: 8, borderRadius: "50%",
+                      background: isCurrent ? BRAND_GOLD : !isLocked ? `${BRAND_GOLD}88` : "transparent",
+                      border: isCurrent || !isLocked ? "none" : "1px solid #333333",
+                      display: "inline-block"
+                    }} />
+                    <span style={{
+                      fontFamily: "Inter", fontSize: 12,
+                      color: isCurrent ? BRAND_GOLD : isLocked ? "#333333" : "#999999",
+                      fontWeight: isCurrent ? 700 : 400
+                    }}>{r}</span>
+                    {/* Show trial badge on all ranks during trial */}
+                    {effectivePlan === "trial" && !isCurrent && (
+                      <span style={{ fontFamily: "Inter", fontSize: 8, color: "#D4AF37", background: "rgba(212,175,55,0.12)", borderRadius: 99, padding: "1px 6px", border: "1px solid rgba(212,175,55,0.3)" }}>TRIAL</span>
+                    )}
                   </div>
                   {isLocked && (
                     <span style={{ fontFamily: "Inter", fontSize: 9, color: "#444", background: "#1A1A1A", borderRadius: 999, padding: "2px 8px" }}>Upgrade to unlock</span>
@@ -809,7 +843,25 @@ export function ProfileScreen() {
             </button>
           )}
 
-          {storedPlan !== "financial_free" && !qualifiesToClaim && (
+          {/* FIX: During trial show "Keep all features" instead of generic upgrade */}
+          {effectivePlan === "trial" && (
+            <button
+              onClick={() => navigate({ to: "/subscription" })}
+              style={{
+                width: "100%", marginTop: 16, height: 40, borderRadius: 10,
+                background: `linear-gradient(135deg, ${BRAND_GOLD}22, ${BRAND_GOLD}10)`,
+                border: `1px solid ${BRAND_GOLD}`,
+                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
+                fontWeight: 700, cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <Crown size={13} color={BRAND_GOLD} />
+              Keep all features — Choose a plan
+            </button>
+          )}
+
+          {storedPlan !== "financial_free" && !qualifiesToClaim && effectivePlan !== "trial" && (
             <button
               onClick={() => navigate({ to: "/subscription" })}
               style={{
