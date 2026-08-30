@@ -65,6 +65,9 @@ export type Profile = {
   scheduled_deletion_at: string | null;
   created_at: string;
   miliki_id: string | null;
+  // Subscription fields set by smartpay-webhook on successful payment
+  subscription_active: boolean;
+  subscription_expires_at: string | null;
 };
 
 export type DeviceToken = {
