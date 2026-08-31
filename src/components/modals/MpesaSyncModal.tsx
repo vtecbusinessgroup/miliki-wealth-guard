@@ -15,13 +15,15 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   Radio, ClipboardPaste, Check, Trash2, Settings, ChevronRight,
-  Smartphone, ArrowRight,
+  Smartphone, ArrowRight, Lock, Crown,
 } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
 import { useAddTransaction } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
 import { type ParsedTx, parseMpesaBlob } from "@/utils/mpesaParser";
+import { useSubscription } from "@/hooks/useSubscription";
+import { useNavigate } from "@tanstack/react-router";
 
 // Re-export parser helpers so callers that previously imported from here still work
 export type { ParsedTx } from "@/utils/mpesaParser";
@@ -65,6 +67,15 @@ export function MpesaSyncModal({
   const th    = useTheme();
   const isDay = th.mode === "day";
   const gold  = th.gold;
+  const sub   = useSubscription();
+  const navigate = useNavigate();
+
+  // ── M-Pesa sync limit gate ───────────────────────────────────
+  // mpesaSyncLimit mirrors txLimit: starter=100, wealth_builder=200, trial/ff=unlimited
+  const mpesaLimit  = sub.mpesaSyncLimit;   // null = unlimited
+  const monthlyUsed = sub.monthlyTxCount;
+  const remainingSlots = mpesaLimit !== null ? Math.max(0, mpesaLimit - monthlyUsed) : null;
+  const isAtMpesaLimit = mpesaLimit !== null && monthlyUsed >= mpesaLimit;
 
   // ── Theme tokens ─────────────────────────────────────────────────────────
   const cardBg       = isDay ? "#EDE5CF" : "#1A1A1A";
@@ -130,9 +141,25 @@ export function MpesaSyncModal({
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSaveAll = async () => {
     if (parsed.length === 0) return;
+
+    // ── Plan gate: trim to remaining slots ─────────────────────
+    if (isAtMpesaLimit) {
+      notify.warning(`Monthly M-Pesa import limit of ${mpesaLimit} reached. Upgrade to import more.`);
+      onClose();
+      navigate({ to: "/subscription" });
+      return;
+    }
+
+    // If importing would exceed the limit, trim the batch
+    let toSave = parsed;
+    if (remainingSlots !== null && parsed.length > remainingSlots) {
+      toSave = parsed.slice(0, remainingSlots);
+      notify.info(`Importing ${remainingSlots} of ${parsed.length} — monthly limit reached. Upgrade for more.`);
+    }
+
     setSaving(true);
     try {
-      for (const tx of parsed) {
+      for (const tx of toSave) {
         await add.mutateAsync({
           type:        tx.type,
           amount:      tx.amount,
@@ -141,7 +168,7 @@ export function MpesaSyncModal({
           date:        tx.date,
         });
       }
-      notify.success(`${parsed.length} transaction${parsed.length > 1 ? "s" : ""} saved.`);
+      notify.success(`${toSave.length} transaction${toSave.length > 1 ? "s" : ""} saved.`);
       setSmsText("");
       setParsed([]);
       onClose();
@@ -179,6 +206,47 @@ export function MpesaSyncModal({
       <style>{MODAL_CSS}</style>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingBottom: 32 }}>
+
+        {/* ── M-Pesa import limit banner ──────────────────────────── */}
+        {mpesaLimit !== null && (
+          <div style={{
+            background: isAtMpesaLimit
+              ? (isDay ? "#FFF8E8" : "#1A1300")
+              : (isDay ? "#F8F8F0" : "#111111"),
+            border: isAtMpesaLimit
+              ? "1.5px solid rgba(212,175,55,0.5)"
+              : `1px solid ${cardBorder}`,
+            borderRadius: 14, padding: "12px 14px",
+            display: "flex", alignItems: "center", justifyContent: "space-between",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {isAtMpesaLimit
+                ? <Lock size={14} color="#D4AF37" />
+                : <Smartphone size={14} color={gold} />
+              }
+              <div>
+                <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#1A1400" : "#FFFFFF" }}>
+                  {isAtMpesaLimit ? "Import limit reached" : "M-Pesa import this month"}
+                </p>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: isDay ? "#6B5A2A" : "#A0A0A0", marginTop: 2 }}>
+                  {monthlyUsed} / {mpesaLimit} transactions used
+                </p>
+              </div>
+            </div>
+            {isAtMpesaLimit ? (
+              <button
+                onClick={() => { onClose(); navigate({ to: "/subscription" }); }}
+                style={{ height: 30, borderRadius: 8, background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", color: "#0A0A0A", fontFamily: "Inter", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "0 12px", display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}
+              >
+                <Crown size={11} color="#0A0A0A" /> Upgrade
+              </button>
+            ) : (
+              <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: remainingSlots !== null && remainingSlots <= 20 ? "#F59E0B" : gold }}>
+                {remainingSlots} left
+              </span>
+            )}
+          </div>
+        )}
 
         {/* ══ SECTION A — Auto-Sync Status ══════════════════════════════════ */}
         <div style={{ animation: "msm-fade-up 0.3s ease both" }}>
