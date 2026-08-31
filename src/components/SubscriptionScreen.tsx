@@ -8,6 +8,7 @@ import {
   KeyRound, CheckCircle2, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { useProfile } from "@/hooks/useMilikiData";
+import { useSubscription } from "@/hooks/useSubscription";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
@@ -960,6 +961,19 @@ function PremiumCheckoutModal({
                         <span style={{ fontFamily:"Inter",fontSize:8.5,color:"#22C55E",fontWeight:700 }}>LIVE</span>
                       </div>
                     </div>
+
+                    {/* Format guide badges — accepted number formats */}
+                    <div style={{ display:"flex",flexWrap:"wrap",gap:5,marginBottom:8 }}>
+                      {["07XX XXX XXX","01XX XXX XXX","2547XXXXXXXX","2541XXXXXXXX"].map((fmt) => (
+                        <span key={fmt} style={{
+                          fontFamily:"monospace",fontSize:9,fontWeight:700,
+                          color:GOLD_DIM,
+                          background:GOLD_GLOW,
+                          border:`1px solid ${isDay?"rgba(122,92,10,0.15)":"rgba(212,175,55,0.15)"}`,
+                          borderRadius:5,padding:"2px 6px",
+                        }}>{fmt}</span>
+                      ))}
+                    </div>
                     <div style={{
                       display:"flex",
                       borderRadius:14,overflow:"hidden",
@@ -1225,7 +1239,14 @@ export function SubscriptionScreen() {
   const [selectedPlan, setSelectedPlan]   = useState<{ name: string; price: number } | null>(null);
   const [celebratingPlan, setCelebratingPlan] = useState<string | null>(null);
   const { data: profile }                 = useProfile();
-  const currentPlan                       = profile?.plan ?? "starter";
+  const sub                               = useSubscription();
+
+  // FIX: Use effectivePlan so trial users see "Financial Free" as current plan.
+  // storedPlan is always "starter" in DB during trial, but effectivePlan is
+  // "trial" which maps to financial_free level — show that to the user.
+  const currentPlan = sub.effectivePlan === "trial"
+    ? "financial_free"
+    : (sub.effectivePlan ?? profile?.plan ?? "starter");
 
   useEffect(() => {
     const pending = consumePendingCelebration();
