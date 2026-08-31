@@ -39,10 +39,10 @@ export const NIGHT: Theme = {
 
 export const DAY: Theme = {
   mode: "day",
-  pageBg: "#EDE0C4",           // deep warm cream — rich, premium
+  pageBg: "#EDE0C4",
   cardBg: "linear-gradient(145deg, #2A2200 0%, #1E1800 50%, #141000 100%)",
   cardBorder: "rgba(212,175,55,0.6)",
-  surfaceBg: "#E2D5B5",        // modal/sheet surface — deeper cream
+  surfaceBg: "#E2D5B5",
   surfaceBorder: "rgba(168,134,12,0.25)",
   textPrimary: "#1A1400",
   textSecondary: "#2A2000",
@@ -56,6 +56,38 @@ export const DAY: Theme = {
 
 const STORAGE_KEY = "miliki_theme_override";
 
+// ─── Time-based mode ──────────────────────────────────────────────────────────
+//
+//   Day   → 07:00 – 18:59  (7:00 AM  to  6:59 PM)
+//   Night → 19:00 – 06:59  (7:00 PM  to  6:59 AM)
+//
+//   Uses the device's LOCAL clock — completely independent of the OS
+//   dark/light mode preference. A phone in OS dark-mode at noon still
+//   receives day theme; a phone in OS light-mode at midnight gets night.
+
+function getTimeBasedMode(): ThemeMode {
+  const hour = new Date().getHours(); // 0-23, device local time
+  return hour >= 7 && hour <= 18 ? "day" : "night";
+}
+
+// ─── Initial mode resolution ──────────────────────────────────────────────────
+//
+//   Priority order:
+//     1. User's explicit manual override (stored in localStorage)  ← always wins
+//     2. Device clock (time-based automatic)                       ← new default
+//
+//   Previously this fell back to hardcoded "day", which meant the night
+//   SplashScreen background never showed regardless of the time.
+
+function getInitialMode(): ThemeMode {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === "day" || stored === "night") return stored;
+  } catch {}
+  // No manual override stored → determine from device clock
+  return getTimeBasedMode();
+}
+
 interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
@@ -63,16 +95,6 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-
-function getInitialMode(): ThemeMode {
-  // Check localStorage first — user's manual override always wins
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "day" || stored === "night") return stored;
-  } catch {}
-  // Default: light (cream) theme — user switches to dark manually via Profile
-  return "day";
-}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(getInitialMode);
@@ -85,6 +107,34 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.body.style.background = theme.pageBg;
   }, [theme.pageBg]);
 
+  // ── Automatic time-based switching ────────────────────────────────────────
+  //
+  //   Polls every 30 seconds. When the clock crosses 07:00 or 19:00 the
+  //   theme flips automatically — no app restart needed.
+  //
+  //   Only fires when the user has NO manual override stored. If a user
+  //   explicitly chose "night" in ProfileScreen, their choice is respected
+  //   and the auto-switch stays silent until they clear the override.
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (!stored) {
+          // No manual preference → keep in sync with the clock
+          const timeBased = getTimeBasedMode();
+          setModeState(prev => (prev !== timeBased ? timeBased : prev));
+        }
+      } catch {
+        // localStorage unavailable → always follow the clock
+        const timeBased = getTimeBasedMode();
+        setModeState(prev => (prev !== timeBased ? timeBased : prev));
+      }
+    }, 30_000); // 30-second poll — reliable across background, sleep, DST
+
+    return () => clearInterval(id);
+  }, []);
+
   const setMode = (next: ThemeMode) => {
     try { localStorage.setItem(STORAGE_KEY, next); } catch {}
     setModeState(next);
@@ -92,7 +142,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const toggleTheme = () => setMode(mode === "day" ? "night" : "day");
 
-  return createElement(ThemeContext.Provider, { value: { theme, toggleTheme, setMode } }, children);
+  return createElement(
+    ThemeContext.Provider,
+    { value: { theme, toggleTheme, setMode } },
+    children,
+  );
 }
 
 /** Use inside any screen — returns full theme object */
@@ -108,4 +162,3 @@ export function useThemeControls(): ThemeContextValue {
   if (!ctx) throw new Error("useThemeControls must be used inside <ThemeProvider>");
   return ctx;
 }
-
