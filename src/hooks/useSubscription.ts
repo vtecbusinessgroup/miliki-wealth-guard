@@ -3,11 +3,14 @@
  * ──────────────────────────────────────────────────────────────────
  * Central subscription & 14-day Premium Trial state management for MILIKI.
  *
- * HOW THE TRIAL WORKS:
+ * HOW THE TRIAL WORKS (v2 — Trial Rank):
  *  • On signup, plan = 'starter' and created_at set by Supabase.
- *  • If within 14 days AND plan is still 'starter' → treat as TRIAL.
- *  • Trial grants FINANCIAL_FREE level features (highest tier).
- *  • After 14 days with no upgrade → reverts to starter limits.
+ *  • If within 14 days AND plan is still 'starter' → effectivePlan = 'trial'.
+ *  • Trial Rank gives access to ALL features (identical to financial_free).
+ *  • Trial expires at midnight of day 14 (start of day 15).
+ *  • After expiry with no upgrade → reverts to starter limits automatically.
+ *  • User can upgrade to wealth_builder or financial_free at any point
+ *    during the trial — storedPlan changes and trial logic no longer applies.
  *
  * HOW PAID PLANS WORK:
  *  • The smartpay-webhook sets subscription_active = true and
@@ -15,12 +18,12 @@
  *  • We validate BOTH: plan must match AND subscription_active must be true
  *    AND the subscription must not be expired.
  *
- * PLAN LIMITS (updated):
+ * PLAN LIMITS:
  *  • starter:        2 goals,    100 tx/month,  1-yr  Projector
  *  • wealth_builder: 5 goals,    200 tx/month,  5-yr  Projector
  *  • financial_free: ∞ goals,    ∞   tx/month,  10-yr Projector, AI, Portfolio
  *  • trial:          ∞ goals,    ∞   tx/month,  10-yr Projector, AI, Portfolio
- *                    (identical to financial_free — full features)
+ *                    (identical to financial_free — full features, time-limited)
  *
  * USAGE:
  *   const sub = useSubscription();
@@ -46,20 +49,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
 
 // ── Plan limits ────────────────────────────────────────────────────
-// txLimit       = manual transaction entries per month
+// txLimit        = manual transaction entries per month
 // mpesaSyncLimit = M-Pesa SMS imported transactions per month
-// trial = financial_free level (all features unlocked)
+// trial          = financial_free level (all features unlocked, time-limited)
 export const PLAN_LIMITS = {
   starter: {
     goalLimit:      2,
-    txLimit:        100,   // updated from 20
-    mpesaSyncLimit: 100,   // updated from 20
+    txLimit:        100,
+    mpesaSyncLimit: 100,
     projectorYears: 1,
   },
   wealth_builder: {
     goalLimit:      5,
-    txLimit:        200,   // updated from 50
-    mpesaSyncLimit: 200,   // updated from 50
+    txLimit:        200,
+    mpesaSyncLimit: 200,
     projectorYears: 5,
   },
   financial_free: {
@@ -80,13 +83,23 @@ export type EffectivePlan = "trial" | "starter" | "wealth_builder" | "financial_
 
 const TRIAL_DAYS = 14;
 
+/**
+ * Returns the number of whole days remaining in the trial.
+ * Trial expires at midnight (00:00:00) on day 15 — i.e. the
+ * start of the 15th day after signup.
+ * Returns 0 once expired.
+ */
 function computeTrialDaysLeft(createdAt: string | null | undefined): number {
   if (!createdAt) return 0;
   try {
-    const created = new Date(createdAt).getTime();
+    const created = new Date(createdAt);
+    // Expiry = midnight at the start of day 15 (14 full days after signup day)
+    const expiry  = new Date(created);
+    expiry.setDate(expiry.getDate() + TRIAL_DAYS);
+    expiry.setHours(0, 0, 0, 0); // midnight of day 15
     const now     = Date.now();
-    const expiry  = created + TRIAL_DAYS * 24 * 60 * 60 * 1000;
-    return Math.max(0, Math.ceil((expiry - now) / (24 * 60 * 60 * 1000)));
+    const msLeft  = expiry.getTime() - now;
+    return Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
   } catch { return 0; }
 }
 
@@ -149,9 +162,12 @@ export function useSubscription() {
     const expiresAt          = (profile as any)?.subscription_expires_at ?? null;
 
     // ── Trial logic ──────────────────────────────────────────────
-    const daysLeft      = computeTrialDaysLeft(createdAt);
-    // Trial is active if: within 14 days of signup AND still on starter plan
-    // (once a user pays, storedPlan changes and trial logic no longer applies)
+    const daysLeft = computeTrialDaysLeft(createdAt);
+
+    // Trial is active if:
+    //   1. Within 14 days of signup (daysLeft > 0), AND
+    //   2. User is still on starter plan (hasn't upgraded to a paid plan yet).
+    // Once a user pays, storedPlan changes and trial logic no longer applies.
     const isTrialActive = daysLeft > 0 && storedPlan === "starter";
 
     // ── Paid plan validation ─────────────────────────────────────
@@ -164,12 +180,12 @@ export function useSubscription() {
       : null;
 
     // ── Effective plan ────────────────────────────────────────────
-    // Priority: trial > paid-and-active > starter
-    // After trial expires with no payment → falls back to starter limits
-    const effectivePlan: EffectivePlan = isTrialActive
-      ? "trial"
-      : isPaidAndActive
-        ? (storedPlan as EffectivePlan)
+    // Priority: paid-and-active > trial > starter (fallback)
+    // After trial expires with no payment → falls back to starter limits.
+    const effectivePlan: EffectivePlan = isPaidAndActive
+      ? (storedPlan as EffectivePlan)
+      : isTrialActive
+        ? "trial"
         : "starter";
 
     const isPremium =
@@ -188,14 +204,14 @@ export function useSubscription() {
     const activeGoalCount = goals.filter((g) => g.status !== "completed").length;
 
     // ── Feature gates ────────────────────────────────────────────
-    // Trial unlocks ALL features at financial_free level
-    const canAccessAI           = isPremium;                                           // trial ✓, wealth_builder ✓, financial_free ✓
-    const canAccessPortfolio    = effectivePlan === "trial" || effectivePlan === "financial_free"; // trial ✓, financial_free ✓
-    const canAccessProjector5yr = effectivePlan !== "starter";                         // trial ✓, wealth_builder ✓, financial_free ✓
-    const canAccessProjector10yr= effectivePlan === "trial" || effectivePlan === "financial_free";
-    const showScoreBreakdown    = isPremium;
-    const showFullReport        = isPremium;
-    const canAccessEmailReports = effectivePlan === "trial" || effectivePlan === "financial_free";
+    // Trial Rank unlocks ALL features at financial_free level
+    const canAccessAI            = isPremium;
+    const canAccessPortfolio     = effectivePlan === "trial" || effectivePlan === "financial_free";
+    const canAccessProjector5yr  = effectivePlan !== "starter";
+    const canAccessProjector10yr = effectivePlan === "trial" || effectivePlan === "financial_free";
+    const showScoreBreakdown     = isPremium;
+    const showFullReport         = isPremium;
+    const canAccessEmailReports  = effectivePlan === "trial" || effectivePlan === "financial_free";
 
     // ── Trial urgency ────────────────────────────────────────────
     const showLoomingLoss = isTrialActive && daysLeft <= 2;
