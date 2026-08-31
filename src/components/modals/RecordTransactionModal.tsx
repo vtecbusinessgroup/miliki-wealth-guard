@@ -3,11 +3,14 @@ import {
   ArrowDownLeft, ArrowUpRight, RefreshCw, DollarSign,
   Tag, FileText, Calendar, Briefcase, ShoppingBag, Car,
   Home, Zap, Film, Heart, BookOpen, Package, TrendingUp, Gift,
+  Lock, Crown,
 } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
 import { useAddTransaction, useAddRecurring } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
+import { useSubscription } from "@/hooks/useSubscription";
+import { useNavigate } from "@tanstack/react-router";
 
 const MODAL_CSS = `
   @keyframes rtm-fade-up {
@@ -57,6 +60,14 @@ type Tab = "income" | "expense";
 export function RecordTransactionModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th = useTheme();
   const isDay = th.mode === "day";
+  const sub = useSubscription();
+  const navigate = useNavigate();
+
+  // ── Tx limit gate ───────────────────────────────────────────────
+  // Starter: 100/mo | Wealth Builder: 200/mo | Trial/Financial Free: unlimited
+  const txLimit     = sub.txLimit;        // null = unlimited
+  const monthlyUsed = sub.monthlyTxCount;
+  const isAtTxLimit = txLimit !== null && monthlyUsed >= txLimit;
 
   const [tab, setTab]               = useState<Tab>("income");
   const [amount, setAmount]         = useState("");
@@ -110,6 +121,13 @@ export function RecordTransactionModal({ open, onClose }: { open: boolean; onClo
   const submit = async () => {
     const n = Number(amount);
     if (!n || n <= 0) return notify.warning("Enter a valid amount");
+    // ── Plan gate ──────────────────────────────────────────────
+    if (isAtTxLimit) {
+      notify.warning(`Monthly transaction limit of ${txLimit} reached for your plan. Upgrade to add more.`);
+      onClose();
+      navigate({ to: "/subscription" });
+      return;
+    }
     try {
       await add.mutateAsync({ type: tab, amount: n, category, description: description || undefined, date });
       if (recurring) await addRec.mutateAsync({ type: tab, amount: n, category, description: description || undefined, day_of_month: 1 });
@@ -121,6 +139,36 @@ export function RecordTransactionModal({ open, onClose }: { open: boolean; onClo
   return (
     <BottomSheet open={open} onClose={onClose} title="Record Transaction" isDay={isDay}>
       <style>{MODAL_CSS}</style>
+
+      {/* ── Tx limit banner ─────────────────────────────────── */}
+      {isAtTxLimit && (
+        <div style={{
+          background: isDay ? "#FFF8E8" : "#1A1300",
+          border: "1.5px solid rgba(212,175,55,0.5)",
+          borderRadius: 14, padding: "14px 16px", marginBottom: 18,
+          display: "flex", alignItems: "flex-start", gap: 12,
+        }}>
+          <div style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(212,175,55,0.15)", border: "1px solid rgba(212,175,55,0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <Lock size={15} color="#D4AF37" />
+          </div>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: isDay ? "#1A1400" : "#FFFFFF", marginBottom: 4 }}>
+              Monthly transaction limit reached ({monthlyUsed}/{txLimit})
+            </p>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A2A" : "#A0A0A0", lineHeight: 1.55, marginBottom: 10 }}>
+              {sub.effectivePlan === "starter"
+                ? "Starter plan allows 100 transactions/month. Upgrade to Wealth Builder (200/mo) or Financial Free (unlimited)."
+                : "Wealth Builder allows 200 transactions/month. Upgrade to Financial Free for unlimited transactions."}
+            </p>
+            <button
+              onClick={() => { onClose(); navigate({ to: "/subscription" }); }}
+              style={{ height: 36, borderRadius: 10, background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", color: "#0A0A0A", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: "0 16px", display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <Crown size={13} color="#0A0A0A" /> Upgrade Plan
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Tab switcher ─────────────────────────────── */}
       <div style={{ display:"flex", background: surfaceBg, border:`1px solid ${surfaceBorder}`, borderRadius:14, padding:4, marginBottom:20 }}>
