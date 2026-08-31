@@ -45,7 +45,7 @@ export const PLAN_AI_LIMITS: Record<string, {
   starter: {
     milikiAiMessages:  10,
     goalLimit:          2,
-    txLimit:           20,
+    txLimit:           100,
     forecastYears:      1,
     emailReports:      false,
     portfolioTracking: false,
@@ -53,7 +53,7 @@ export const PLAN_AI_LIMITS: Record<string, {
   wealth_builder: {
     milikiAiMessages:  50,
     goalLimit:          5,
-    txLimit:           50,
+    txLimit:           200,
     forecastYears:      5,
     emailReports:      false,
     portfolioTracking: false,
@@ -1267,29 +1267,121 @@ export function SubscriptionScreen() {
       <Header />
       <Hero currentPlan={currentPlan} />
 
-      {/* ── Trial Rank active banner ─────────────────────────── */}
+      {/* ── Trial Rank active banner — polished redesign ────────── */}
       {sub.isTrialActive && (
-        <div style={{
-          margin: "16px 20px 0",
-          padding: "14px 18px",
-          borderRadius: 16,
-          background: "linear-gradient(135deg, rgba(212,175,55,0.12), rgba(212,175,55,0.06))",
-          border: "1px solid rgba(212,175,55,0.45)",
-          display: "flex", flexDirection: "column", gap: 6,
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Gift size={14} color={BRAND_GOLD} />
-            <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 800, color: BRAND_GOLD, letterSpacing: 1.8 }}>
-              TRIAL RANK ACTIVE — {sub.trialDaysLeft} DAY{sub.trialDaysLeft !== 1 ? "S" : ""} LEFT
-            </span>
+        <div style={{ margin: "20px 20px 0" }}>
+          <style>{`
+            @keyframes trial-card-shimmer {
+              0%   { transform: translateX(-120%) skewX(-15deg); }
+              100% { transform: translateX(240%) skewX(-15deg); }
+            }
+            @keyframes trial-pulse-border {
+              0%,100% { opacity: 0.55; }
+              50%     { opacity: 1; }
+            }
+            @keyframes trial-days-pop {
+              0%   { transform: scale(0.85); opacity: 0; }
+              100% { transform: scale(1);    opacity: 1; }
+            }
+          `}</style>
+
+          <div style={{
+            position: "relative",
+            overflow: "hidden",
+            borderRadius: 20,
+            background: "linear-gradient(145deg, #1C1600, #0E0B00, #181200)",
+            border: `1.5px solid ${sub.trialDaysLeft <= 2 ? "rgba(239,68,68,0.7)" : "rgba(212,175,55,0.6)"}`,
+            padding: "20px 20px 18px",
+            boxShadow: sub.trialDaysLeft <= 2
+              ? "0 8px 32px rgba(239,68,68,0.18), inset 0 1px 0 rgba(239,68,68,0.15)"
+              : "0 8px 32px rgba(212,175,55,0.14), inset 0 1px 0 rgba(212,175,55,0.18)",
+            animation: "trial-pulse-border 3s ease-in-out infinite",
+          }}>
+
+            {/* Shimmer sweep */}
+            <div style={{
+              position: "absolute", top: 0, bottom: 0, width: "35%",
+              background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.07), transparent)",
+              animation: "trial-card-shimmer 4s ease-in-out infinite",
+              pointerEvents: "none",
+            }} />
+
+            {/* Top row — icon + label + days badge */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, position: "relative" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  background: "linear-gradient(135deg, rgba(212,175,55,0.25), rgba(212,175,55,0.08))",
+                  border: "1px solid rgba(212,175,55,0.4)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  flexShrink: 0,
+                }}>
+                  <Gift size={17} color={BRAND_GOLD} strokeWidth={1.75} />
+                </div>
+                <div>
+                  <p style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 800, letterSpacing: 2.2, color: "rgba(212,175,55,0.65)", lineHeight: 1, marginBottom: 3 }}>MILIKI STATUS</p>
+                  <p style={{ fontFamily: "'Georgia', serif", fontSize: 16, fontWeight: 700, color: "#FFFFFF", lineHeight: 1 }}>Trial Rank</p>
+                </div>
+              </div>
+
+              {/* Days remaining badge */}
+              <div style={{
+                background: sub.trialDaysLeft <= 2
+                  ? "linear-gradient(135deg, rgba(239,68,68,0.25), rgba(220,38,38,0.12))"
+                  : "linear-gradient(135deg, rgba(212,175,55,0.25), rgba(168,134,12,0.12))",
+                border: `1px solid ${sub.trialDaysLeft <= 2 ? "rgba(239,68,68,0.5)" : "rgba(212,175,55,0.5)"}`,
+                borderRadius: 999,
+                padding: "5px 12px",
+                animation: "trial-days-pop 0.4s cubic-bezier(0.34,1.56,0.64,1) both",
+              }}>
+                <p style={{
+                  fontFamily: "Inter", fontSize: 12, fontWeight: 800,
+                  color: sub.trialDaysLeft <= 2 ? "#EF4444" : BRAND_GOLD,
+                  lineHeight: 1,
+                }}>
+                  {sub.trialDaysLeft}d left
+                </p>
+              </div>
+            </div>
+
+            {/* Description */}
+            <p style={{
+              fontFamily: "Inter", fontSize: 12.5, color: "rgba(255,255,255,0.75)",
+              lineHeight: 1.6, marginBottom: 14, position: "relative",
+            }}>
+              You have <strong style={{ color: "#FFFFFF" }}>full access</strong> to every MILIKI feature.
+              Upgrade before your trial ends — your data and progress stay intact.
+            </p>
+
+            {/* Progress bar — time remaining */}
+            <div style={{ marginBottom: 14, position: "relative" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.4)", fontWeight: 600 }}>Time remaining</span>
+                <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: sub.trialDaysLeft <= 2 ? "#EF4444" : BRAND_GOLD }}>
+                  {sub.trialDaysLeft} / 14 days
+                </span>
+              </div>
+              <div style={{ height: 6, background: "rgba(255,255,255,0.07)", borderRadius: 999, overflow: "hidden" }}>
+                <div style={{
+                  height: "100%",
+                  width: `${Math.round((sub.trialDaysLeft / 14) * 100)}%`,
+                  borderRadius: 999,
+                  background: sub.trialDaysLeft <= 2
+                    ? "linear-gradient(90deg, #EF4444, #DC2626)"
+                    : "linear-gradient(90deg, #D4AF37, #F0C040, #A8860C)",
+                  transition: "width 0.8s ease",
+                  boxShadow: sub.trialDaysLeft <= 2
+                    ? "0 0 8px rgba(239,68,68,0.6)"
+                    : "0 0 8px rgba(212,175,55,0.5)",
+                }} />
+              </div>
+            </div>
+
+            {/* Footer note */}
+            <p style={{ fontFamily: "Inter", fontSize: 10.5, color: "rgba(212,175,55,0.55)", lineHeight: 1.5, position: "relative" }}>
+              Trial expires at midnight on day 14. No credit card was required to start.
+            </p>
           </div>
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#B8B8B8", lineHeight: 1.55, margin: 0 }}>
-            You currently have <strong style={{ color: "#FFFFFF" }}>full access</strong> to all features.
-            Choose a plan below before your trial ends — your data and progress stay intact.
-          </p>
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(212,175,55,0.75)", margin: 0 }}>
-            Trial expires at midnight on day 14. No credit card required to start.
-          </p>
         </div>
       )}
 
