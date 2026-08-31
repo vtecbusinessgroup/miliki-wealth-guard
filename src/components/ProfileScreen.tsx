@@ -150,7 +150,11 @@ function BiometricEnroll() {
 }
 // ─────────────────────────────────────────────────────────────────────────
 
-const ALL_RANKS = ["Starter", "Wealth Builder", "Financial Free"];
+// Trial Rank is displayed separately when effectivePlan === 'trial'.
+// It is not part of the normal rank ladder — it's a temporary rank
+// that unlocks all features for 14 days, then reverts to Starter.
+const ALL_RANKS        = ["Starter", "Wealth Builder", "Financial Free"];
+const TRIAL_RANK_LABEL = "Trial Rank";
 
 const PLAN_LABEL: Record<string, string> = {
   starter:        "Starter Plan",
@@ -165,22 +169,24 @@ const PLAN_COLOR: Record<string, string> = {
 };
 
 const RANK_REQUIREMENTS: Record<string, { label: string; metric: string; target: number }> = {
-  "Starter":       { label: "Progress to Wealth Builder", metric: "usage",   target: 100   },
-  "Wealth Builder":{ label: "Progress to Financial Free",  metric: "savings", target: 50000 },
-  "Financial Free":{ label: "Financial Free (Max Rank)",   metric: "none",    target: 1     },
+  "Starter":        { label: "Progress to Wealth Builder", metric: "usage",   target: 100   },
+  "Wealth Builder": { label: "Progress to Financial Free",  metric: "savings", target: 50000 },
+  "Financial Free": { label: "Financial Free (Max Rank)",   metric: "none",    target: 1     },
+  "Trial Rank":     { label: "Trial Rank — All Features Active", metric: "none", target: 1  },
 };
 
 const RANK_DESC: Record<string, string> = {
   "Starter":        "Begin your wealth journey. Add your first goal to level up.",
   "Wealth Builder": "You're building real momentum. Save KES 50,000 to reach Financial Free.",
   "Financial Free": "You've reached the highest MILIKI rank. Keep compounding.",
+  "Trial Rank":     "You have full access to every MILIKI feature for 14 days. Upgrade before the trial ends to keep them.",
 };
 
 const STATUS_COPY: Record<string, { tag: string; note: string; shimmer: boolean }> = {
   starter:        { tag: "MEMBER",                   note: "Building your wealth foundation.",              shimmer: false },
   wealth_builder: { tag: "WEALTH BUILDER MEMBER",    note: "Recognized for consistent, disciplined saving.", shimmer: false },
   financial_free: { tag: "FINANCIAL FREE · ELITE",   note: "MILIKI's highest rank. Elite status, held.",    shimmer: true  },
-  trial:          { tag: "PREMIUM TRIAL",             note: "Explore every MILIKI feature for 14 days.",    shimmer: true  },
+  trial:          { tag: "TRIAL RANK · ALL FEATURES", note: "Full access for 14 days. Upgrade to keep features.", shimmer: true },
 };
 
 type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about" | "vtec-community";
@@ -441,17 +447,20 @@ export function ProfileScreen() {
   const effectivePlan  = sub.effectivePlan; // 'trial' | 'starter' | 'wealth_builder' | 'financial_free'
   const joinDate       = formatJoinDate(profile?.created_at);
 
-  // FIX: Use effectivePlan for display — during trial, show Financial Free level
-  // storedPlan stays 'starter' in DB, but effectivePlan is 'trial' which
-  // grants full Financial Free features. Map trial → financial_free for rank display.
-  const displayPlan    = effectivePlan === "trial" ? "financial_free" : effectivePlan;
-  const planColor      = PLAN_COLOR[displayPlan] ?? BRAND_GOLD;
-  const planLabel      = PLAN_LABEL[displayPlan] ?? "Starter Plan";
+  // Trial Rank is its own display identity — do NOT map to financial_free.
+  // displayPlan only affects the status card and plan label. The rank is
+  // separately derived below so trial users see "Trial Rank" not "Financial Free".
+  const displayPlan    = effectivePlan === "trial" ? "trial" : effectivePlan;
+  const planColor      = effectivePlan === "trial" ? BRAND_GOLD : (PLAN_COLOR[displayPlan] ?? BRAND_GOLD);
+  const planLabel      = effectivePlan === "trial" ? "Trial Rank" : (PLAN_LABEL[displayPlan] ?? "Starter Plan");
 
-  // FIX: Rank is based on effectivePlan, not storedPlan
-  // Trial users see Financial Free rank (all features unlocked)
-  const rank           = PLAN_RANK_MAP[displayPlan] ?? "Starter";
-  const currentRankIdx = ALL_RANKS.indexOf(rank);
+  // During trial → show "Trial Rank" as the rank label (not "Financial Free")
+  const rank           = effectivePlan === "trial"
+    ? TRIAL_RANK_LABEL
+    : (PLAN_RANK_MAP[displayPlan] ?? "Starter");
+  // Trial Rank is not in the normal ALL_RANKS ladder — treat as idx -1
+  // so no "next rank" upgrade nudge shows during trial.
+  const currentRankIdx = effectivePlan === "trial" ? -1 : ALL_RANKS.indexOf(rank);
   const activeGoals    = goals.filter((g) => g.status === "active").length;
   const totalSaved     = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
   const income         = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
@@ -465,10 +474,11 @@ export function ProfileScreen() {
   let progressSub   = "";
 
   if (effectivePlan === "trial") {
-    // Trial = Financial Free level — show max rank, all features unlocked
-    progressPct   = 100;
-    progressLabel = "Financial Free (Max Rank)";
-    progressSub   = "All features unlocked during your 14-day trial";
+    // Trial Rank — all features unlocked; progress bar shows time remaining
+    const pctLeft = sub.trialDaysLeft > 0 ? Math.round((sub.trialDaysLeft / 14) * 100) : 0;
+    progressPct   = pctLeft;
+    progressLabel = "Trial Rank — Time Remaining";
+    progressSub   = sub.trialDaysLeft <= 1 ? "Last day!" : `${sub.trialDaysLeft} days left`;
   } else if (rank === "Starter") {
     // FIX: Use actual plan limits from useSubscription (100/200 not 20/50)
     const goalLimit = sub.goalLimit ?? 2;
@@ -488,8 +498,9 @@ export function ProfileScreen() {
     progressSub   = "";
   }
 
-  const nextRank         = ALL_RANKS[currentRankIdx + 1];
-  // FIX: trial users are already at max rank — no upgrade nudge mid-trial
+  // For trial users currentRankIdx is -1 — nextRank will be ALL_RANKS[0] = "Starter"
+  // but we never want to show a milestone nudge during trial.
+  const nextRank         = effectivePlan === "trial" ? undefined : ALL_RANKS[currentRankIdx + 1];
   const qualifiesToClaim = progressPct >= 100 && !!nextRank && effectivePlan !== "trial";
 
   const [celebratingPlan, setCelebratingPlan] = useState<string | null>(null);
@@ -687,7 +698,7 @@ export function ProfileScreen() {
               {[
                 { label: "GOALS",  value: String(activeGoals),               sub: "active",     icon: null,                        color: "#FFFFFF" },
                 { label: "STREAK", value: streak > 0 ? `${streak}d` : "—",  sub: "day streak", icon: streak > 0 ? "flame" : null, color: streak > 0 ? "#F97316" : "#FFFFFF" },
-                { label: "RANK",   value: sub.isTrialActive ? "Trial" : rank, sub: "current",   icon: null,                        color: sub.isTrialActive ? "#D4AF37" : "#FFFFFF" },
+                { label: "RANK",   value: sub.isTrialActive ? "Trial" : rank, sub: sub.isTrialActive ? "14-day" : "current", icon: null, color: sub.isTrialActive ? "#D4AF37" : "#FFFFFF" },
               ].map((p, i, arr) => (
                 <Fragment key={p.label}>
                   <div className="profile-stat-col" style={{ flex: 1, padding: "6px 6px", textAlign: "center" }}>
@@ -768,34 +779,66 @@ export function ProfileScreen() {
 
           <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: BRAND_GOLD, marginTop: 8 }}>{rank}</p>
           <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.5, marginTop: 4 }}>
-            {RANK_DESC[rank]}
+            {RANK_DESC[rank] ?? RANK_DESC["Starter"]}
           </p>
 
+          {/* Progress bar — always shown for Trial Rank (time remaining), hidden only for Financial Free */}
           {rank !== "Financial Free" && (
             <>
               <div className="flex items-center justify-between" style={{ marginTop: 16 }}>
                 <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{progressLabel}</span>
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: BRAND_GOLD }}>{progressSub}</span>
+                <span style={{
+                  fontFamily: "Inter", fontSize: 11,
+                  color: effectivePlan === "trial" && sub.trialDaysLeft <= 2 ? "#EF4444" : BRAND_GOLD,
+                  fontWeight: 700,
+                }}>{progressSub}</span>
               </div>
               <div style={{ height: 6, background: "#2A2A2A", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
                 <div style={{
                   width: `${progressPct}%`, height: "100%",
-                  background: progressPct >= 100
-                    ? "linear-gradient(90deg, #22C55E, #16A34A)"
-                    : `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`,
+                  background: effectivePlan === "trial"
+                    ? (sub.trialDaysLeft <= 2
+                        ? "linear-gradient(90deg, #EF4444, #DC2626)"
+                        : `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`)
+                    : progressPct >= 100
+                      ? "linear-gradient(90deg, #22C55E, #16A34A)"
+                      : `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`,
                   transition: "width 0.8s ease",
                 }} />
               </div>
             </>
           )}
 
+          {/* Rank ladder — Trial Rank replaces the normal progression */}
           <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
-            {ALL_RANKS.map((r) => {
+            {effectivePlan === "trial" ? (
+              // During trial: show Trial Rank (current) + the two paid ranks with "TRIAL" access badges
+              <>
+                {/* Trial Rank — current */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center" style={{ gap: 10 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: BRAND_GOLD, display: "inline-block" }} />
+                    <span style={{ fontFamily: "Inter", fontSize: 12, color: BRAND_GOLD, fontWeight: 700 }}>Trial Rank</span>
+                    <span style={{ fontFamily: "Inter", fontSize: 8, color: "#D4AF37", background: "rgba(212,175,55,0.15)", borderRadius: 99, padding: "1px 8px", border: "1px solid rgba(212,175,55,0.4)", fontWeight: 700 }}>CURRENT</span>
+                  </div>
+                </div>
+                {/* Wealth Builder — accessible via trial */}
+                {["Wealth Builder", "Financial Free"].map((r) => (
+                  <div key={r} className="flex items-center justify-between">
+                    <div className="flex items-center" style={{ gap: 10 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: `${BRAND_GOLD}55`, display: "inline-block" }} />
+                      <span style={{ fontFamily: "Inter", fontSize: 12, color: "#999999", fontWeight: 400 }}>{r}</span>
+                      <span style={{ fontFamily: "Inter", fontSize: 8, color: "#D4AF37", background: "rgba(212,175,55,0.08)", borderRadius: 99, padding: "1px 6px", border: "1px solid rgba(212,175,55,0.25)" }}>TRIAL</span>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : (
+              // Normal ladder for non-trial users
+              ALL_RANKS.map((r) => {
               const isCurrent = r === rank;
-              // FIX: During trial, ALL ranks are unlocked (financial_free level)
-              // isLocked = false for all ranks during trial
               const rIdx    = ALL_RANKS.indexOf(r);
-              const isLocked = effectivePlan === "trial" ? false : rIdx > currentRankIdx;
+              const isLocked = rIdx > currentRankIdx;
               return (
                 <div key={r} className="flex items-center justify-between">
                   <div className="flex items-center" style={{ gap: 10 }}>
@@ -810,17 +853,14 @@ export function ProfileScreen() {
                       color: isCurrent ? BRAND_GOLD : isLocked ? "#333333" : "#999999",
                       fontWeight: isCurrent ? 700 : 400
                     }}>{r}</span>
-                    {/* Show trial badge on all ranks during trial */}
-                    {effectivePlan === "trial" && !isCurrent && (
-                      <span style={{ fontFamily: "Inter", fontSize: 8, color: "#D4AF37", background: "rgba(212,175,55,0.12)", borderRadius: 99, padding: "1px 6px", border: "1px solid rgba(212,175,55,0.3)" }}>TRIAL</span>
-                    )}
                   </div>
                   {isLocked && (
                     <span style={{ fontFamily: "Inter", fontSize: 9, color: "#444", background: "#1A1A1A", borderRadius: 999, padding: "2px 8px" }}>Upgrade to unlock</span>
                   )}
                 </div>
               );
-            })}
+            })
+            )}
           </div>
 
           {qualifiesToClaim && (
