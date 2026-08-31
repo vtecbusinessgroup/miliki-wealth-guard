@@ -44,7 +44,7 @@ export const PLAN_AI_LIMITS: Record<string, {
   starter: {
     milikiAiMessages:  10,
     goalLimit:          2,
-    txLimit:           100,  // updated: 100 tx/month
+    txLimit:           20,
     forecastYears:      1,
     emailReports:      false,
     portfolioTracking: false,
@@ -52,7 +52,7 @@ export const PLAN_AI_LIMITS: Record<string, {
   wealth_builder: {
     milikiAiMessages:  50,
     goalLimit:          5,
-    txLimit:           200,  // updated: 200 tx/month
+    txLimit:           50,
     forecastYears:      5,
     emailReports:      false,
     portfolioTracking: false,
@@ -60,7 +60,7 @@ export const PLAN_AI_LIMITS: Record<string, {
   financial_free: {
     milikiAiMessages:  null,
     goalLimit:         null,
-    txLimit:           null, // unlimited
+    txLimit:           null,
     forecastYears:     10,
     emailReports:      true,
     portfolioTracking: true,
@@ -253,7 +253,8 @@ function StarterCard({ currentPlan }: { currentPlan: string }) {
       </div>
       <div style={{ height: 1, background: isDay ? "rgba(139,105,20,0.20)" : "#1A1A1A", margin: "16px 0" }} />
 
-      <Feature ok text="Track up to 20 transactions/month" />
+      <Feature ok text="Track up to 100 transactions/month" />
+      <Feature ok text="M-Pesa SMS import — up to 100 transactions/month" />
       <Feature ok text="2 active savings goals" />
       <Feature ok text="Monthly budget tracker (Food, Transport, etc.)" />
       <Feature ok text="MILIKI Wealth Score — view only (no breakdown)" />
@@ -300,7 +301,8 @@ function WealthBuilderCard({ billing, onSelect, currentPlan }: { billing: Billin
       <div style={{ height: 1, background: isDay ? `${accent}40` : `${accent}25`, margin: "16px 0" }} />
 
       <Feature ok text="Everything in Starter" accent={accent} />
-      <Feature ok text="Track up to 50 transactions/month" accent={accent} />
+      <Feature ok text="Track up to 200 transactions/month" accent={accent} />
+      <Feature ok text="M-Pesa SMS import — up to 200 transactions/month" accent={accent} />
       <Feature ok text="5 active savings goals" accent={accent} />
       <Feature ok text="Wealth Projector — 5-year horizon" accent={accent} />
       <Feature ok text="Full Wealth Score breakdown (all 6 axes)" accent={accent} />
@@ -353,6 +355,7 @@ function FinancialFreeCard({ billing, onSelect, currentPlan }: { billing: Billin
         <Feature ok text="Everything in Wealth Builder" accent={accent} onDark />
         <Feature ok text="Unlimited active goals — no caps, ever" accent={accent} onDark />
         <Feature ok text="Unlimited transactions — full financial clarity" accent={accent} onDark />
+        <Feature ok text="M-Pesa SMS import — unlimited, forever" accent={accent} onDark />
         <Feature ok text="Wealth Projector — full 10-year horizon" accent={accent} onDark />
         <Feature ok text="MILIKI AI — unlimited messages, always on" accent={accent} onDark />
         <Feature ok text="MILIKI AI knows your plan, goals, budgets & wealth score" accent={accent} onDark />
@@ -594,35 +597,13 @@ function PremiumCheckoutModal({
   const TAB_ACT_BG = isDay ? "#6B4F08" : "linear-gradient(135deg,#D4AF37,#A8860C)";
   const TAB_ACT_CL = "#FFFFFF";
 
-  // ── Phone normaliser (matches backend logic) ─────────────────
-  // Accepts: 07XX XXX XXX, 01XX XXX XXX, 2547XXXXXXXX,
-  //          2541XXXXXXXX, +2547XXXXXXXX, +2541XXXXXXXX
-  const normalisePhone = (raw: string): string | null => {
-    const digits = raw.replace(/[\s\-().+]/g, "");
-    let base: string;
-    if (digits.startsWith("254") && digits.length === 12) {
-      if (!/^254[71]/.test(digits)) return null;
-      base = digits;
-    } else if (digits.startsWith("07") && digits.length === 10) {
-      base = "254" + digits.slice(1);
-    } else if (digits.startsWith("01") && digits.length === 10) {
-      base = "254" + digits.slice(1);
-    } else if ((digits.startsWith("7") || digits.startsWith("1")) && digits.length === 9) {
-      base = "254" + digits;
-    } else {
-      return null;
-    }
-    if (!/^254[71][0-9]{8}$/.test(base)) return null;
-    return base; // 254XXXXXXXXX — format SmartPay expects
-  };
-
   // ── STK handler ──────────────────────────────────────────────
   const handlePay = async () => {
-    const normalisedPhone = normalisePhone(phone);
-    if (!normalisedPhone) {
-      notify.warning(
-        "Invalid number. Use: 07XX XXX XXX (Safaricom), 01XX XXX XXX (Airtel/Telkom), or 254XXXXXXXXX"
-      );
+    let cleaned = phone.replace(/[^0-9]/g, "");
+    if (cleaned.startsWith("0"))        cleaned = "254" + cleaned.slice(1);
+    else if (cleaned.startsWith("7") || cleaned.startsWith("1")) cleaned = "254" + cleaned;
+    if (cleaned.length !== 12) {
+      notify.warning("Please enter a valid Kenyan phone number (e.g. 0712 345 678)");
       return;
     }
     setIsProcessing(true);
@@ -631,28 +612,19 @@ function PremiumCheckoutModal({
       if (sessionError || !sessionData.session) {
         notify.warning("Session expired. Please sign in again."); setIsProcessing(false); return;
       }
-      // FIX: correct endpoint is initiate-payment (not mpesa-stk)
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/initiate-payment`, {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mpesa-stk`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${sessionData.session.access_token}`,
           "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY,
         },
-        body: JSON.stringify({ phone: normalisedPhone, plan: planKey, billing }),
+        body: JSON.stringify({ phone: cleaned, amount: plan.price, planKey }),
       });
       let data;
       try { data = await res.json(); } catch { throw new Error("Invalid response from gateway."); }
       if (!res.ok || !data?.success) {
-        const msg = data?.message || data?.error || "Could not initiate payment. Please try again.";
-        // Surface rate-limit message clearly
-        if (data?.error_code === "RATE_LIMITED") {
-          notify.warning("Too many attempts. Please wait 5 minutes before trying again.");
-        } else if (data?.error_code === "DUPLICATE_PENDING") {
-          notify.warning("A payment is already in progress. Please complete it or wait 5 minutes.");
-        } else {
-          notify.warning(msg);
-        }
+        notify.warning(data?.message || data?.error || "Could not initiate payment. Please try again.");
         setIsProcessing(false); return;
       }
       notify.success("STK Push sent! Enter your M-Pesa PIN to confirm.");
@@ -661,8 +633,11 @@ function PremiumCheckoutModal({
         planKey,
         (upgradedPlan) => { onUpgradeConfirmed(upgradedPlan); },
         () => {
+          // FIX: Give the user a clear next step instead of a vague "pending" message.
+          // If they paid, their plan WILL upgrade once the webhook arrives —
+          // they can also use Vault Code with their M-Pesa SMS code as a fallback.
           notify.warning(
-            "Taking longer than usual. If M-Pesa confirmed payment, switch to 'Vault Code' and enter your M-Pesa transaction code for instant activation.",
+            "Taking longer than usual. If M-Pesa confirmed payment, switch to 'Vault Code' and enter your transaction code for instant activation.",
             { duration: 8000 }
           );
           setStkSent(false);
@@ -677,10 +652,10 @@ function PremiumCheckoutModal({
   };
 
   // ── Vault Code handler ───────────────────────────────────────
-  // Submits the M-Pesa transaction code to the backend which:
-  //   1. Verifies the code via SmartPay transaction query API
-  //   2. If verified → upgrades the plan immediately
-  //   3. If unverifiable → logs to manual_redemptions for team review
+  // When a user submits a Vault Code:
+  //   1. Log it to manual_redemptions in Supabase
+  //   2. Send an urgent email to support@vtecgroup.co.ke via Resend
+  //      containing: MILIKI ID, first name, email, plan, amount, code
   const handleRedeem = async () => {
     const code = mpesaCode.trim().toUpperCase();
     if (code.length < 8) {
@@ -688,71 +663,59 @@ function PremiumCheckoutModal({
     }
     setIsRedeeming(true);
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !sessionData.session) {
+      const { data: { user }, error: userErr } = await supabase.auth.getUser();
+      if (userErr || !user) {
         notify.warning("Session expired. Please sign in again."); setIsRedeeming(false); return;
       }
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { notify.warning("Session expired."); setIsRedeeming(false); return; }
 
-      // Step 1: Try automated upgrade via vault-redeem edge function
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/vault-redeem`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${sessionData.session.access_token}`,
-          "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY,
-        },
-        body: JSON.stringify({ mpesa_code: code, plan_key: planKey, amount_paid: plan.price }),
+      // Fetch profile for MILIKI ID, first name, email
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("miliki_id, full_name, email")
+        .eq("id", user.id)
+        .single();
+
+      const milikiId  = profile?.miliki_id ?? "Unknown";
+      const firstName = (profile?.full_name ?? "").split(" ")[0] || "User";
+      const userEmail = profile?.email ?? user.email ?? "Unknown";
+
+      // Step 1: Log to manual_redemptions
+      const { error } = await supabase.from("manual_redemptions").insert({
+        user_id: user.id, mpesa_code: code, plan_key: planKey, amount_paid: plan.price,
       });
-
-      let result: { success?: boolean; upgraded?: boolean; message?: string } = {};
-      try { result = await res.json(); } catch { /* non-JSON response */ }
-
-      if (result.upgraded) {
-        // Instant upgrade confirmed — trigger poll to refresh UI
-        notify.success("Plan activated! Your account is being upgraded…");
-        setIsRedeeming(false);
-        const stopPoll = await pollForPlanUpgrade(
-          planKey,
-          (upgradedPlan) => { onUpgradeConfirmed(upgradedPlan); },
-          () => { setRedeemDone(true); }, // show success screen anyway
-        );
-        stopPollRef.current = stopPoll;
-        return;
-      }
-
-      // Step 2: Automated verification failed — fall back to manual_redemptions log
-      const { error: dbError } = await supabase.from("manual_redemptions").insert({
-        user_id:    user.id,
-        mpesa_code: code,
-        plan_key:   planKey,
-        amount_paid: plan.price,
-      });
-      if (dbError) {
-        if (dbError.code === "23505") {
-          notify.warning("This code was already submitted. Our team is reviewing it.");
-        } else {
-          notify.warning("Could not submit. Please try again or contact support@vtecgroup.co.ke");
-          console.error(dbError);
-        }
+      if (error) {
+        if (error.code === "23505") notify.warning("This code was already submitted. Our team is reviewing it.");
+        else { notify.warning("Could not submit. Please try again or contact support@vtecgroup.co.ke"); console.error(error); }
         setIsRedeeming(false); return;
       }
-      setRedeemDone(true); setIsRedeeming(false);
-    } catch {
-      // vault-redeem function may not exist yet — fall back to manual log
+
+      // Step 2: Send urgent support email via backend
+      // We call vault-notify edge function so the API key stays server-side
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { error: dbError } = await supabase.from("manual_redemptions").insert({
-            user_id: user.id, mpesa_code: code, plan_key: planKey, amount_paid: plan.price,
-          });
-          if (!dbError || dbError.code === "23505") { setRedeemDone(true); setIsRedeeming(false); return; }
-        }
-      } catch { /* ignore */ }
-      notify.warning("Network error. Please check your connection.");
-      setIsRedeeming(false);
-    }
+        const { data: sessionData } = await supabase.auth.getSession();
+        await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/vault-notify`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${sessionData?.session?.access_token ?? ""}`,
+            "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({
+            miliki_id:  milikiId,
+            first_name: firstName,
+            email:      userEmail,
+            plan_name:  plan.name,
+            amount:     plan.price,
+            mpesa_code: code,
+          }),
+        });
+      } catch {
+        // Email failure is non-fatal — redemption is already logged
+        console.warn("[vault] Could not send support notification email");
+      }
+
+      setRedeemDone(true); setIsRedeeming(false);
+    } catch { notify.warning("Network error. Please check your connection."); setIsRedeeming(false); }
   };
 
   return (
@@ -997,22 +960,6 @@ function PremiumCheckoutModal({
                         <span style={{ fontFamily:"Inter",fontSize:8.5,color:"#22C55E",fontWeight:700 }}>LIVE</span>
                       </div>
                     </div>
-
-                    {/* Format guide — shows all 4 accepted formats */}
-                    <div style={{
-                      display:"flex",flexWrap:"wrap",gap:5,marginBottom:8,
-                    }}>
-                      {["07XX XXX XXX","01XX XXX XXX","2547XXXXXXXX","2541XXXXXXXX"].map((fmt) => (
-                        <span key={fmt} style={{
-                          fontFamily:"monospace",fontSize:9,fontWeight:700,
-                          color:GOLD_DIM,
-                          background:GOLD_GLOW,
-                          border:`1px solid ${isDay?"rgba(122,92,10,0.15)":"rgba(212,175,55,0.15)"}`,
-                          borderRadius:5,padding:"2px 6px",
-                        }}>{fmt}</span>
-                      ))}
-                    </div>
-
                     <div style={{
                       display:"flex",
                       borderRadius:14,overflow:"hidden",
@@ -1031,7 +978,7 @@ function PremiumCheckoutModal({
                         flexShrink:0,
                       }}>
                         <Smartphone size={13} color={GOLD} />
-                        <span style={{ fontFamily:"Inter",fontSize:11,fontWeight:700,color:GOLD }}>KE 🇰🇪</span>
+                        <span style={{ fontFamily:"Inter",fontSize:14,fontWeight:700,color:GOLD }}>+254</span>
                       </div>
                       <input
                         type="tel"
@@ -1039,13 +986,13 @@ function PremiumCheckoutModal({
                         onChange={(e) => setPhone(e.target.value)}
                         onFocus={() => setPhoneFocused(true)}
                         onBlur={() => setPhoneFocused(false)}
-                        placeholder="0712 345 678 or 2547XXXXXXXX"
+                        placeholder=""
                         style={{
                           flex:1,height:52,background:"transparent",
                           border:"none",outline:"none",
                           padding:"0 16px",
-                          color:TEXT_P,fontFamily:"Inter",fontSize:15,
-                          fontWeight:600,letterSpacing:0.5,
+                          color:TEXT_P,fontFamily:"Inter",fontSize:16,
+                          fontWeight:600,letterSpacing:0.8,
                         }}
                       />
                     </div>
@@ -1251,7 +1198,7 @@ function PremiumCheckoutModal({
                   </div>
                   <div style={{ fontFamily:"Inter",fontSize:16,fontWeight:700,color:TEXT_P,textAlign:"center" }}>Code Submitted</div>
                   <p style={{ fontFamily:"Inter",fontSize:12.5,color:TEXT_M,textAlign:"center",lineHeight:1.7,maxWidth:285 }}>
-                    Code <strong style={{ color:GOLD,fontFamily:"monospace" }}>{mpesaCode}</strong> has been received. If verified automatically, your <strong style={{ color:TEXT_P }}>{plan.name}</strong> plan activates within seconds — otherwise our team reviews within 30 minutes.
+                    Code <strong style={{ color:GOLD,fontFamily:"monospace" }}>{mpesaCode}</strong> has been logged. The MILIKI team will activate your <strong style={{ color:TEXT_P }}>{plan.name}</strong> plan within 30 minutes.
                   </p>
                   <div style={{ padding:"9px 20px",borderRadius:99,background:isDay?"rgba(34,197,94,0.08)":"rgba(34,197,94,0.07)",border:"1px solid rgba(34,197,94,0.25)" }}>
                     <span style={{ fontFamily:"Inter",fontSize:11,color:"#16A34A",fontWeight:700 }}>We'll notify you the moment it's live.</span>
