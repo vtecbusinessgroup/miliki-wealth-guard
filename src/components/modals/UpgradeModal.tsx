@@ -41,8 +41,8 @@ interface TierInfo {
 }
 
 const TIERS: TierInfo[] = [
-  { name: "Starter",        goals: "2 goals",   tx: "20/mo",     projection: "1 Year",   color: "#888888" },
-  { name: "Wealth Builder", goals: "5 goals",   tx: "50/mo",     projection: "5 Years",  color: "#C09040" },
+  { name: "Starter",        goals: "2 goals",   tx: "100/mo",    projection: "1 Year",   color: "#888888" },
+  { name: "Wealth Builder", goals: "5 goals",   tx: "200/mo",    projection: "5 Years",  color: "#C09040" },
   { name: "Financial Free", goals: "Unlimited", tx: "Unlimited", projection: "10 Years", color: "#D4AF37" },
 ];
 
@@ -80,6 +80,10 @@ export function UpgradeModal({
   open, onClose, onUpgrade, reason, currentPlan, usedCount = 0,
 }: UpgradeModalProps) {
   if (!open) return null;
+
+  // Trial users have full Financial Free access — they should never hit limits.
+  // If this modal is defensively opened during trial, close it silently.
+  if (currentPlan === "trial") return null;
 
   const currentIdx  = currentPlan === "wealth_builder" ? 1 : 0;
   // projection_limit always targets Financial Free (index 2)
