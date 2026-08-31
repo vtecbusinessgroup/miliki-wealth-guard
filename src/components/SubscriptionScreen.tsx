@@ -151,7 +151,8 @@ function Header() {
 function Hero({ currentPlan }: { currentPlan: string }) {
   const th = useTheme();
   const planLabel = ({
-    starter: "Starter",
+    starter:        "Starter",
+    trial:          "Trial Rank (14-Day)",
     wealth_builder: "Wealth Builder",
     financial_free: "Financial Free",
   } as Record<string, string>)[currentPlan] ?? "Starter";
@@ -234,6 +235,8 @@ function Feature({ ok, text, accent, onDark }: { ok: boolean; text: string; acce
 function StarterCard({ currentPlan }: { currentPlan: string }) {
   const th = useTheme();
   const isDay = th.mode === "day";
+  // During trial, storedPlan is 'starter' but we don't mark Starter as "current"
+  // because the user is on Trial Rank. Only mark current when genuinely on starter.
   const isCurrent = currentPlan === "starter";
 
   const cardBg     = isDay ? "#FFFFFF" : "#111111";
@@ -1241,12 +1244,10 @@ export function SubscriptionScreen() {
   const { data: profile }                 = useProfile();
   const sub                               = useSubscription();
 
-  // FIX: Use effectivePlan so trial users see "Financial Free" as current plan.
-  // storedPlan is always "starter" in DB during trial, but effectivePlan is
-  // "trial" which maps to financial_free level — show that to the user.
-  const currentPlan = sub.effectivePlan === "trial"
-    ? "financial_free"
-    : (sub.effectivePlan ?? profile?.plan ?? "starter");
+  // Pass effectivePlan directly — 'trial' is now its own plan identity.
+  // StarterCard, WealthBuilderCard, and FinancialFreeCard will each handle
+  // the 'trial' case: none shows "Your Current Plan" (the trial banner does).
+  const currentPlan = sub.effectivePlan ?? profile?.plan ?? "starter";
 
   useEffect(() => {
     const pending = consumePendingCelebration();
@@ -1265,6 +1266,33 @@ export function SubscriptionScreen() {
     >
       <Header />
       <Hero currentPlan={currentPlan} />
+
+      {/* ── Trial Rank active banner ─────────────────────────── */}
+      {sub.isTrialActive && (
+        <div style={{
+          margin: "16px 20px 0",
+          padding: "14px 18px",
+          borderRadius: 16,
+          background: "linear-gradient(135deg, rgba(212,175,55,0.12), rgba(212,175,55,0.06))",
+          border: "1px solid rgba(212,175,55,0.45)",
+          display: "flex", flexDirection: "column", gap: 6,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Gift size={14} color={BRAND_GOLD} />
+            <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 800, color: BRAND_GOLD, letterSpacing: 1.8 }}>
+              TRIAL RANK ACTIVE — {sub.trialDaysLeft} DAY{sub.trialDaysLeft !== 1 ? "S" : ""} LEFT
+            </span>
+          </div>
+          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#B8B8B8", lineHeight: 1.55, margin: 0 }}>
+            You currently have <strong style={{ color: "#FFFFFF" }}>full access</strong> to all features.
+            Choose a plan below before your trial ends — your data and progress stay intact.
+          </p>
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(212,175,55,0.75)", margin: 0 }}>
+            Trial expires at midnight on day 14. No credit card required to start.
+          </p>
+        </div>
+      )}
+
       <BillingToggle value={billing} onChange={setBilling} />
       <div style={{ padding: "20px 20px 0" }}>
         <StarterCard currentPlan={currentPlan} />
