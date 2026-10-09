@@ -1,6 +1,5 @@
 // WebAccessBlocker.tsx (miliki-wealth-guard repo, src/components/)
 // Hand-maintained copy of the vtecgroup repo's Miliki.tsx, shown to browser visitors at app.vtecgroup.co.ke.
-// Update routine: see the 4 edits listed in the chat (route removed, URLs made absolute, export renamed).
 
 // src/routes/Miliki.tsx
 // MILIKI App page, matching the partnerships page design system and the MILIKI app's own type:
@@ -845,6 +844,7 @@ export { MilikiPage as WebAccessBlocker };
 /* ───────────────────────────── styles ───────────────────────────── */
 
 const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800;900&display=swap');
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth;scroll-padding-top:92px}}
 .mk-root{--navy:#0D2149;--ink:#0b1220;--gray:#5a6577;--line:#d9e1ee;--gold:#c9a227;--gl:#f0d580;--gd:#8a650a;--gb:#27ae60;--off:#f6f9fc;--cream:#fffaf0;
 --serif:'Playfair Display',Georgia,'Times New Roman',serif;--sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
