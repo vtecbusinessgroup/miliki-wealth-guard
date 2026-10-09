@@ -20,6 +20,8 @@ import { WebAccessBlocker } from "@/components/WebAccessBlocker";
 import { VTECCommunityProvider, useVTECCommunity } from "@/lib/vtecCommunityState";
 import { PlanUpgradeCelebration } from "@/components/PlanUpgradeCelebration";
 
+const MILIKI_LANDING_URL = "https://vtecgroup.co.ke/miliki";
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -176,6 +178,13 @@ function RootComponent() {
     
     const checkNative = Capacitor.isNativePlatform();
     setIsNative(checkNative);
+
+    // Browser visitors get the single, maintained landing page on the main site.
+    // The native Android app (which loads this domain) is unaffected.
+    if (!checkNative) {
+      window.location.replace(MILIKI_LANDING_URL);
+      return;
+    }
 
     if (checkNative) {
       // Trigger Location prompt on app launch. SMS prompt is now handled purely natively in MainActivity.java!
