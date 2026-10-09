@@ -16,11 +16,9 @@ import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
-import { WebAccessBlocker } from "@/components/WebAccessBlocker";
+import MilikiLanding from "@/components/MilikiLanding";
 import { VTECCommunityProvider, useVTECCommunity } from "@/lib/vtecCommunityState";
 import { PlanUpgradeCelebration } from "@/components/PlanUpgradeCelebration";
-
-const MILIKI_LANDING_URL = "https://vtecgroup.co.ke/miliki";
 
 function NotFoundComponent() {
   return (
@@ -104,7 +102,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap",
       },
       { rel: "manifest", href: "/manifest.json" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
@@ -154,7 +152,7 @@ function AppInner({ mounted, isNative }: { mounted: boolean; isNative: boolean |
 
       {mounted && isNative === false && (
         <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
-          <WebAccessBlocker />
+          <MilikiLanding />
         </div>
       )}
 
@@ -178,13 +176,6 @@ function RootComponent() {
     
     const checkNative = Capacitor.isNativePlatform();
     setIsNative(checkNative);
-
-    // Browser visitors get the single, maintained landing page on the main site.
-    // The native Android app (which loads this domain) is unaffected.
-    if (!checkNative) {
-      window.location.replace(MILIKI_LANDING_URL);
-      return;
-    }
 
     if (checkNative) {
       // Trigger Location prompt on app launch. SMS prompt is now handled purely natively in MainActivity.java!
