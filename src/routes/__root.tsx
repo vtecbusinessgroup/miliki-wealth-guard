@@ -16,7 +16,7 @@ import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
-import MilikiLanding from "@/components/MilikiLanding";
+import { WebAccessBlocker } from "@/components/WebAccessBlocker";
 import { VTECCommunityProvider, useVTECCommunity } from "@/lib/vtecCommunityState";
 import { PlanUpgradeCelebration } from "@/components/PlanUpgradeCelebration";
 
@@ -151,8 +151,8 @@ function AppInner({ mounted, isNative }: { mounted: boolean; isNative: boolean |
       </div>
 
       {mounted && isNative === false && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%" }}>
-          <MilikiLanding />
+        <div style={{ position: "fixed", inset: 0, zIndex: 99999, backgroundColor: "#0A0A0A", overflowY: "auto", overflowX: "hidden", height: "100dvh", width: "100%", scrollBehavior: "smooth", scrollPaddingTop: 92 }}>
+          <WebAccessBlocker />
         </div>
       )}
 
