@@ -2,7 +2,7 @@ name = "miliki-wealth-guard"
 compatibility_date = "2026-06-13"
 compatibility_flags = ["nodejs_compat"]
 
-main = "dist/server/server.js"
+main = "src/server.ts"
 
 [assets]
 directory = "./dist/client"
