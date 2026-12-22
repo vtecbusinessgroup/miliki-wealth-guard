@@ -28,10 +28,7 @@ import {
   Shield,
   Trophy,
   Star,
-  Crown,
-  Lock,
   Timer,
-  Gift,
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { BottomNav } from "./BottomNav";
@@ -50,7 +47,6 @@ import { GoalModal } from "./modals/GoalModal";
 import { ConnectedAccountsModal } from "./modals/SettingsModals";
 import { InstallPrompt } from "./InstallPrompt";
 import { useNavigate } from "@tanstack/react-router";
-import { useSubscription } from "@/hooks/useSubscription";
 
 // ─────────────────────────────────────────────────────────────────
 // All helper functions and sub-components preserved exactly from
@@ -487,143 +483,12 @@ function CashFlowForecast({ monthIncome, monthExpenses, isDay, textMuted, textPr
   );
 }
 
-// ── NEW: TrialCountdownBanner ────────────────────────────────────
-function TrialCountdownBanner({
-  daysLeft, insightValue, isDay, onUpgrade,
-}: { daysLeft: number; insightValue: string; isDay: boolean; onUpgrade: () => void }) {
-  const urgencyColor = daysLeft <= 2 ? "#EF4444" : daysLeft <= 5 ? "#F59E0B" : "#D4AF37";
-  const pct = Math.max(0, Math.round((daysLeft / 14) * 100));
-  return (
-    <div style={{
-      background: isDay
-        ? "linear-gradient(135deg, #FFFDE0, #FFF3CC)"
-        : "linear-gradient(135deg, #1A1600, #100E00)",
-      border: `1.5px solid ${urgencyColor}55`,
-      borderRadius: 18, padding: "14px 16px",
-      boxShadow: `0 4px 20px ${urgencyColor}18`,
-      position: "relative", overflow: "hidden",
-    }}>
-      <style>{`@keyframes trial-pulse{0%,100%{opacity:0.6}50%{opacity:1}}`}</style>
-      {/* shimmer strip */}
-      <div style={{ position: "absolute", top: 0, left: "-50%", width: "30%", height: "100%", background: `linear-gradient(90deg,transparent,${urgencyColor}15,transparent)`, animation: "miliki-card-shimmer 3s ease-in-out infinite", pointerEvents: "none" }} />
-
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, position: "relative", zIndex: 1 }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-            <Gift size={14} color={urgencyColor} />
-            <span style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.8, fontWeight: 800, color: urgencyColor }}>14-DAY PREMIUM TRIAL</span>
-          </div>
-          <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: isDay ? "#1A1400" : "#FFFFFF", lineHeight: 1.4, marginBottom: 4 }}>
-            You've already unlocked{" "}
-            <span style={{ color: "#22C55E" }}>{insightValue}</span>{" "}
-            worth of financial insights.
-          </p>
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A2A" : "#A0A0A0" }}>
-            {daysLeft === 0
-              ? "Your trial has ended."
-              : daysLeft === 1
-              ? "Last day to keep your momentum."
-              : `${daysLeft} days left to continue building your wealth.`}
-          </p>
-          {/* Progress bar — depleting */}
-          <div style={{ height: 4, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)", borderRadius: 99, overflow: "hidden", marginTop: 10 }}>
-            <div style={{ height: "100%", width: `${pct}%`, borderRadius: 99, background: `linear-gradient(90deg, ${urgencyColor}, ${urgencyColor}BB)`, transition: "width 0.8s ease" }} />
-          </div>
-        </div>
-        <button
-          onClick={onUpgrade}
-          style={{ flexShrink: 0, background: `linear-gradient(135deg, ${urgencyColor}, ${urgencyColor}AA)`, border: "none", borderRadius: 10, padding: "8px 14px", color: "#0A0A0A", fontFamily: "Inter", fontSize: 11, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" as const }}
-        >
-          Keep It →
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ── NEW: LoomingLossModal ────────────────────────────────────────
-function LoomingLossModal({ daysLeft, onClose, onUpgrade }: { daysLeft: number; onClose: () => void; onUpgrade: () => void }) {
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 999, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 20px" }}>
-      <div style={{ width: "100%", maxWidth: 360, background: "linear-gradient(160deg,#1A0A00,#0A0A0A)", border: "1.5px solid rgba(239,68,68,0.5)", borderRadius: 24, padding: 28, boxShadow: "0 24px 64px rgba(239,68,68,0.2)", position: "relative" }}>
-        <button onClick={onClose} style={{ position: "absolute", top: 14, right: 14, background: "none", border: "none", cursor: "pointer" }}><X size={18} color="#555" /></button>
-        <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
-          <Timer size={24} color="#EF4444" />
-        </div>
-        <h2 style={{ fontFamily: "'Georgia',serif", fontSize: 22, fontWeight: 700, color: "#FFFFFF", marginBottom: 10, lineHeight: 1.2 }}>
-          Your MILIKI AI advisor and Unlimited Goals disappear in {daysLeft === 1 ? "1 day" : `${daysLeft} days`}.
-        </h2>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: "#A0A0A0", lineHeight: 1.7, marginBottom: 20 }}>
-          You've built real momentum. When your trial ends, you'll lose access to MILIKI AI, unlimited goals, full portfolio tracking, and 5-year projections. Everything you've logged stays safe — but these tools lock.
-        </p>
-        <button
-          onClick={onUpgrade}
-          style={{ width: "100%", height: 48, borderRadius: 12, background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", color: "#0A0A0A", fontFamily: "Inter", fontSize: 14, fontWeight: 800, cursor: "pointer", marginBottom: 10 }}
-        >
-          Keep My Momentum — Upgrade
-        </button>
-        <button onClick={onClose} style={{ width: "100%", height: 40, borderRadius: 10, background: "transparent", border: "1px solid #2A2A2A", color: "#555", fontFamily: "Inter", fontSize: 12, cursor: "pointer" }}>
-          Remind me later
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ── NEW: PlanUsageBanner ─────────────────────────────────────────
-function PlanUsageBanner({
-  goalCount, goalLimit, txCount, txLimit, isDay, textMuted, onUpgrade,
-}: {
-  goalCount: number; goalLimit: number; txCount: number; txLimit: number;
-  isDay: boolean; textMuted: string; onUpgrade: () => void;
-}) {
-  const goalPct = Math.min(100, Math.round((goalCount / goalLimit) * 100));
-  const txPct   = Math.min(100, Math.round((txCount / txLimit) * 100));
-  const isWarning = goalPct >= 80 || txPct >= 80;
-  const accent = isWarning ? "#F59E0B" : (isDay ? "rgba(139,105,20,0.7)" : "#A0A0A0");
-
-  return (
-    <div style={{
-      background: isDay ? (isWarning ? "#FFFBF0" : "#FAFAF5") : (isWarning ? "#1A1400" : "#111111"),
-      border: `1px solid ${isWarning ? "#F59E0B44" : isDay ? "rgba(139,105,20,0.15)" : "rgba(255,255,255,0.06)"}`,
-      borderRadius: 14, padding: "12px 14px",
-    }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-        <span style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.5, color: accent, fontWeight: 700 }}>
-          {isWarning ? "⚠ PLAN LIMIT APPROACHING" : "STARTER PLAN USAGE"}
-        </span>
-        <button onClick={onUpgrade} style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "Inter", fontSize: 10, color: "#D4AF37", fontWeight: 700 }}>Upgrade →</button>
-      </div>
-      {[
-        { label: "Goals",        used: goalCount, limit: goalLimit, pct: goalPct },
-        { label: "Transactions", used: txCount,   limit: txLimit,   pct: txPct  },
-      ].map((item) => (
-        <div key={item.label} style={{ marginBottom: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: textMuted }}>{item.label}</span>
-            <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: item.pct >= 80 ? "#F59E0B" : textMuted }}>
-              {item.used}/{item.limit}
-            </span>
-          </div>
-          <div style={{ height: 4, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${item.pct}%`, borderRadius: 99, background: item.pct >= 80 ? "#F59E0B" : "#D4AF37", transition: "width 0.6s ease" }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ── ProGatedButton (Quick Action) ────────────────────────────────
-// Locked cards show the feature fully (no blur/dim) with a gold
-// outlined PRO badge in the top-right and an "Unlock" CTA at the
-// bottom.  Clicking anywhere on the card triggers onClick, which
-// the parent routes to /subscription when locked.
-function ProGatedButton({
-  icon: Icon, label, onClick, locked, isDay, gold, textPrimary,
+// ── QuickActionButton ────────────────────────────────────────────
+function QuickActionButton({
+  icon: Icon, label, onClick, isDay, gold, textPrimary,
 }: {
   icon: LucideIcon; label: string; onClick: () => void;
-  locked: boolean; isDay: boolean; gold: string; textPrimary: string;
+  isDay: boolean; gold: string; textPrimary: string;
 }) {
   return (
     <button
@@ -631,9 +496,7 @@ function ProGatedButton({
       style={{
         position: "relative",
         background: isDay ? "#FFFFFF" : "#141414",
-        border: `1px solid ${locked
-          ? (isDay ? "rgba(212,175,55,0.45)" : "rgba(212,175,55,0.35)")
-          : (isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)")}`,
+        border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)"}`,
         borderRadius: 16,
         padding: "14px 8px 10px",
         display: "flex",
@@ -641,28 +504,10 @@ function ProGatedButton({
         alignItems: "center",
         gap: 6,
         cursor: "pointer",
-        boxShadow: locked
-          ? `0 2px 10px rgba(212,175,55,${isDay ? "0.12" : "0.08"})`
-          : (isDay ? "0 1px 4px rgba(139,105,20,0.08)" : "none"),
+        boxShadow: isDay ? "0 1px 4px rgba(139,105,20,0.08)" : "none",
         overflow: "hidden",
       }}
     >
-      {/* ── Gold-outlined PRO badge — top-right, no overlay ── */}
-      {locked && (
-        <span style={{
-          position: "absolute", top: 6, right: 6,
-          background: "transparent",
-          border: "1px solid #D4AF37",
-          color: "#D4AF37",
-          fontFamily: "Inter", fontSize: 7, fontWeight: 800,
-          borderRadius: 999, padding: "2px 5px", letterSpacing: 0.5,
-          lineHeight: 1,
-        }}>
-          PRO
-        </span>
-      )}
-
-      {/* ── Icon circle ── */}
       <div style={{
         width: 36, height: 36, borderRadius: "50%",
         background: isDay
@@ -672,8 +517,6 @@ function ProGatedButton({
       }}>
         <Icon size={18} color={gold} strokeWidth={1.75} />
       </div>
-
-      {/* ── Label ── */}
       <span style={{
         fontFamily: "Inter", fontSize: 10, color: textPrimary,
         textAlign: "center", lineHeight: 1.4,
@@ -681,21 +524,6 @@ function ProGatedButton({
       }}>
         {label}
       </span>
-
-      {/* ── Unlock CTA — only on locked cards ── */}
-      {locked && (
-        <span style={{
-          fontFamily: "Inter", fontSize: 9, fontWeight: 700,
-          color: "#D4AF37",
-          background: "rgba(212,175,55,0.10)",
-          border: "1px solid rgba(212,175,55,0.40)",
-          borderRadius: 999, padding: "3px 8px",
-          marginTop: 2, letterSpacing: 0.3,
-          display: "inline-block",
-        }}>
-          Unlock
-        </span>
-      )}
     </button>
   );
 }
@@ -916,11 +744,6 @@ export function HomePlaceholder(_props: { title?: string }) {
   const { data: goals = [] } = useGoals();
   const { data: transactions = [] } = useTransactions(200);
 
-  // ── Subscription state ──────────────────────────────────────────
-  const sub = useSubscription();
-  const [loomingDismissed, setLoomingDismissed] = useState(false);
-  const showLoomingModal = sub.showLoomingLoss && !loomingDismissed;
-
   // ── Recurring bills ─────────────────────────────────────────────
   const recurringBills = useMemo(() => {
     const now = new Date();
@@ -1110,45 +933,18 @@ export function HomePlaceholder(_props: { title?: string }) {
   const goldDim     = isDay ? "rgba(139,105,20,0.7)" : "rgba(212,175,55,0.7)";
   const fig = (val: string) => figuresHidden ? "••••••" : val;
 
-  // ── Dynamic goal limit label for hero card ──────────────────────
-  const goalLimitLabel = sub.goalLimit === null ? "∞" : String(sub.goalLimit);
-  const handleGoalLimitCTA = () => {
-    if (sub.goalLimitHit) navigate({ to: "/subscription" });
-    else navigate({ to: "/goals" });
-  };
+  // ── Quick-action navigation ─────────────────────────────────────
+  const handleProjectorClick = () => navigate({ to: "/projector" });
+  const handleAiClick = () => navigate({ to: "/mali" });
 
-  // ── Quick action gating ─────────────────────────────────────────
-  const handleProjectorClick = () => {
-    if (!sub.canAccessProjector5yr && sub.effectivePlan === "starter") navigate({ to: "/subscription" });
-    else navigate({ to: "/projector" });
-  };
-  const handleAiClick = () => {
-    if (!sub.canAccessAI) navigate({ to: "/subscription" });
-    else navigate({ to: "/mali" });
-  };
-
-  // ── Report items based on plan ──────────────────────────────────
-  const reportItems = sub.showFullReport
-    ? ["Budget overview & health score", "Expense breakdown by category", "Savings goals progress", "Net worth & portfolio snapshot", "Recent transactions log"]
-    : ["Budget overview & health score", "Recent transactions log"];
-  const lockedReportItems = sub.showFullReport
-    ? []
-    : ["Expense breakdown by category", "Savings goals progress", "Net worth & portfolio snapshot"];
+  // ── Monthly report contents (everything is included for everyone) ─
+  const reportItems = ["Budget overview & health score", "Expense breakdown by category", "Savings goals progress", "Net worth & portfolio snapshot", "Recent transactions log"];
 
   return (
     <div
       className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in relative"
       style={{ paddingTop: 20, background: isDay ? "linear-gradient(180deg, #F0E8D0 0%, #F5F0E8 40%, #EDE5D0 100%)" : "#0A0A0A", transition: "background 1s ease" }}
     >
-      {/* ── Looming-loss modal (2 days remaining) ──────────────── */}
-      {showLoomingModal && (
-        <LoomingLossModal
-          daysLeft={sub.trialDaysLeft}
-          onClose={() => setLoomingDismissed(true)}
-          onUpgrade={() => { setLoomingDismissed(true); navigate({ to: "/subscription" }); }}
-        />
-      )}
-
       {/* ── Header ─────────────────────────────────────────────── */}
       <div className="px-5 pt-2">
         <div className="flex items-start justify-between">
@@ -1207,18 +1003,6 @@ export function HomePlaceholder(_props: { title?: string }) {
         )}
       </div>
 
-      {/* ── Trial Countdown Banner (TOP — only for trial users) ─ */}
-      {sub.isTrialActive && (
-        <div className="px-5" style={{ marginTop: 12 }}>
-          <TrialCountdownBanner
-            daysLeft={sub.trialDaysLeft}
-            insightValue={sub.trialInsightValue}
-            isDay={isDay}
-            onUpgrade={() => navigate({ to: "/subscription" })}
-          />
-        </div>
-      )}
-
       {/* ── Milestone ──────────────────────────────────────────── */}
       {milestone && (
         <div className="px-5" style={{ marginTop: 10 }}>
@@ -1267,18 +1051,11 @@ export function HomePlaceholder(_props: { title?: string }) {
                   {figuresHidden ? <EyeOff size={12} color="rgba(212,175,55,0.8)" /> : <Eye size={12} color="rgba(212,175,55,0.8)" />}
                   <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(212,175,55,0.8)", fontWeight: 600 }}>{figuresHidden ? "SHOW" : "HIDE"}</span>
                 </button>
-                {/* Trial pill OR Live/Awaiting badge */}
-                {sub.isTrialActive ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 5, background: "rgba(212,175,55,0.15)", border: "1px solid rgba(212,175,55,0.4)", borderRadius: 20, padding: "4px 10px" }}>
-                    <Gift size={10} color="#D4AF37" />
-                    <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 700 }}>TRIAL · {sub.trialDaysLeft}D</span>
-                  </div>
-                ) : (
+                {/* Live / Awaiting badge */}
                   <div style={{ display: "flex", alignItems: "center", gap: 5, background: monthIncome > 0 ? "rgba(34,197,94,0.12)" : "rgba(212,175,55,0.12)", border: `1px solid ${monthIncome > 0 ? "rgba(34,197,94,0.3)" : "rgba(212,175,55,0.3)"}`, borderRadius: 20, padding: "4px 10px" }}>
                     <div style={{ width: 6, height: 6, borderRadius: "50%", background: monthIncome > 0 ? "#22C55E" : "#D4AF37" }} />
                     <span style={{ fontFamily: "Inter", fontSize: 10, color: monthIncome > 0 ? "#22C55E" : "#D4AF37", fontWeight: 600 }}>{monthIncome > 0 ? "LIVE" : "AWAITING"}</span>
                   </div>
-                )}
               </div>
             </div>
 
@@ -1317,42 +1094,16 @@ export function HomePlaceholder(_props: { title?: string }) {
             {/* Goals met row — dynamic limit */}
             <div className="flex items-center justify-between">
               <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.45)" }}>
-                Goals met: <span style={{ color: "#FFFFFF", fontWeight: 700 }}>{goalsMet}/{goalLimitLabel}</span>
+                Goals met: <span style={{ color: "#FFFFFF", fontWeight: 700 }}>{goalsMet}/{goals.length}</span>
               </span>
-              {sub.goalLimitHit ? (
-                <button
-                  onClick={() => navigate({ to: "/subscription" })}
-                  className="flex items-center"
-                  style={{ gap: 3, background: "rgba(212,175,55,0.15)", border: "1px solid rgba(212,175,55,0.4)", borderRadius: 999, padding: "3px 10px", cursor: "pointer" }}
-                >
-                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 700 }}>Unlock unlimited goals</span>
-                  <ChevronRight size={9} color="#D4AF37" />
-                </button>
-              ) : (
                 <button onClick={() => navigate({ to: "/goals" })} className="flex items-center" style={{ gap: 3, background: "none", border: "none", cursor: "pointer" }}>
                   <span style={{ fontFamily: "Inter", fontSize: 10, color: goldDim }}>View goals</span>
                   <ChevronRight size={11} color={goldDim} />
                 </button>
-              )}
             </div>
           </div>{/* end z-index wrapper */}
         </div>
       </div>
-
-      {/* ── Plan Usage Banner (Starter post-trial only) ─────────── */}
-      {sub.effectivePlan === "starter" && sub.txLimit !== null && (
-        <div className="px-5" style={{ marginTop: 10 }}>
-          <PlanUsageBanner
-            goalCount={sub.activeGoalCount}
-            goalLimit={sub.goalLimit!}
-            txCount={sub.monthlyTxCount}
-            txLimit={sub.txLimit}
-            isDay={isDay}
-            textMuted={textMuted}
-            onUpgrade={() => navigate({ to: "/subscription" })}
-          />
-        </div>
-      )}
 
       {/* ── Net Worth strip ─────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 12 }}>
@@ -1374,7 +1125,7 @@ export function HomePlaceholder(_props: { title?: string }) {
       <div className="px-5" style={{ marginTop: 12 }}>
         <div
           style={{ background: isDay ? "linear-gradient(160deg,#FFFDE8,#FFF8CC)" : "linear-gradient(160deg,#1A1600,#0D0D00)", border: `1px solid rgba(212,175,55,${isDay ? "0.35" : "0.25"})`, borderRadius: 20, padding: 20, boxShadow: `0 4px 20px rgba(212,175,55,${isDay ? "0.15" : "0.08"})`, cursor: "pointer" }}
-          onClick={() => { if (sub.showScoreBreakdown) setShowScoreAxes((v) => !v); else navigate({ to: "/subscription" }); }}
+          onClick={() => setShowScoreAxes((v) => !v)}
         >
           <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
             <div className="flex items-center" style={{ gap: 8 }}>
@@ -1382,14 +1133,10 @@ export function HomePlaceholder(_props: { title?: string }) {
               <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#D4AF37" }}>MILIKI WEALTH SCORE</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              {sub.showScoreBreakdown ? (
                 <>
                   <span style={{ fontFamily: "Inter", fontSize: 9, color: isDay ? "#8B6914" : "#D4AF37", opacity: 0.7 }}>{showScoreAxes ? "COLLAPSE" : "BREAKDOWN"}</span>
                   <ChevronDown size={12} color={isDay ? "#8B6914" : "#D4AF37"} style={{ opacity: 0.7, transform: showScoreAxes ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s ease" }} />
                 </>
-              ) : (
-                <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 700, background: "rgba(212,175,55,0.15)", border: "1px solid rgba(212,175,55,0.3)", borderRadius: 999, padding: "2px 8px" }}>Upgrade to see</span>
-              )}
             </div>
           </div>
 
@@ -1407,12 +1154,12 @@ export function HomePlaceholder(_props: { title?: string }) {
             </div>
           </div>
 
-          <div style={{ height: 8, background: isDay ? "rgba(139,105,20,0.12)" : "rgba(255,255,255,0.07)", borderRadius: 99, overflow: "hidden", marginBottom: sub.showScoreBreakdown && showScoreAxes ? 14 : 0 }}>
+          <div style={{ height: 8, background: isDay ? "rgba(139,105,20,0.12)" : "rgba(255,255,255,0.07)", borderRadius: 99, overflow: "hidden", marginBottom: showScoreAxes ? 14 : 0 }}>
             <div style={{ height: "100%", width: `${(wealthScore.score / 1000) * 100}%`, background: `linear-gradient(90deg, ${wealthScore.color}, ${wealthScore.color}CC)`, borderRadius: 99, transition: "width 1.2s cubic-bezier(0.4,0,0.2,1)", boxShadow: `0 0 10px ${wealthScore.color}66` }} />
           </div>
 
-          {/* Axes: only for premium/trial; locked state for starter */}
-          {sub.showScoreBreakdown && showScoreAxes ? (
+          {/* Wealth score breakdown */}
+          {showScoreAxes ? (
             <div style={{ marginTop: 4 }}>
               {wealthScore.axes.map((ax) => (
                 <div key={ax.label} style={{ marginBottom: 10 }}>
@@ -1427,11 +1174,6 @@ export function HomePlaceholder(_props: { title?: string }) {
               ))}
               <p style={{ fontFamily: "Inter", fontSize: 9, color: isDay ? "#8B6914" : "#777777", marginTop: 8, lineHeight: 1.5, opacity: 0.8 }}>Tap transactions, goals, and investments to improve your score.</p>
             </div>
-          ) : !sub.showScoreBreakdown ? (
-            <div style={{ marginTop: 12, padding: "10px 14px", background: isDay ? "rgba(212,175,55,0.06)" : "rgba(212,175,55,0.04)", borderRadius: 10, border: `1px solid rgba(212,175,55,0.2)`, display: "flex", alignItems: "center", gap: 8 }}>
-              <Lock size={13} color="#D4AF37" />
-              <span style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#8B6914" : "#D4AF37" }}>Upgrade to Financial Free to see the full breakdown</span>
-            </div>
           ) : null}
         </div>
       </div>
@@ -1440,22 +1182,13 @@ export function HomePlaceholder(_props: { title?: string }) {
       <div className="px-5" style={{ marginTop: 20 }}>
         <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: textMuted, marginBottom: 12 }}>QUICK ACTIONS</p>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10 }}>
-          {/* Add Transaction — always unlocked for all plans */}
-          {/* M-Pesa Sync — always unlocked; limit enforced inside modal */}
-          {/* New Goal — always unlocked; limit enforced inside modal */}
-          {/* Projector — locked only for post-trial starter (not trial, not paid) */}
           {[
-            { icon: Plus,       label: "Add\nTransaction", onClick: () => setOpenRecord(true),  locked: false },
-            { icon: Smartphone, label: "M-Pesa\nSync",     onClick: () => setOpenMpesa(true),   locked: false },
-            { icon: Target,     label: "New\nGoal",         onClick: () => setOpenGoal(true),    locked: false },
-            {
-              icon: TrendingUp, label: "Projector",
-              onClick: handleProjectorClick,
-              // Lock Projector only when: not on trial AND not paid AND on starter
-              locked: !sub.canAccessProjector5yr && sub.effectivePlan === "starter",
-            },
-          ].map(({ icon: Icon, label, onClick, locked }) => (
-            <ProGatedButton key={label} icon={Icon} label={label} onClick={onClick} locked={locked} isDay={isDay} gold={gold} textPrimary={textPrimary} />
+            { icon: Plus,       label: "Add\nTransaction", onClick: () => setOpenRecord(true) },
+            { icon: Smartphone, label: "M-Pesa\nSync",     onClick: () => setOpenMpesa(true)  },
+            { icon: Target,     label: "New\nGoal",         onClick: () => setOpenGoal(true)   },
+            { icon: TrendingUp, label: "Projector",         onClick: handleProjectorClick      },
+          ].map(({ icon: Icon, label, onClick }) => (
+            <QuickActionButton key={label} icon={Icon} label={label} onClick={onClick} isDay={isDay} gold={gold} textPrimary={textPrimary} />
           ))}
         </div>
       </div>
@@ -1547,11 +1280,8 @@ export function HomePlaceholder(_props: { title?: string }) {
             onClick={handleAiClick}
             style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 14, background: "none", border: "none", cursor: "pointer", padding: 0 }}
           >
-            {!sub.canAccessAI && (
-              <Lock size={10} color={goldDim} />
-            )}
             <span style={{ fontFamily: "Inter", fontSize: 11, color: goldDim, fontWeight: 600 }}>
-              {sub.canAccessAI ? "Chat with MILIKI AI" : "Upgrade to Chat with MILIKI AI"}
+              Chat with MILIKI AI
             </span>
             <ChevronRight size={12} color={goldDim} />
           </button>
@@ -1615,22 +1345,8 @@ export function HomePlaceholder(_props: { title?: string }) {
                 <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>{item}</span>
               </div>
             ))}
-            {lockedReportItems.map((item) => (
-              <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, opacity: 0.45 }}>
-                <Lock size={10} color={textMuted} style={{ flexShrink: 0 }} />
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, textDecoration: "line-through" }}>{item}</span>
-              </div>
-            ))}
           </div>
 
-          {!sub.showFullReport && (
-            <button
-              onClick={() => navigate({ to: "/subscription" })}
-              style={{ width: "100%", height: 36, borderRadius: 10, background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.3)", color: "#D4AF37", fontFamily: "Inter", fontSize: 11, fontWeight: 700, cursor: "pointer", marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
-            >
-              <Crown size={13} color="#D4AF37" /> Upgrade for Full Report
-            </button>
-          )}
 
           {/* Download button — always visible */}
           <button
