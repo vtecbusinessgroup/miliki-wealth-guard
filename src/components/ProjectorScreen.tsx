@@ -2,14 +2,12 @@ import { useState, useEffect } from "react";
 import {
   Sparkles, Trophy, TrendingUp, Scissors, Target,
   CreditCard, ChevronRight, Calculator, ArrowLeft,
-  BarChart2, Zap, Shield, Brain, CheckCircle, Lock,
+  BarChart2, Zap, Shield, Brain, CheckCircle,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { useTransactions, useGoals } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useTheme } from "@/hooks/useTheme";
-import { useSubscription } from "@/hooks/useSubscription";
-import { UpgradeModal } from "./modals/UpgradeModal";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
 
@@ -172,22 +170,9 @@ export function ProjectorScreen() {
   const { data: goals = [] } = useGoals();
   const [activeTool, setActiveTool] = useState<Tool>("landing");
 
-  // ── Subscription gating ───────────────────────────────────────
-  const sub = useSubscription();
-  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean }>({ open: false });
-
-  // maxYears: how far ahead the user can project
-  // starter=1, wealth_builder=5, financial_free/trial=10
-  const maxYears: number =
-    sub.effectivePlan === "financial_free" || sub.effectivePlan === "trial" ? 10
-    : sub.effectivePlan === "wealth_builder" ? 5
-    : 1;
-
-  // Label for the Snapshot "PROJECTION" metric
-  const projectionLabel = maxYears === 10 ? "10 Yrs" : maxYears === 5 ? "5 Yrs" : "1 Yr";
-
-  // Helper: open upgrade modal
-  const handleLockedPeriod = () => setUpgradeModal({ open: true });
+  // Longest projection horizon available (all horizons are open to everyone)
+  const maxYears: number = Math.max(...PERIODS.map((p) => p.years));
+  const projectionLabel = `${maxYears} Yrs`;
 
   // input styles — theme-aware
   const inputStyle: React.CSSProperties = {
@@ -524,13 +509,11 @@ export function ProjectorScreen() {
             <label style={labelStyle}>Over how many years</label>
             <div style={{ display: "flex", gap: 8 }}>
               {PERIODS.map((p) => {
-                const isLocked  = p.years > maxYears;
-                const isActive  = safeWhatifYears === p.years && !isLocked;
+                const isActive  = safeWhatifYears === p.years;
                 return (
                   <button
                     key={p.label}
                     onClick={() => {
-                      if (isLocked) { handleLockedPeriod(); return; }
                       setWhatifYears(p.years);
                     }}
                     style={{
@@ -540,13 +523,10 @@ export function ProjectorScreen() {
                       color: isActive ? "#0A0A0A" : theme.textMuted,
                       borderRadius: 999, padding: "10px 0",
                       fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500,
-                      cursor: isLocked ? "pointer" : "pointer",
-                      opacity: isLocked ? 0.4 : 1,
-                      filter: isLocked ? "grayscale(1)" : "none",
+                      cursor: "pointer",
                       display: "flex", alignItems: "center", justifyContent: "center", gap: 3,
                     }}
                   >
-                    {isLocked && <Lock size={9} color={theme.textMuted} />}
                     {p.label}
                   </button>
                 );
@@ -713,13 +693,11 @@ export function ProjectorScreen() {
               <label style={labelStyle}>Investment Period</label>
               <div style={{ display: "flex", gap: 8 }}>
                 {PERIODS.map((p) => {
-                  const isLocked = p.years > maxYears;
-                  const isActive = safeYears === p.years && !isLocked;
+                  const isActive = safeYears === p.years;
                   return (
                     <button
                       key={p.label}
                       onClick={() => {
-                        if (isLocked) { handleLockedPeriod(); return; }
                         setYears(p.years);
                       }}
                       style={{
@@ -730,12 +708,9 @@ export function ProjectorScreen() {
                         borderRadius: 999, padding: "10px 0",
                         fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500,
                         cursor: "pointer",
-                        opacity: isLocked ? 0.4 : 1,
-                        filter: isLocked ? "grayscale(1)" : "none",
                         display: "flex", alignItems: "center", justifyContent: "center", gap: 3,
                       }}
                     >
-                      {isLocked && <Lock size={9} color={theme.textMuted} />}
                       {p.label}
                     </button>
                   );
@@ -799,16 +774,6 @@ export function ProjectorScreen() {
           </div>
         </div>
       )}
-
-      {/* ── Projection-limit upgrade modal ── */}
-      <UpgradeModal
-        open={upgradeModal.open}
-        onClose={() => setUpgradeModal({ open: false })}
-        onUpgrade={() => { setUpgradeModal({ open: false }); }}
-        reason="projection_limit"
-        currentPlan={sub.storedPlan}
-        usedCount={maxYears}
-      />
 
       <BottomNav />
     </div>
