@@ -24,13 +24,13 @@ const PRIVACY_SECTIONS = [
     number: "4",
     title: "HOW WE USE YOUR DATA",
     icon: Eye,
-    content: `We use your personal data for the following purposes:\n\n• To create and manage your MILIKI account\n• To provide budgeting, goal tracking, and wealth analysis tools\n• To generate AI-powered financial insights through MILIKI AI\n• To process subscription payments via M-Pesa\n• To send transactional notifications and service updates\n• To improve the App's features and user experience\n• To detect and prevent fraud, unauthorized access, and security incidents\n• To comply with applicable laws, regulations, and court orders\n• To respond to your support requests\n\nWe will not use your data for automated decision-making that produces legal or similarly significant effects without your explicit consent.`,
+    content: `We use your personal data for the following purposes:\n\n• To create and manage your MILIKI account\n• To provide budgeting, goal tracking, and wealth analysis tools\n• To generate AI-powered financial insights through MILIKI AI\n• To send transactional notifications and service updates\n• To improve the App's features and user experience\n• To detect and prevent fraud, unauthorized access, and security incidents\n• To comply with applicable laws, regulations, and court orders\n• To respond to your support requests\n\nWe will not use your data for automated decision-making that produces legal or similarly significant effects without your explicit consent.`,
   },
   {
     number: "5",
     title: "M-PESA SMS DATA",
     icon: Lock,
-    content: `If you enable the M-Pesa Sync feature on Wealth Builder or Financial Free plans, MILIKI may request permission to read M-Pesa confirmation SMS messages from your device.\n\n• This data is processed solely for the purpose of auto-importing your M-Pesa transactions\n• SMS content is parsed locally on your device where possible\n• We do not store the raw text of your SMS messages on our servers\n• M-Pesa Sync requires your explicit consent and can be revoked at any time in your device settings\n• We do not access any SMS messages other than M-Pesa transaction confirmations`,
+    content: `If you enable the M-Pesa Sync feature, MILIKI may request permission to read M-Pesa confirmation SMS messages from your device.\n\n• This data is processed solely for the purpose of auto-importing your M-Pesa transactions\n• SMS content is parsed locally on your device where possible\n• We do not store the raw text of your SMS messages on our servers\n• M-Pesa Sync requires your explicit consent and can be revoked at any time in your device settings\n• We do not access any SMS messages other than M-Pesa transaction confirmations`,
   },
   {
     number: "6",
