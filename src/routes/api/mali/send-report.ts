@@ -238,7 +238,7 @@ export const Route = createFileRoute('/api/mali/send-report')({
           { data: budgets },
           { data: recentMessages },
         ] = await Promise.all([
-          supabase.from('profiles').select('full_name, nickname, plan').eq('id', userId).single(),
+          supabase.from('profiles').select('full_name, nickname').eq('id', userId).single(),
           supabase.from('goals').select('name, target_amount, saved_amount').eq('status', 'active'),
           supabase.from('transactions').select('type, amount, date').gte('date', `${thisMonth}-01`),
           supabase.from('assets').select('current_value'),
