@@ -68,7 +68,7 @@ const SCREENS = [
     src: "https://vtecgroup.co.ke/miliki_slide_3.jpg",
     w: 720,
     h: 1469,
-    alt: "MILIKI app dashboard showing the Wealth Snapshot, plan usage and net worth.",
+    alt: "MILIKI app dashboard showing the Wealth Snapshot, budget and net worth.",
     label: "Your dashboard, live",
   },
 ];
@@ -76,7 +76,7 @@ const SCREENS = [
 const TRUST: { icon: LucideIcon; text: string }[] = [
   { icon: Shield, text: "Built and operated by VTEC Business Group" },
   { icon: Lock, text: "Bank-grade encryption" },
-  { icon: Smartphone, text: "Secure M-Pesa checkout" },
+  { icon: Smartphone, text: "Free to use, no card needed" },
 ];
 
 const OLD_WAY = [
@@ -148,31 +148,6 @@ const FEATURES: { icon: LucideIcon; title: string; desc: string; soon?: boolean 
 
 type Partner = { name: string; logo: string; tag: string; desc: string; zoom?: number; y?: string; target?: string };
 
-// Confirmed: they facilitate and collect payments inside the app.
-const TRUSTED: Partner[] = [
-  {
-    name: "Safaricom",
-    logo: "https://vtecgroup.co.ke/partnership/safaricom-logo.jpg",
-    tag: "Telco",
-    desc: "Kenya’s #1 telco. STK Push routes through 30M+ daily transactions.",
-  },
-  {
-    name: "M-Pesa",
-    logo: "https://vtecgroup.co.ke/partnership/mpesa-logo.jpg",
-    zoom: 1.05,
-    tag: "Mobile money",
-    desc: "PIN-protected. Your money moves only when you approve it.",
-  },
-  {
-    name: "SmartPay",
-    logo: "https://vtecgroup.co.ke/partnership/smartpay-logo.jpg",
-    zoom: 1.3,
-    y: "4%",
-    tag: "Payment gateway",
-    desc: "MILIKI’s certified processor. Instant plan activation, no waiting.",
-  },
-];
-
 // NOT secured yet: providers we are championing to work with. Keep the wording honest.
 const CHAMPIONED: Partner[] = [
   {
@@ -229,7 +204,7 @@ const PERSONAS: { icon: LucideIcon; title: string; desc: string }[] = [
 const FAQS = [
   {
     q: "Are my money and data safe with MILIKI?",
-    a: "Your data is encrypted in transit and at rest, and payments run through M-Pesa with your PIN, so money only moves when you approve it. When the investment hub launches, products will come from vetted, regulated partners.",
+    a: "Your data is encrypted in transit and at rest. When the investment hub launches, products will come from vetted, regulated partners.",
   },
   {
     q: "Do I need investing experience to start?",
@@ -237,7 +212,7 @@ const FAQS = [
   },
   {
     q: "What does MILIKI cost?",
-    a: "MILIKI has a free Starter plan, and you can try Premium free for 14 days with no credit card. Paid plans such as Wealth Builder are KES 249 a month, billed monthly, and you can cancel anytime.",
+    a: "MILIKI is free to use. There are no subscription fees and no credit card is needed.",
   },
   {
     q: "When does investing launch?",
@@ -643,25 +618,6 @@ function MilikiPage() {
                   </h3>
                   <p>{f.desc}</p>
                 </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* ── trusted partners (payments) ── */}
-        <section className="mk-sec mk-partners" id="partners">
-          <div className="mk-wrap">
-            <div data-rv>
-              <Eyebrow>Trusted partners</Eyebrow>
-              <h2 className="mk-h2">Payments you already trust.</h2>
-              <p className="mk-sub">
-                Safaricom, M-Pesa and SmartPay help us facilitate and collect payments inside MILIKI, so upgrading your plan is as
-                simple as approving an STK Push.
-              </p>
-            </div>
-            <ul className="mk-pgrid">
-              {TRUSTED.map((p, i) => (
-                <PartnerCard key={p.name} p={p} i={i} />
               ))}
             </ul>
           </div>
