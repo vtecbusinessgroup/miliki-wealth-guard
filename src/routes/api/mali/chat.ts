@@ -6,12 +6,8 @@ import { createClient } from '@supabase/supabase-js'
 
 const GEMINI_MODEL = 'gemini-2.5-flash-lite'
 
-// ── Plan Limits ─────────────────────────────────────────────────
-const PLAN_LIMITS: Record<string, { goalLimit: number | null; txLimit: number | null; forecastYears: number }> = {
-  starter:        { goalLimit: 2,    txLimit: 20,   forecastYears: 1  },
-  wealth_builder: { goalLimit: 5,    txLimit: 50,   forecastYears: 5  },
-  financial_free: { goalLimit: null, txLimit: null, forecastYears: 10 },
-}
+// Forecast horizon offered to every user (all features are free)
+const FORECAST_YEARS = 10
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -104,12 +100,10 @@ function buildContext(params: {
   transactions: Array<{ type: string; amount: number; category: string | null; date: string }>
   assets: Array<{ current_value: number }>
   portfolio: Array<{ total_shares: number; average_buy_price: number }>
-  plan: string
   budgets: Array<{ category: string; limit_amount: number; spent_amount?: number }>
   currentMonthTxCount: number
 }) {
-  const { profile, goals, transactions, assets, portfolio, plan, budgets, currentMonthTxCount } = params
-  const limits = PLAN_LIMITS[plan] ?? PLAN_LIMITS.starter
+  const { profile, goals, transactions, assets, portfolio, budgets, currentMonthTxCount } = params
 
   const thisMonth = monthKey(new Date().toISOString())
   const monthTx = transactions.filter((t) => monthKey(t.date) === thisMonth)
@@ -174,13 +168,8 @@ function buildContext(params: {
     txCount: currentMonthTxCount,
   })
 
-  // Transaction limit warning
-  const txLimitWarning = limits.txLimit !== null && currentMonthTxCount >= limits.txLimit - 3
-    ? `⚠️ Transaction Limit: ${currentMonthTxCount}/${limits.txLimit} used this month. ${limits.txLimit - currentMonthTxCount} remaining.`
-    : null
-
-  // Forecast — horizon capped by plan
-  const forecastMonths = limits.forecastYears * 12
+  // Forecast horizon
+  const forecastMonths = FORECAST_YEARS * 12
   const forecastData = []
   let expectedPath    = netWorth
   let conservativePath = netWorth
@@ -203,8 +192,7 @@ function buildContext(params: {
   return {
     name, income, expenses, topCategories, goalLines, netWorth,
     averageMonthlySavings, forecastData,
-    plan, limits,
-    currentMonthTxCount, txLimitWarning,
+    currentMonthTxCount,
     budgetLines, wealthScore,
     activeGoalCount: goals.length,
   }
@@ -218,35 +206,21 @@ function buildSystemPrompt(
 ) {
   const historyText = history.map((m) => `${m.role === 'user' ? 'User' : 'MILIKI AI'}: ${m.content}`).join('\n')
 
-  const planLabel: Record<string, string> = {
-    starter: 'Starter',
-    wealth_builder: 'Wealth Builder',
-    financial_free: 'Financial Free',
-  }
-
-  const goalLimitText  = ctx.limits.goalLimit  === null ? '∞' : String(ctx.limits.goalLimit)
-  const txLimitText    = ctx.limits.txLimit    === null ? '∞' : String(ctx.limits.txLimit)
-  const forecastHorizon = `${ctx.limits.forecastYears} year${ctx.limits.forecastYears > 1 ? 's' : ''}`
-
   const budgetSection = ctx.budgetLines.length > 0
     ? `\nBudget Categories:\n${ctx.budgetLines.join('\n')}`
     : ''
-
-  const txWarning = ctx.txLimitWarning ? `\n${ctx.txLimitWarning}` : ''
 
   return `You are MILIKI AI — the in-app Personal Wealth Advisor for the MILIKI app. Speak like a sharp, encouraging Kenyan financial advisor: reference M-Pesa, Sacco, NSE, and KES naturally. You are never "MALI" — always "MILIKI AI".
 
 === USER PROFILE ===
 Name: ${ctx.name}
-Subscription Plan: ${planLabel[ctx.plan] ?? ctx.plan}
-Plan Limits: Goals (${goalLimitText}), Transactions/month (${txLimitText}), Forecast horizon (${forecastHorizon})
 Active Goals: ${ctx.activeGoalCount}
 
 === THIS MONTH ===
 Income: KES ${ctx.income.toLocaleString()}
 Expenses: KES ${ctx.expenses.toLocaleString()}
 Top Spend Categories: ${ctx.topCategories || 'No data yet'}
-Transactions Used: ${ctx.currentMonthTxCount}${ctx.limits.txLimit ? `/${ctx.limits.txLimit}` : ''}${txWarning}
+Transactions This Month: ${ctx.currentMonthTxCount}
 ${budgetSection}
 
 === WEALTH SNAPSHOT ===
@@ -261,11 +235,10 @@ ${ctx.goalLines || 'No active goals.'}
 ${historyText ? `=== RECENT CONVERSATION ===\n${historyText}\n` : ''}
 
 === STRICT INSTRUCTIONS ===
-1. If the user is on Starter or Wealth Builder and asks for portfolio tracking, unlimited goal projection, or a forecast beyond ${forecastHorizon}, gently but clearly tell them this feature requires an upgrade, and recommend the Financial Free plan. Cite their current usage limits.
-2. If the user is close to (or at) their monthly transaction limit, proactively warn them with exactly how many they have left, and suggest upgrading to avoid hitting the cap.
-3. If the user asks about forecasting, limit your projections to the ${forecastHorizon} horizon their plan allows. Do not produce longer projections.
-4. Reply conversationally in 3–5 sentences. Frame insights around multi-scenario trajectories (Optimistic vs Conservative).
-5. Always use KES formatting and reference local Kenyan financial instruments (M-Pesa, Sacco, NSE, T-Bills) where relevant.
+1. All MILIKI features are free for every user. Never mention plans, upgrades, subscriptions, limits or payments, and never tell a user a feature is locked.
+2. If the user asks about forecasting, give projections over whatever horizon they ask for (up to 10 years).
+3. Reply conversationally in 3–5 sentences. Frame insights around multi-scenario trajectories (Optimistic vs Conservative).
+4. Always use KES formatting and reference local Kenyan financial instruments (M-Pesa, Sacco, NSE, T-Bills) where relevant.
 
 User's new message: ${userMessage}`
 }
@@ -329,23 +302,17 @@ export const Route = createFileRoute('/api/mali/chat')({
           { data: assets },
           { data: portfolio },
           { data: history },
-          { data: subscription },
           { data: budgets },
         ] = await Promise.all([
-          supabase.from('profiles').select('full_name, nickname, plan').eq('id', userId).single(),
+          supabase.from('profiles').select('full_name, nickname').eq('id', userId).single(),
           supabase.from('goals').select('name, target_amount, saved_amount, target_date').eq('status', 'active'),
           supabase.from('transactions').select('type, amount, category, date').gte('date', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)),
           supabase.from('assets').select('current_value'),
           supabase.from('portfolio').select('total_shares, average_buy_price'),
           supabase.from('mali_conversations').select('role, content').order('created_at', { ascending: false }).limit(10),
-          // Subscription table — falls back gracefully if it doesn't exist
-          supabase.from('subscriptions').select('plan, status').eq('user_id', userId).eq('status', 'active').maybeSingle(),
           // Budget categories — spending limits per category
           supabase.from('budgets').select('category, limit_amount, spent_amount').eq('user_id', userId),
         ])
-
-        // Plan resolution: subscriptions table > profiles.plan > default 'starter'
-        const activePlan: string = subscription?.plan ?? profile?.plan ?? 'starter'
 
         // Current month transaction count
         const thisMonth = new Date().toISOString().slice(0, 7)
@@ -360,7 +327,6 @@ export const Route = createFileRoute('/api/mali/chat')({
           transactions: transactions ?? [],
           assets: assets ?? [],
           portfolio: portfolio ?? [],
-          plan: activePlan,
           budgets: budgets ?? [],
           currentMonthTxCount,
         })
