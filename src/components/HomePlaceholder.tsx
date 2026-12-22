@@ -35,6 +35,7 @@ import { BottomNav } from "./BottomNav";
 import { notify } from "../lib/notify";
 import {
   useAssets,
+  useDisplayName,
   useGoals,
   useProfile,
   useTransactions,
@@ -818,7 +819,8 @@ export function HomePlaceholder(_props: { title?: string }) {
   const savings      = assets.filter((a) => a.asset_type === "Savings").reduce((s, a) => s + Number(a.current_value), 0);
   const investments  = assets.filter((a) => ["Stocks", "T-Bills", "Sacco"].includes(a.asset_type)).reduce((s, a) => s + Number(a.current_value), 0);
   const goalsMet     = goals.filter((g) => g.status === "completed").length;
-  const firstName    = (profile?.full_name || "Friend").split(" ")[0];
+  const displayName  = useDisplayName();
+  const firstName    = displayName.split(" ")[0];
   const initial      = firstName[0]?.toUpperCase() ?? "M";
   const recentTxs    = transactions.slice(0, 5);
   const streakMonths = useMemo(() => new Set(transactions.map((t) => t.date?.slice(0, 7)).filter(Boolean)).size, [transactions]);
