@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { Target, Calendar, DollarSign, Tag, Repeat, TrendingUp, Shield, Plane, Home, ShoppingBag, BookOpen, Briefcase, Heart, Package, Lock, Crown } from "lucide-react";
+import { Target, Calendar, DollarSign, Tag, Repeat, TrendingUp, Shield, Plane, Home, ShoppingBag, BookOpen, Briefcase, Heart, Package } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
 import { useAddGoal } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
 import { useTheme } from "@/hooks/useTheme";
-import { useSubscription } from "@/hooks/useSubscription";
-import { useNavigate } from "@tanstack/react-router";
 
 const GOAL_CSS = `
   @keyframes gm-fade-up {
@@ -40,15 +38,6 @@ const GOAL_CATS = [
 export function GoalModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const th = useTheme();
   const isDay = th.mode === "day";
-  const sub = useSubscription();
-  const navigate = useNavigate();
-
-  // ── Plan gate: check BEFORE rendering form ─────────────────────
-  // goalLimit: starter=2, wealth_builder=5, trial/financial_free=unlimited
-  const activeGoalCount = sub.activeGoalCount;
-  const goalLimit       = sub.goalLimit; // null = unlimited
-  const isAtLimit       = goalLimit !== null && activeGoalCount >= goalLimit;
-
   const [name, setName]           = useState("");
   const [category, setCategory]   = useState("Savings");
   const [target, setTarget]       = useState("");
@@ -91,13 +80,6 @@ export function GoalModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   const submit = async () => {
     if (!name.trim()) return notify.warning("Enter a goal name");
-    // ── Plan gate — block if at limit ──────────────────────────
-    if (isAtLimit) {
-      notify.warning(`You've reached your ${goalLimit}-goal limit. Upgrade to add more.`);
-      onClose();
-      navigate({ to: "/subscription" });
-      return;
-    }
     const t = Number(target);
     if (!t || t <= 0) return notify.warning("Enter a valid target amount");
     try {
@@ -114,36 +96,6 @@ export function GoalModal({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <BottomSheet open={open} onClose={onClose} title="Create New Goal" isDay={isDay}>
       <style>{GOAL_CSS}</style>
-
-      {/* ── Plan limit gate banner ───────────────────────────── */}
-      {isAtLimit && (
-        <div style={{
-          background: isDay ? "#FFF8E8" : "#1A1300",
-          border: "1.5px solid rgba(212,175,55,0.5)",
-          borderRadius: 14, padding: "14px 16px", marginBottom: 18,
-          display: "flex", alignItems: "flex-start", gap: 12,
-        }}>
-          <div style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(212,175,55,0.15)", border: "1px solid rgba(212,175,55,0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <Lock size={15} color="#D4AF37" />
-          </div>
-          <div style={{ flex: 1 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: isDay ? "#1A1400" : "#FFFFFF", marginBottom: 4 }}>
-              Goal limit reached ({activeGoalCount}/{goalLimit})
-            </p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A2A" : "#A0A0A0", lineHeight: 1.55, marginBottom: 10 }}>
-              {sub.effectivePlan === "starter"
-                ? "Starter plan allows 2 active goals. Upgrade to Wealth Builder (5 goals) or Financial Free (unlimited)."
-                : "Wealth Builder allows 5 active goals. Upgrade to Financial Free for unlimited goals."}
-            </p>
-            <button
-              onClick={() => { onClose(); navigate({ to: "/subscription" }); }}
-              style={{ height: 36, borderRadius: 10, background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", color: "#0A0A0A", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: "0 16px", display: "flex", alignItems: "center", gap: 6 }}
-            >
-              <Crown size={13} color="#0A0A0A" /> Upgrade Plan
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ── Goal name ───────────────────────────────── */}
       <div className="gm-row" style={{ marginBottom:16, animationDelay:"0.04s" }}>
