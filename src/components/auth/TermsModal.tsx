@@ -58,8 +58,8 @@ const TERMS_SECTIONS = [
   },
   {
     number: "7",
-    title: "SUBSCRIPTION PLANS AND PAYMENTS",
-    content: `MILIKI offers the following subscription plans:\n\n• Starter (Free — forever): 20 monthly transactions, 2 active savings goals, Basic Wealth Projector, Financial Health Score (view only), and 1 daily wealth tip.\n\n• Wealth Builder (KES 249/month): Everything in Starter, plus 50 monthly transactions, 5 active goals, Advanced Wealth Projector (5-year horizons), Goal Investing, and WhatsApp reminders.\n\n• Financial Free (KES 499/month): Everything in Wealth Builder, plus Unlimited goals & transactions, MILIKI AI personal wealth advisor, Full Portfolio Tracker, Multi-currency portfolio, Family Account, Priority Support, Quarterly IMA courses, Annual Financial Review, Monthly Health Report, and 10-year Advanced Wealth Projector.\n\nTrial Policy: New users are eligible for a 14-day Premium Trial of the Financial Free plan with full feature access. No credit card is required to start the trial. Upon expiry, the account automatically reverts to the Starter plan, though all user data is preserved.\n\nPaid subscriptions are billed monthly. Plans renew automatically unless cancelled at least 24 hours before the renewal date. Refunds for unused subscription periods are processed within 7 business days upon written request to support@vtecgroup.co.ke.`,
+    title: "FREE ACCESS",
+    content: `MILIKI is currently provided to all users free of charge. Every feature in the App, including MILIKI AI, the Portfolio Tracker, the Wealth Projector, savings goals and M-Pesa Sync, is available to every user without a subscription or payment.\n\nVTEC Business Group may introduce optional paid features in future. If we do, we will give you clear notice in the App before any charge applies, and we will never take a payment from you without your explicit action.`,
   },
   {
     number: "8",
