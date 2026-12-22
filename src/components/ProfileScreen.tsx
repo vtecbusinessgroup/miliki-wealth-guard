@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { supabase } from "@/integrations/supabase/client";
-import { useProfile, useGoals, useTransactions } from "@/hooks/useMilikiData";
+import { useProfile, useGoals, useTransactions, useDisplayName } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { notify } from "@/lib/notify";
 import { EditProfileModal } from "./modals/EditProfileModal";
@@ -147,14 +147,13 @@ function BiometricEnroll() {
 }
 // ─────────────────────────────────────────────────────────────────────────
 
-type SettingKey = "notifications" | "security" | "biometrics" | "status" | "connected" | "education" | "help" | "about" | "vtec-community";
+type SettingKey = "notifications" | "security" | "biometrics" | "connected" | "education" | "help" | "about" | "vtec-community";
 type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
 
 const SETTINGS: SettingItem[] = [
   { icon: Bell,       label: "Notifications",          modal: "notifications"   },
   { icon: Lock,       label: "Security & Privacy",     modal: "security"        },
   { icon: Fingerprint, label: "Biometric Sign-In",     modal: "biometrics"      },
-  { icon: Sparkles,   label: "MILIKI Status",          badge: "MEMBER", modal: "status" },
   { icon: Smartphone, label: "Connected Accounts",     modal: "connected"       },
   { icon: BookOpen,   label: "Financial Education",    badge: "IMA", modal: "education" },
   { icon: Users,      label: "VTEC Community",         modal: "vtec-community"  },
@@ -215,28 +214,6 @@ function useStreak(transactions: any[]) {
     setStreak(count);
   }, [transactions]);
   return streak;
-}
-
-function MilikiStatusCard({ joinDate }: { joinDate: string }) {
-  return (
-    <div style={{ paddingBottom: 32 }}>
-      <div style={{
-        position: "relative", overflow: "hidden",
-        background: "linear-gradient(150deg, #14120A, #0A0A0A)",
-        border: `1px solid ${BRAND_GOLD}66`, borderRadius: 18, padding: "18px 20px",
-      }}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center" style={{ gap: 8 }}>
-            <Sparkles size={14} color={BRAND_GOLD} />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>MILIKI STATUS</span>
-          </div>
-          <span style={{ fontFamily: "Inter", fontSize: 9, color: BRAND_GOLD, letterSpacing: 1 }}>{joinDate}</span>
-        </div>
-        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: BRAND_GOLD, marginTop: 10, letterSpacing: 0.5 }}>MEMBER</p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>Building your wealth foundation.</p>
-      </div>
-    </div>
-  );
 }
 
 // ─── Contextual screen pill — Profile tab ────────────────────────────────────
@@ -326,7 +303,7 @@ export function ProfileScreen() {
   const [editOpen,   setEditOpen]   = useState(false);
   const [openModal,  setOpenModal]  = useState<SettingKey | null>(null);
 
-  const fullName       = profile?.full_name || "Friend";
+  const fullName       = useDisplayName();
   const initial        = fullName[0]?.toUpperCase() ?? "M";
   const joinDate       = formatJoinDate(profile?.created_at);
   const activeGoals    = goals.filter((g) => g.status === "active").length;
@@ -572,21 +549,6 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {streak > 0 && (
-        <div className="px-5" style={{ marginTop: 16 }}>
-          <div style={{ background: "linear-gradient(135deg, #1A0A00, #111111)", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 14, padding: 16, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(249,115,22,0.12)", border: "1px solid rgba(249,115,22,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <Flame size={22} color="#F97316" strokeWidth={1.75} />
-            </div>
-            <div>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>ACTIVE STREAK</p>
-              <p className="font-display" style={{ fontSize: 22, color: "#F97316", fontWeight: 700 }}>{streak} day{streak !== 1 ? "s" : ""}</p>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>Keep recording daily to maintain your streak.</p>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="px-5" style={{ marginTop: 16 }}>
         <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: 20 }}>
           <div className="flex items-center" style={{ gap: 8 }}>
@@ -667,9 +629,6 @@ export function ProfileScreen() {
       <VTECCommunityModal open={openModal === "vtec-community"} onClose={() => setOpenModal(null)} />
       <BottomSheet open={openModal === "biometrics"} onClose={() => setOpenModal(null)} title="Biometric Sign-In">
         <div style={{ paddingBottom: 32 }}><BiometricEnroll /></div>
-      </BottomSheet>
-      <BottomSheet open={openModal === "status"} onClose={() => setOpenModal(null)} title="MILIKI Status">
-        <MilikiStatusCard joinDate={joinDate} />
       </BottomSheet>
       <BottomNav />
     </div>
