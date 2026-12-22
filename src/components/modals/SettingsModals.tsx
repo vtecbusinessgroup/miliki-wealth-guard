@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
 import { useProfile, useUpdateProfile, useAddTransaction, type NotificationPrefs } from "@/hooks/useMilikiData";
-import { useSubscription } from "@/hooks/useSubscription";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { APP_VERSION } from "@/lib/version";
@@ -419,7 +418,6 @@ export function ConnectedAccountsModal({
   onClose: () => void;
 }) {
   const { data: profile } = useProfile();
-  const sub = useSubscription();             // FIX: use effectivePlan, not storedPlan
   const update = useUpdateProfile();
   const addTransaction = useAddTransaction();
   const th = useTheme();
@@ -432,14 +430,11 @@ export function ConnectedAccountsModal({
   const executeMpesaSync = async () => {
     setSyncing(true);
     let importedCount = 0;
-    let limitHit = false;
 
     try {
       if (Capacitor.isNativePlatform()) {
-        // FIX: Use mpesaSyncLimit from effectivePlan so trial users get unlimited.
-        // null = unlimited (trial, financial_free) → read all available SMS.
-        // Clamp to a safe max of 500 even for unlimited plans (native perf).
-        const smsReadLimit = sub.mpesaSyncLimit ?? 500;
+        // Read up to 500 recent M-Pesa messages (native performance cap).
+        const smsReadLimit = 500;
 
         const result = await MessageReader.getMessages({
           filter: { sender: "MPESA", limit: smsReadLimit },
@@ -465,22 +460,6 @@ export function ConnectedAccountsModal({
             } catch (err: unknown) {
               const kind = classifyInsertError(err);
 
-              if (kind === "LIMIT_EXCEEDED") {
-                // FIX: If user is on trial or financial_free, this should never
-                // fire (DB trigger now allows unlimited). But if it does, show
-                // the right message based on effectivePlan.
-                if (sub.effectivePlan === "trial" || sub.effectivePlan === "financial_free") {
-                  console.warn("[M-Pesa Sync] Unexpected limit on unlimited plan — skipping");
-                  continue;
-                }
-                notify.warning(
-                  sub.effectivePlan === "wealth_builder"
-                    ? "You've reached your 200 transaction/month limit. Upgrade to Financial Free for unlimited imports."
-                    : "You've reached your 100 transaction/month limit. Upgrade to Wealth Builder or Financial Free for more imports."
-                );
-                limitHit = true;
-                break;
-              }
 
               if (kind === "DUPLICATE") {
                 continue;
@@ -492,16 +471,14 @@ export function ConnectedAccountsModal({
         }
       }
 
-      if (!limitHit) {
-        await update.mutateAsync({
-          mpesa_sync_enabled: true,
-          mpesa_last_synced_at: new Date().toISOString(),
-        } as any);
-      }
+      await update.mutateAsync({
+        mpesa_sync_enabled: true,
+        mpesa_last_synced_at: new Date().toISOString(),
+      } as any);
 
       if (importedCount > 0) {
         notify.success(`Imported ${importedCount} new M-Pesa transaction${importedCount > 1 ? "s" : ""}!`);
-      } else if (!limitHit) {
+      } else {
         notify.success("M-Pesa Auto-Sync is live and up to date.");
       }
     } catch (e: any) {
@@ -638,22 +615,6 @@ export function EducationModal({ open, onClose }: { open: boolean; onClose: () =
           </button>
         </div>
 
-        <div style={{ height: 1, background: divider, margin: "20px 0" }} />
-
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 12, fontWeight: 700 }}>
-          INCLUDED IN FINANCIAL FREE
-        </p>
-        {[
-          { Icon: GraduationCap, text: "Free IMA course every quarter with your Financial Free plan" },
-          { Icon: Star,          text: "Exclusive wealth-building content for MILIKI Financial Free members" },
-        ].map((r) => (
-          <div key={r.text} className="flex items-start" style={{ gap: 10, padding: "8px 0" }}>
-            <r.Icon size={16} color={BRAND_GOLD} style={{ marginTop: 2 }} />
-            <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 500, lineHeight: 1.5 }}>
-              {r.text}
-            </span>
-          </div>
-        ))}
       </div>
     </BottomSheet>
   );
