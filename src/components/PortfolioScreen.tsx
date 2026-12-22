@@ -1,270 +1,75 @@
-import { Fragment, useState, useEffect } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import {
-  Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
-  Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut,
-  Sun, Moon, Flame, Sparkles,
-  Fingerprint, ShieldCheck, ShieldOff, Users
+  Plus, ArrowUpRight, Clock, Wallet, Building2, Landmark,
+  PieChart, Sparkles, TrendingUp, BarChart2, ShieldCheck,
+  UserPlus, BookOpen, PlusCircle, MinusCircle, ChevronDown,
+  ChevronUp, Target, Banknote, Pencil, Trash2, Check, X,
+  Eye, EyeOff, TrendingDown,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
-import { supabase } from "@/integrations/supabase/client";
-import { useProfile, useGoals, useTransactions, useDisplayName } from "@/hooks/useMilikiData";
+import { useAssets, useAddAsset, type Asset } from "@/hooks/useMilikiData";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
-import { notify } from "@/lib/notify";
-import { EditProfileModal } from "./modals/EditProfileModal";
+import { AssetModal } from "./modals/AssetModal";
 import {
-  NotificationsModal, SecurityModal, ConnectedAccountsModal,
-  EducationModal, HelpModal, AboutModal,
-} from "./modals/SettingsModals";
-import { VTECCommunityModal } from "./modals/VTECCommunityModal";
-import { BottomSheet } from "./modals/BottomSheet";
-import { useTheme, useThemeControls } from "@/hooks/useTheme";
-const BRAND_GOLD = "#D4AF37";
-import { APP_VERSION } from "@/lib/version";
+  PartnerDetailModal, WaitlistModal,
+  PARTNERS, type PartnerInfo,
+} from "./modals/PartnerModals";
+import { notify } from "@/lib/notify";
+import { supabase } from "@/integrations/supabase/client";
+import { useTheme } from "@/hooks/useTheme";
 
-import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
-import { Capacitor } from '@capacitor/core';
-import { Preferences } from '@capacitor/preferences';
+const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-KE");
 
-// ── INLINED BIOMETRIC ENROLLMENT ─────────────────────────────────────────
-const BiometricStore = {
-  async set(key: string, value: string): Promise<void> {
-    if (Capacitor.isNativePlatform()) {
-      await Preferences.set({ key, value });
-    } else {
-      try { localStorage.setItem(key, value); } catch {}
-    }
-  },
-  async get(key: string): Promise<string | null> {
-    if (Capacitor.isNativePlatform()) {
-      const { value } = await Preferences.get({ key });
-      return value;
-    }
-    try { return localStorage.getItem(key); } catch { return null; }
-  },
-  async remove(key: string): Promise<void> {
-    if (Capacitor.isNativePlatform()) {
-      await Preferences.remove({ key });
-    } else {
-      try { localStorage.removeItem(key); } catch {}
-    }
-  },
-};
-
-const PREF_ENROLLED = (uid: string) => `miliki_bio_enrolled_${uid}`;
-const PREF_SESSION  = (uid: string) => `miliki_bio_session_${uid}`;
-
-function BiometricEnroll() {
-  const [loading,  setLoading]  = useState(false);
-  const [enrolled, setEnrolled] = useState(false);
-  const [userId,   setUserId]   = useState<string | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
-      setUserId(data.user.id);
-      const flag = await BiometricStore.get(PREF_ENROLLED(data.user.id));
-      setEnrolled(flag === 'true');
-    })();
-  }, []);
-
-  if (!Capacitor.isNativePlatform()) return null;
-
-  const isDisableMode = enrolled;
-
-  async function handleEnroll() {
-    setLoading(true);
-    try {
-      const check = await BiometricAuth.checkBiometry();
-      if (!check.isAvailable) {
-        notify.warning('No biometric hardware found. Set up a fingerprint in your device Settings first.');
-        return;
-      }
-
-      await BiometricAuth.authenticate({
-        reason:               'Enable biometric sign-in for your MILIKI account',
-        title:                'MILIKI Biometric Enroll',
-        subtitle:             'Confirm your fingerprint or Face ID',
-        confirmationRequired: true,
-      });
-
-      const { data: sData, error: sErr } = await supabase.auth.getSession();
-      if (sErr || !sData.session) {
-        notify.warning('Session not found. Please sign in again and retry.');
-        return;
-      }
-
-      const { access_token, refresh_token } = sData.session;
-      const uid = userId ?? sData.session.user.id;
-
-      await BiometricStore.set(PREF_SESSION(uid), JSON.stringify({ access_token, refresh_token }));
-      await BiometricStore.set(PREF_ENROLLED(uid), 'true');
-      await BiometricStore.set('miliki_bio_last_uid', uid);
-
-      setEnrolled(true);
-      notify.success('Biometric sign-in is now active on this device.');
-    } catch (e: any) {
-      if (e?.code !== 'userCancel' && e?.code !== 'systemCancel') {
-        notify.warning('Could not set up biometric sign-in. Please try again.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleDisable() {
-    if (!userId) return;
-    await BiometricStore.remove(PREF_SESSION(userId));
-    await BiometricStore.remove(PREF_ENROLLED(userId));
-    setEnrolled(false);
-    notify.success('Biometric sign-in has been disabled.');
-  }
-
-  return (
-    <div style={{ background: '#111111', border: '1px solid rgba(212,175,55,0.15)', borderRadius: 16, padding: 20 }}>
-      <div className="flex items-center" style={{ gap: 10, marginBottom: 8 }}>
-        {isDisableMode ? <ShieldOff size={18} color="#E57373" /> : <ShieldCheck size={18} color="#D4AF37" />}
-        <span style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: 700, color: '#FFFFFF' }}>Biometric Sign-In</span>
-      </div>
-      <p style={{ fontFamily: 'Inter', fontSize: 12, color: '#A0A0A0', lineHeight: 1.6, marginBottom: 14 }}>
-        {isDisableMode ? 'This device is enrolled for biometric sign-in. Tap below to disable it.' : 'Enroll your fingerprint or Face ID to unlock your account in 1 tap.'}
-      </p>
-      <button
-        onClick={isDisableMode ? handleDisable : handleEnroll}
-        disabled={loading}
-        style={{
-          width: '100%', height: 44, borderRadius: 12, border: 'none',
-          background: isDisableMode ? 'rgba(239,68,68,0.15)' : 'linear-gradient(135deg, #D4AF37, #A8860C)',
-          color: isDisableMode ? '#EF4444' : '#0A0A0A',
-          fontFamily: 'Inter', fontSize: 13, fontWeight: 700, cursor: 'pointer'
-        }}
-      >
-        {loading ? 'Verifying Hardware…' : isDisableMode ? 'Disable Biometrics' : 'Enroll Biometrics Now'}
-      </button>
-    </div>
-  );
-}
-// ─────────────────────────────────────────────────────────────────────────
-
-type SettingKey = "notifications" | "security" | "biometrics" | "connected" | "education" | "help" | "about" | "vtec-community";
-type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
-
-const SETTINGS: SettingItem[] = [
-  { icon: Bell,       label: "Notifications",          modal: "notifications"   },
-  { icon: Lock,       label: "Security & Privacy",     modal: "security"        },
-  { icon: Fingerprint, label: "Biometric Sign-In",     modal: "biometrics"      },
-  { icon: Smartphone, label: "Connected Accounts",     modal: "connected"       },
-  { icon: BookOpen,   label: "Financial Education",    badge: "IMA", modal: "education" },
-  { icon: Users,      label: "VTEC Community",         modal: "vtec-community"  },
-  { icon: HelpCircle, label: "Help & Support",         modal: "help"            },
-  { icon: Info,       label: "About MILIKI",           modal: "about"           },
-];
-
-const fmt = (n: number) => "KES " + Math.round(n).toLocaleString("en-US");
-
-function formatJoinDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return "2025";
-  try { return new Date(dateStr).toLocaleString("en-US", { month: "long", year: "numeric" }); }
-  catch { return "2025"; }
-}
-
-function ThemeToggleRow() {
-  const { theme, setMode } = useThemeControls();
-  const isDay = theme.mode === "day";
-  return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid #1A1A1A", background: "transparent" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        {isDay ? <Sun size={16} color="#D4AF37" /> : <Moon size={16} color="#D4AF37" />}
-        <div>
-          <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", display: "block" }}>Appearance</span>
-          <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 1, display: "block" }}>{isDay ? "Light theme active" : "Dark theme active"}</span>
-        </div>
-      </div>
-      <div style={{ display: "flex", background: "#1A1A1A", border: "1px solid #2A2A2A", borderRadius: 10, padding: 3, gap: 2 }}>
-        <button onClick={() => setMode("day")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: isDay ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent", cursor: "pointer" }}>
-          <Sun size={12} color={isDay ? "#0A0A0A" : "#555"} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#0A0A0A" : "#555" }}>Light</span>
-        </button>
-        <button onClick={() => setMode("night")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: !isDay ? "linear-gradient(135deg, #2A2A2A, #1A1A1A)" : "transparent", cursor: "pointer" }}>
-          <Moon size={12} color={!isDay ? "#D4AF37" : "#555"} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: !isDay ? "#D4AF37" : "#555" }}>Dark</span>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function useStreak(transactions: any[]) {
-  const [streak, setStreak] = useState(0);
-  useEffect(() => {
-    if (transactions.length === 0) { setStreak(0); return; }
-    const days = [...new Set(transactions.map((t) => t.date?.slice(0, 10)).filter(Boolean))].sort().reverse();
-    if (days.length === 0) { setStreak(0); return; }
-    const today     = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    if (days[0] !== today && days[0] !== yesterday) { setStreak(0); return; }
-    let count = 1;
-    for (let i = 1; i < days.length; i++) {
-      const prev = new Date(days[i - 1]);
-      const curr = new Date(days[i]);
-      if (Math.round((prev.getTime() - curr.getTime()) / 86400000) === 1) count++;
-      else break;
-    }
-    setStreak(count);
-  }, [transactions]);
-  return streak;
-}
-
-// ─── Contextual screen pill — Profile tab ────────────────────────────────────
-// "Miliki Yako" = "Your MILIKI / Your own" — reinforces the brand name + ownership
-const PROFILE_PILL = {
-  label: "MILIKI YAKO", emoji: "👤",
+// ─── Contextual screen pill — Portfolio tab ──────────────────────────────────
+// "Mali Yako Inakua" = "Your wealth is growing" — ownership + growth signal.
+// Uses MILIKI gold to reinforce the investment/wealth-building identity.
+const PORTFOLIO_PILL = {
+  label: "MALI YAKO INAKUA", emoji: "📈",
   accentColor: "#D4AF37",
-  pillBg: "rgba(20,14,0,0.92)", pillBorder: "rgba(212,175,55,0.55)",
+  pillBg: "rgba(20,14,0,0.90)", pillBorder: "rgba(212,175,55,0.55)",
   pillTextColor: "#F4D06F", glowColor: "rgba(212,175,55,0.45)",
 };
 
-const PROFILE_GREETING_CSS = `
-  @keyframes pg-char{from{opacity:0;transform:translateY(6px) scale(0.92);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
-  @keyframes pg-shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
-  @keyframes pg-pulse-glow{0%,100%{opacity:0.5;transform:scaleX(0.85)}50%{opacity:1;transform:scaleX(1)}}
-  @keyframes pg-pill-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
-  @keyframes pg-emoji-bounce{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-4px) rotate(-8deg)}60%{transform:translateY(-2px) rotate(5deg)}}
+const GREETING_CSS = `
+  @keyframes mg-char{from{opacity:0;transform:translateY(6px) scale(0.92);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+  @keyframes mg-shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+  @keyframes mg-pulse-glow{0%,100%{opacity:0.5;transform:scaleX(0.85)}50%{opacity:1;transform:scaleX(1)}}
+  @keyframes mg-pill-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes mg-sub-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes mg-emoji-bounce{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-4px) rotate(-8deg)}60%{transform:translateY(-2px) rotate(5deg)}}
 `;
 
-function ProfileGreeting({ textPrimary, textMuted }: { textPrimary: string; textMuted: string }) {
+function GreetingBlock({ title, subtitle, textPrimary, textMuted }: { title: string; subtitle?: string; textPrimary: string; textMuted: string }) {
   const [charsVisible, setCharsVisible] = useState(false);
-  const pill = PROFILE_PILL;
-  const title = "Profile";
+  const pill = PORTFOLIO_PILL;
   useEffect(() => { const t = setTimeout(() => setCharsVisible(true), 80); return () => clearTimeout(t); }, []);
   const chars = title.split("");
   return (
-    <div className="px-5 pt-2" style={{ flex: 1, minWidth: 0 }}>
-      <style>{PROFILE_GREETING_CSS}</style>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <style>{GREETING_CSS}</style>
 
       {/* ── Title leads — char-by-char ── */}
-      <div aria-label={title} style={{ display: "flex", flexWrap: "wrap", gap: 0, lineHeight: 1, marginBottom: 6 }}>
+      <div aria-label={title} style={{ display: "flex", flexWrap: "wrap" as const, gap: 0, lineHeight: 1, marginBottom: 6 }}>
         {chars.map((ch, i) => (
           <span key={i} style={{
             fontFamily: "'Georgia', 'Times New Roman', serif",
             fontSize: 30, fontWeight: 700, letterSpacing: -0.5,
             color: i === chars.length - 1 ? pill.accentColor : textPrimary,
             opacity: charsVisible ? 1 : 0,
-            animation: charsVisible ? "pg-char 0.42s cubic-bezier(0.22,1,0.36,1) both" : undefined,
-            animationDelay: charsVisible ? `${0.14 + i * 0.055}s` : undefined,
+            animation: charsVisible ? "mg-char 0.42s cubic-bezier(0.22,1,0.36,1) both" : undefined,
+            animationDelay: charsVisible ? `${0.14 + i * 0.046}s` : undefined,
           }}>
             {ch === " " ? "\u00A0" : ch}
           </span>
         ))}
       </div>
 
-      {/* ── Shimmer underline under title ── */}
+      {/* ── Shimmer underline under the title ── */}
       <div style={{
         height: 2, borderRadius: 2,
         background: `linear-gradient(90deg, ${pill.glowColor}, ${pill.accentColor}, ${pill.glowColor})`,
         backgroundSize: "200% auto",
-        animation: "pg-shimmer 2.5s linear infinite, pg-pulse-glow 3s ease-in-out infinite",
+        animation: "mg-shimmer 2.5s linear infinite, mg-pulse-glow 3s ease-in-out infinite",
         marginBottom: 10, maxWidth: 80,
       }} />
 
@@ -273,364 +78,959 @@ function ProfileGreeting({ textPrimary, textMuted }: { textPrimary: string; text
         display: "inline-flex", alignItems: "center", gap: 6,
         background: pill.pillBg, border: `1.5px solid ${pill.pillBorder}`,
         borderRadius: 100, paddingLeft: 12, paddingRight: 8, paddingTop: 4, paddingBottom: 4,
-        marginBottom: 2,
-        animation: "pg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
+        marginBottom: subtitle ? 7 : 0,
+        animation: "mg-pill-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
         animationDelay: "0.3s",
         boxShadow: `0 2px 14px ${pill.glowColor}`,
       }}>
         <span style={{
           fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 800,
-          letterSpacing: 1.8, textTransform: "uppercase",
+          letterSpacing: 1.8, textTransform: "uppercase" as const,
           color: pill.pillTextColor, lineHeight: 1,
         }}>{pill.label}</span>
         <span style={{
           fontSize: 13, display: "inline-block", lineHeight: 1,
-          animation: "pg-emoji-bounce 2.4s ease-in-out 0.6s infinite",
+          animation: "mg-emoji-bounce 2.4s ease-in-out 0.6s infinite",
         }}>{pill.emoji}</span>
       </div>
+
+      {subtitle && (
+        <p style={{
+          fontFamily: "Inter, sans-serif", fontSize: 12, fontWeight: 500,
+          color: textMuted, lineHeight: 1.55,
+          animation: "mg-sub-in 0.5s ease both", animationDelay: "0.6s",
+        }}>{subtitle}</p>
+      )}
     </div>
   );
 }
 // ────────────────────────────────────────────────────────────────────────────
 
-export function ProfileScreen() {
+const ASSET_CONFIG: Record<string, { icon: any; color: string; bg: string; border: string; gradient: string }> = {
+  Savings:   { icon: Wallet,    color: "#22C55E", bg: "rgba(34,197,94,0.08)",   border: "rgba(34,197,94,0.25)",   gradient: "linear-gradient(135deg, #0A1A0A, #111111)" },
+  Stocks:    { icon: TrendingUp,color: "#D4AF37", bg: "rgba(212,175,55,0.08)",  border: "rgba(212,175,55,0.25)",  gradient: "linear-gradient(135deg, #1A1200, #111111)" },
+  Sacco:     { icon: Building2, color: "#3B82F6", bg: "rgba(59,130,246,0.08)",  border: "rgba(59,130,246,0.25)",  gradient: "linear-gradient(135deg, #0A0A1A, #111111)" },
+  "T-Bills": { icon: Landmark,  color: "#F59E0B", bg: "rgba(245,158,11,0.08)",  border: "rgba(245,158,11,0.25)",  gradient: "linear-gradient(135deg, #1A1100, #111111)" },
+  Other:     { icon: Sparkles,  color: "#A884FF", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.25)", gradient: "linear-gradient(135deg, #0F0A1A, #111111)" },
+};
+
+const BUBBLE_COLORS = [
+  "rgba(212,175,55,0.18)", "rgba(34,197,94,0.12)",
+  "rgba(168,132,255,0.12)", "rgba(59,130,246,0.10)", "rgba(245,158,11,0.12)",
+];
+
+function RisingBubbles() {
+  const bubbles = Array.from({ length: 12 }, (_, i) => ({
+    id: i, left: `${8 + (i * 7.5) % 85}%`,
+    size: 6 + (i * 3) % 14,
+    delay: `${(i * 0.4) % 3}s`,
+    duration: `${3 + (i * 0.5) % 3}s`,
+    color: BUBBLE_COLORS[i % BUBBLE_COLORS.length],
+  }));
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 20, pointerEvents: "none" }}>
+      <style>{`
+        @keyframes rise {
+          0%   { transform: translateY(0) scale(1); opacity: 0; }
+          20%  { opacity: 1; }
+          80%  { opacity: 0.6; }
+          100% { transform: translateY(-120px) scale(0.6); opacity: 0; }
+        }
+      `}</style>
+      {bubbles.map((b) => (
+        <div key={b.id} style={{
+          position: "absolute", bottom: -10, left: b.left,
+          width: b.size, height: b.size, borderRadius: "50%",
+          background: b.color,
+          animation: `rise ${b.duration} ${b.delay} ease-in-out infinite`,
+        }} />
+      ))}
+    </div>
+  );
+}
+
+// ── Main screen ───────────────────────────────────────────────
+export function PortfolioScreen() {
   useRequireAuth();
-  const navigate   = useNavigate();
-  const theme      = useTheme();
-  const { data: profile } = useProfile();
-  const { data: goals = [] } = useGoals();
-  const { data: txns  = [] } = useTransactions();
-  const [editOpen,   setEditOpen]   = useState(false);
-  const [openModal,  setOpenModal]  = useState<SettingKey | null>(null);
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+  const [modal, setModal] = useState(false);
+  const [visible, setVisible] = useState(true); // default: SHOW
+  const { data: assets = [] } = useAssets();
 
-  const fullName       = useDisplayName();
-  const initial        = fullName[0]?.toUpperCase() ?? "M";
-  const joinDate       = formatJoinDate(profile?.created_at);
-  const activeGoals    = goals.filter((g) => g.status === "active").length;
-  const totalSaved     = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
-  const income         = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
-  const expense        = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
-  const streak         = useStreak(txns);
+  const total  = assets.reduce((s, a) => s + Number(a.current_value), 0);
+  const mmf    = assets.filter((a) => a.asset_type === "T-Bills").reduce((s, a) => s + Number(a.current_value), 0);
+  const ireit  = assets.filter((a) => a.asset_type === "Sacco").reduce((s, a) => s + Number(a.current_value), 0);
+  const other  = assets.filter((a) => ["Other", "Savings", "Stocks"].includes(a.asset_type)).reduce((s, a) => s + Number(a.current_value), 0);
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    notify.info("Signed out successfully");
-    navigate({ to: "/auth" });
-  };
+  const totalPurchase = assets.reduce((s, a) => s + Number(a.purchase_value ?? a.current_value), 0);
+  const totalGain     = total - totalPurchase;
+  const gainPct       = totalPurchase > 0 ? (totalGain / totalPurchase) * 100 : 0;
+  const isPositive    = gainPct >= 0;
+
+  const mmfCount   = assets.filter((a) => a.asset_type === "T-Bills").length;
+  const ireitCount = assets.filter((a) => a.asset_type === "Sacco").length;
+
+  const cardSurface = isDay ? "#FFFFFF" : "#111111";
+  const cardBorder  = isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)";
+
+  const blurVal = (strong?: boolean): React.CSSProperties =>
+    visible ? {} : {
+      filter: `blur(${strong ? 10 : 6}px)`,
+      userSelect: "none",
+      pointerEvents: "none",
+      transition: "filter 0.3s ease",
+    };
 
   return (
     <div
       className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in"
       style={{ paddingTop: 20, background: theme.pageBg, transition: "background 0.3s ease" }}
     >
-      <ProfileGreeting textPrimary={theme.textPrimary} textMuted={theme.textMuted} />
+      {/* ── Header ─────────────────────────────────────── */}
+      <div className="flex items-start justify-between px-5 pt-2">
+        <GreetingBlock
+          title="My Portfolio"
+          subtitle="Track everything you own."
+          textPrimary={theme.textPrimary}
+          textMuted={theme.textMuted}
+        />
+        <button
+          onClick={() => setModal(true)}
+          style={{
+            width: 40, height: 40, borderRadius: 999,
+            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            border: "none", marginTop: 8, cursor: "pointer",
+          }}
+        >
+          <Plus size={20} color="#0A0A0A" strokeWidth={2.5} />
+        </button>
+      </div>
 
-      <style>{`
-        @keyframes card-shimmer {
-          0%   { transform: translateX(-120%) skewX(-15deg); }
-          100% { transform: translateX(220%)  skewX(-15deg); }
-        }
-        @keyframes avatar-ring-pulse {
-          0%, 100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 3px rgba(212,175,55,0.12); }
-          50%       { box-shadow: 0 0 0 4px rgba(212,175,55,0.18), 0 0 0 8px rgba(212,175,55,0.05); }
-        }
-        @keyframes id-glow {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); }
-          50%       { box-shadow: 0 0 10px 1px rgba(212,175,55,0.15); }
-        }
-        @keyframes fade-up {
-          from { opacity: 0; transform: translateY(8px); }
-          to   { opacity: 1; transform: translateY(0);   }
-        }
-        .profile-stat-col:hover .profile-stat-value {
-          color: #D4AF37 !important;
-          transition: color 0.2s ease;
-        }
-        .edit-profile-btn:active {
-          transform: scale(0.98) !important;
-          background: rgba(212,175,55,0.05) !important;
-        }
-        .id-copy-btn:active {
-          opacity: 0.7;
-        }
-      `}</style>
-
-      <div className="px-5" style={{ marginTop: 14 }}>
+      {/* ── TOTAL PORTFOLIO VALUE CARD ──────────────────── */}
+      <div className="mx-5 mt-5">
         <div style={{
-          position: "relative", overflow: "hidden",
-          background: "linear-gradient(160deg, #1C1900 0%, #111108 45%, #0A0A0A 100%)",
+          background: "linear-gradient(145deg, #1C1A00 0%, #1A1200 40%, #0D0C00 100%)",
           border: "1px solid rgba(212,175,55,0.35)",
-          borderRadius: 22,
-          boxShadow: "0 6px 32px rgba(212,175,55,0.10), 0 2px 8px rgba(0,0,0,0.6)",
-          animation: "fade-up 0.5s ease both",
+          borderRadius: 20, padding: "18px 20px",
+          position: "relative", overflow: "hidden",
+          boxShadow: "0 6px 32px rgba(212,175,55,0.10), inset 0 1px 0 rgba(212,175,55,0.12)",
         }}>
-          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 0 }}>
-            <div style={{
-              position: "absolute", top: 0, bottom: 0, width: "30%",
-              background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.07), transparent)",
-              animation: "card-shimmer 4s ease-in-out infinite",
-            }} />
-          </div>
-
+          <RisingBubbles />
           <div style={{
-            position: "absolute", top: 0, left: "20%", right: "20%", height: 1,
-            background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.55), transparent)",
+            position: "absolute", top: 0, left: 0, right: 0, height: 1,
+            background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.7), transparent)",
           }} />
 
-          <div style={{ position: "relative", zIndex: 1, padding: "16px 18px 16px" }}>
-            <p style={{
-              fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.55)",
-              letterSpacing: 2, fontWeight: 600, textAlign: "center", marginBottom: 10,
-            }}>
-              YOUR ACCOUNT
-            </p>
+          <div style={{ position: "relative", zIndex: 1 }}>
 
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-              <button
-                onClick={() => setEditOpen(true)}
-                style={{ position: "relative", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", marginBottom: 10 }}
-              >
-                <div style={{ width: 70, height: 70, borderRadius: "50%", animation: "avatar-ring-pulse 3s ease-in-out infinite" }}>
-                  <div className="flex items-center justify-center font-display text-white" style={{
-                    width: 70, height: 70, borderRadius: "50%",
-                    background: profile?.avatar_url
-                      ? `url(${profile.avatar_url}) center/cover`
-                      : `linear-gradient(145deg, #D4AF37 0%, #A8860C 60%, #6B5200 100%)`,
-                    fontSize: 22, fontWeight: 700,
-                    border: "2px solid rgba(212,175,55,0.45)",
-                  }}>
-                    {!profile?.avatar_url && initial}
-                  </div>
-                </div>
-                <div className="flex items-center justify-center" style={{
-                  position: "absolute", bottom: 1, right: 1,
-                  width: 20, height: 20, borderRadius: "50%",
-                  background: "linear-gradient(135deg, #D4AF37, #A8860C)",
-                  border: "2px solid #0A0A0A",
-                }}>
-                  <Camera size={8} color="#000" />
-                </div>
-              </button>
-
-              <h2 className="font-display" style={{ fontSize: 19, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.2, margin: 0 }}>
-                {fullName}
-              </h2>
-
-              <span style={{
-                display: "inline-flex", alignItems: "center", gap: 5, marginTop: 6,
-                background: "rgba(212,175,55,0.1)",
-                border: `1px solid ${BRAND_GOLD}50`,
-                borderRadius: 999, padding: "3px 11px",
-                fontFamily: "Inter", fontSize: 9, fontWeight: 700,
-                color: BRAND_GOLD, letterSpacing: 1.2,
-              }}>
-                <Sparkles size={8} color={BRAND_GOLD} />
-                MILIKI MEMBER
-              </span>
-
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 4, letterSpacing: 0.2 }}>
-                Member since {joinDate}
+            {/* Row 1 — label + toggle */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(212,175,55,0.55)", letterSpacing: 3 }}>
+                TOTAL PORTFOLIO VALUE
               </p>
+              <button
+                onClick={() => setVisible((v) => !v)}
+                style={{
+                  background: "rgba(212,175,55,0.08)",
+                  border: "1px solid rgba(212,175,55,0.18)",
+                  borderRadius: 20, padding: "3px 9px",
+                  display: "flex", alignItems: "center", gap: 4,
+                  cursor: "pointer",
+                }}
+              >
+                {visible
+  ? <Eye size={10} color="#D4AF37" />
+  : <EyeOff size={10} color="#D4AF37" />}
+                <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 600, letterSpacing: 0.5 }}>
+                  {visible ? "HIDE" : "SHOW"}
+                </span>
+              </button>
             </div>
 
-            {profile?.miliki_id && (
-              <button
-                className="id-copy-btn"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(profile.miliki_id!);
-                    notify.success("MILIKI ID copied to clipboard");
-                  } catch {
-                    notify.error("Could not copy — try manually");
-                  }
-                }}
-                style={{
-                  display: "block", width: "100%", textAlign: "left",
-                  marginTop: 12,
-                  background: "rgba(212,175,55,0.05)",
-                  border: "1px solid rgba(212,175,55,0.22)",
-                  borderRadius: 12,
-                  padding: "8px 14px",
-                  animation: "id-glow 4s ease-in-out infinite",
-                  cursor: "pointer",
-                  transition: "opacity 0.15s ease",
-                }}
+            {/* Row 2 — value + gain chip inline */}
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 8 }}>
+              <p
+                className="font-display"
+                style={{ fontSize: 32, color: "#D4AF37", fontWeight: 700, lineHeight: 1, ...blurVal(true) }}
               >
-                <p style={{
-                  fontFamily: "Inter", fontSize: 8, color: "rgba(212,175,55,0.55)",
-                  letterSpacing: 2.5, fontWeight: 700, marginBottom: 4,
-                }}>
-                  ACCOUNT ID
-                </p>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <p style={{
-                    fontFamily: "'Courier New', monospace",
-                    fontSize: 14, fontWeight: 700, letterSpacing: 3.8,
-                    color: "#FFFFFF",
-                    userSelect: "all", WebkitUserSelect: "all",
-                    margin: 0,
-                  }}>
-                    {profile.miliki_id}
-                  </p>
-                  <div style={{
-                    width: 26, height: 26, borderRadius: 7, flexShrink: 0,
-                    background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.25)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                  }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(212,175,55,0.8)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                    </svg>
-                  </div>
-                </div>
-              </button>
-            )}
+                {fmt(total)}
+              </p>
+              <div style={{
+                display: "flex", alignItems: "center", gap: 4,
+                background: isPositive ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)",
+                border: `1px solid ${isPositive ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}`,
+                borderRadius: 999, padding: "3px 9px",
+                ...blurVal(),
+              }}>
+                {isPositive
+                  ? <ArrowUpRight size={10} color="#22C55E" />
+                  : <TrendingDown size={10} color="#EF4444" />}
+                <span style={{ fontFamily: "Inter", fontSize: 10, color: isPositive ? "#22C55E" : "#EF4444", fontWeight: 600 }}>
+                  {isPositive ? "+" : ""}{gainPct.toFixed(1)}%
+                </span>
+              </div>
+            </div>
 
-            <div style={{
-              display: "flex", alignItems: "stretch",
-              marginTop: 10,
-              background: "rgba(255,255,255,0.03)",
-              border: "1px solid rgba(255,255,255,0.07)",
-              borderRadius: 11, overflow: "hidden",
-            }}>
+            {/* Row 3 — timestamp */}
+            <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 12 }}>
+              <Clock size={10} color="#555555" />
+              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#555555" }}>Updated just now</span>
+            </div>
+
+            {/* Divider */}
+            <div style={{ height: 1, background: "rgba(212,175,55,0.1)", marginBottom: 12 }} />
+
+            {/* Row 4 — three mini cards */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: total > 0 ? 10 : 0 }}>
               {[
-                { label: "GOALS",  value: String(activeGoals),               sub: "active",     icon: null,                        color: "#FFFFFF" },
-                { label: "STREAK", value: streak > 0 ? `${streak}d` : "—",  sub: "day streak", icon: streak > 0 ? "flame" : null, color: streak > 0 ? "#F97316" : "#FFFFFF" },
-                { label: "STATUS", value: "Member",                        sub: "active",     icon: null,                        color: "#FFFFFF" },
-              ].map((p, i, arr) => (
-                <Fragment key={p.label}>
-                  <div className="profile-stat-col" style={{ flex: 1, padding: "6px 6px", textAlign: "center" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 7.5, color: "rgba(255,255,255,0.3)", letterSpacing: 2, fontWeight: 600, marginBottom: 4 }}>
-                      {p.label}
-                    </p>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
-                      {p.icon === "flame" && <Flame size={11} color="#F97316" />}
-                      <p className="profile-stat-value" style={{
-                        fontSize: p.label === "RANK" ? 11 : 14,
-                        fontWeight: 700, color: p.color,
-                        margin: 0, lineHeight: 1,
-                        fontFamily: "Inter",
-                        transition: "color 0.2s ease",
-                      }}>
-                        {p.value}
-                      </p>
-                    </div>
-                    <p style={{ fontFamily: "Inter", fontSize: 7.5, color: "rgba(255,255,255,0.22)", marginTop: 3, letterSpacing: 0.4 }}>
-                      {p.sub}
-                    </p>
-                  </div>
-                  {i < arr.length - 1 && (
-                    <div style={{ width: 1, background: "rgba(255,255,255,0.07)", margin: "6px 0" }} />
-                  )}
-                </Fragment>
+                {
+                  label: "MMFs",
+                  value: fmt(mmf),
+                  color: "#22C55E",
+                  hint: mmfCount > 0 ? `${mmfCount} holding${mmfCount > 1 ? "s" : ""}` : "Etica · Old Mutual",
+                },
+                {
+                  label: "I-REITs",
+                  value: fmt(ireit),
+                  color: "#A884FF",
+                  hint: ireitCount > 0 ? `${ireitCount} holding${ireitCount > 1 ? "s" : ""}` : "Vuka by Acorn",
+                },
+                {
+                  label: "OTHER",
+                  value: fmt(other),
+                  color: "#D4AF37",
+                  hint: "Manual assets",
+                },
+              ].map((p) => (
+                <div key={p.label} style={{
+                  background: "rgba(255,255,255,0.03)",
+                  borderRadius: 10, padding: "8px 6px",
+                  border: "1px solid rgba(255,255,255,0.05)",
+                  textAlign: "center",
+                }}>
+                  <p style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.3)", letterSpacing: 1.5 }}>
+                    {p.label}
+                  </p>
+                  <p style={{ fontFamily: "Inter", fontSize: 12, color: p.color, fontWeight: 700, marginTop: 3, ...blurVal(true) }}>
+                    {p.value}
+                  </p>
+                  <p style={{ fontFamily: "Inter", fontSize: 8, color: "rgba(255,255,255,0.18)", marginTop: 2, lineHeight: 1.3 }}>
+                    {p.hint}
+                  </p>
+                </div>
               ))}
             </div>
 
-            <button
-              className="edit-profile-btn"
-              onClick={() => setEditOpen(true)}
-              style={{
-                marginTop: 8, width: "100%", height: 36,
-                borderRadius: 10,
-                background: "linear-gradient(135deg, rgba(212,175,55,0.12), rgba(212,175,55,0.06))",
-                border: "1px solid rgba(212,175,55,0.38)",
-                boxShadow: "0 0 15px rgba(212,175,55,0.05)",
-                color: BRAND_GOLD,
-                fontFamily: "Inter", fontSize: 12, fontWeight: 700,
-                letterSpacing: 0.5, cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                transition: "transform 0.15s ease, background 0.15s ease",
-              }}
-            >
-              <Camera size={12} color={BRAND_GOLD} />
-              Edit Profile
-            </button>
+            {/* Row 5 — allocation bar + legend (only when assets exist) */}
+            {total > 0 && (
+              <div>
+                <div style={{
+                  height: 4, background: "rgba(255,255,255,0.05)",
+                  borderRadius: 99, overflow: "hidden", display: "flex",
+                }}>
+                  {mmf > 0 && (
+                    <div style={{ width: `${(mmf / total) * 100}%`, height: "100%", background: "#22C55E", opacity: 0.8 }} />
+                  )}
+                  {ireit > 0 && (
+                    <div style={{ width: `${(ireit / total) * 100}%`, height: "100%", background: "#A884FF", opacity: 0.8 }} />
+                  )}
+                  {other > 0 && (
+                    <div style={{ width: `${(other / total) * 100}%`, height: "100%", background: "#D4AF37", opacity: 0.8 }} />
+                  )}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 5 }}>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    {[
+                      { color: "#22C55E", label: "MMFs",    pct: total > 0 ? Math.round((mmf / total) * 100) : 0 },
+                      { color: "#A884FF", label: "I-REITs", pct: total > 0 ? Math.round((ireit / total) * 100) : 0 },
+                      { color: "#D4AF37", label: "Other",   pct: total > 0 ? Math.round((other / total) * 100) : 0 },
+                    ].filter((l) => l.pct > 0).map((l) => (
+                      <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                        <div style={{ width: 5, height: 5, borderRadius: "50%", background: l.color }} />
+                        <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.3)" }}>
+                          {l.label} {l.pct}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(255,255,255,0.25)" }}>
+                    {assets.length} asset{assets.length !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: 20 }}>
-          <div className="flex items-center" style={{ gap: 8 }}>
-            <BarChart2 size={16} color="#D4AF37" />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>FINANCIAL SNAPSHOT</span>
+      {/* ── Assets section ──────────────────────────────── */}
+      {assets.length === 0 ? (
+        <div className="px-5 mt-5">
+          <div style={{
+            background: cardSurface,
+            border: `1px dashed ${cardBorder}`,
+            borderRadius: 16, padding: 28,
+            display: "flex", flexDirection: "column",
+            alignItems: "center", textAlign: "center",
+          }}>
+            <PieChart size={36} color="#D4AF37" opacity={0.3} strokeWidth={1.5} />
+            <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, marginTop: 10 }}>
+              No assets tracked yet.
+            </p>
+            <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 5, maxWidth: 240, lineHeight: 1.6 }}>
+              Add your savings, MMF holdings, or T-Bills to see your allocation.
+            </p>
+            <button
+              onClick={() => setModal(true)}
+              style={{
+                marginTop: 14,
+                background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700,
+                fontSize: 13, borderRadius: 12, padding: "10px 24px",
+                border: "none", cursor: "pointer",
+              }}
+            >
+              Add Your First Asset
+            </button>
           </div>
-          {[
-            { Icon: TrendingUp,   color: "#22C55E", label: "Total Income Logged",   value: fmt(income)   },
-            { Icon: TrendingDown, color: "#EF4444", label: "Total Expenses Logged", value: fmt(expense)  },
-            { Icon: Target,       color: "#D4AF37", label: "Active Goals",          value: String(activeGoals) },
-            { Icon: PiggyBank,    color: "#D4AF37", label: "Total Saved",           value: fmt(totalSaved) },
-          ].map((r, i, arr) => (
-            <div key={r.label} className="flex items-center justify-between" style={{ padding: "12px 0", borderBottom: i < arr.length - 1 ? "1px solid #1A1A1A" : "none" }}>
-              <div className="flex items-center" style={{ gap: 10 }}>
-                <r.Icon size={16} color={r.color} />
-                <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>{r.label}</span>
+        </div>
+      ) : (
+        <div className="px-5 mt-5">
+          <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 10 }}>
+            YOUR ASSETS
+          </p>
+          <div className="flex flex-col gap-3">
+            {assets.map((a) => <AssetCard key={a.id} asset={a} theme={theme} />)}
+          </div>
+        </div>
+      )}
+
+      <PartnersSection theme={theme} />
+      <AssetModal open={modal} onClose={() => setModal(false)} />
+      <BottomNav />
+    </div>
+  );
+}
+
+// ── Asset Card ───────────────────────────────────────────────
+function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof useTheme> }) {
+  const isDay = theme.mode === "day";
+  const config = ASSET_CONFIG[asset.asset_type] ?? ASSET_CONFIG.Other;
+  const Icon = config.icon;
+  const [expanded, setExpanded]   = useState(false);
+  const [action, setAction]       = useState<"add" | "withdraw" | null>(null);
+  const [amount, setAmount]       = useState("");
+  const [saving, setSaving]       = useState(false);
+  const [editMode, setEditMode]   = useState<"rename" | "delete" | null>(null);
+  const [newName, setNewName]     = useState(asset.name);
+  const [editSaving, setEditSaving] = useState(false);
+
+  useEffect(() => { setNewName(asset.name); }, [asset.name]);
+
+  const handleAction = async () => {
+    const val = parseFloat(amount);
+    if (!val || val <= 0) return notify.warning("Enter a valid amount");
+    const current  = Number(asset.current_value);
+    const newValue = action === "add" ? current + val : Math.max(0, current - val);
+    if (action === "withdraw" && val > current) return notify.warning("Withdrawal exceeds current value");
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("assets").update({ current_value: newValue }).eq("id", asset.id);
+      if (error) throw error;
+      notify.success(action === "add" ? "Funds added successfully" : "Withdrawal recorded");
+      setAction(null); setAmount(""); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not update asset"); }
+    finally { setSaving(false); }
+  };
+
+  const handleRename = async () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return notify.warning("Name cannot be empty");
+    if (trimmed === asset.name) { setEditMode(null); return; }
+    setEditSaving(true);
+    try {
+      const { error } = await supabase.from("assets").update({ name: trimmed }).eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset renamed"); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not rename asset"); }
+    finally { setEditSaving(false); }
+  };
+
+  const handleDelete = async () => {
+    setEditSaving(true);
+    try {
+      const { error } = await supabase.from("assets").delete().eq("id", asset.id);
+      if (error) throw error;
+      notify.success("Asset deleted"); window.location.reload();
+    } catch (e: any) { notify.warning(e.message ?? "Could not delete asset"); }
+    finally { setEditSaving(false); }
+  };
+
+  const partnerLink =
+    asset.asset_type === "T-Bills" ? "MMF partners below (Etica Capital or Old Mutual)" :
+    asset.asset_type === "Sacco"   ? "I-REIT partner below (Vuka by Acorn)" : null;
+
+  const divider  = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.05)";
+  const inputBg  = isDay ? "#FFFFFF" : "#1A1A1A";
+
+  return (
+    <div style={{
+      background: config.gradient,
+      border: `1px solid ${config.border}`,
+      borderRadius: 18, overflow: "hidden",
+      transition: "all 0.3s ease",
+    }}>
+      <div style={{ padding: 18 }}>
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <div style={{
+              width: 40, height: 40, borderRadius: "50%",
+              background: config.bg, border: `1px solid ${config.border}`,
+              display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+            }}>
+              <Icon size={18} color={config.color} strokeWidth={1.75} />
+            </div>
+            <div>
+              <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>
+                {asset.name}
+              </p>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 1, marginTop: 2 }}>
+                {asset.asset_type.toUpperCase()} · Manual
+              </p>
+            </div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <p className="font-display" style={{ fontSize: 18, color: config.color, fontWeight: 700 }}>
+              {fmt(Number(asset.current_value))}
+            </p>
+            <button
+              onClick={() => { setExpanded(!expanded); setAction(null); setEditMode(null); setNewName(asset.name); }}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 0", display: "flex", alignItems: "center", gap: 3, marginLeft: "auto" }}
+            >
+              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>
+                {expanded ? "Less" : "Manage"}
+              </span>
+              {expanded ? <ChevronUp size={12} color="#A0A0A0" /> : <ChevronDown size={12} color="#A0A0A0" />}
+            </button>
+          </div>
+        </div>
+
+        {asset.notes && (
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 10 }}>
+            {asset.notes}
+          </p>
+        )}
+
+        {asset.purchase_value && Number(asset.purchase_value) > 0 && (
+          <div style={{
+            marginTop: 10, background: "rgba(255,255,255,0.03)",
+            borderRadius: 8, padding: "8px 12px",
+            display: "flex", justifyContent: "space-between",
+          }}>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>Purchase value</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#FFFFFF", fontWeight: 600 }}>
+              {fmt(Number(asset.purchase_value))}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {expanded && (
+        <div>
+          <div style={{ height: 1, background: divider }} />
+
+          {/* Action buttons */}
+          <div style={{ display: "flex" }}>
+            <button
+              onClick={() => { setAction(action === "add" ? null : "add"); setAmount(""); setEditMode(null); }}
+              style={{
+                flex: 1, padding: "12px 0",
+                background: action === "add" ? config.bg : "transparent",
+                border: "none", borderRight: `1px solid ${divider}`,
+                color: config.color,
+                fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <PlusCircle size={14} /> Add Funds
+            </button>
+            <button
+              onClick={() => { setAction(action === "withdraw" ? null : "withdraw"); setAmount(""); setEditMode(null); }}
+              style={{
+                flex: 1, padding: "12px 0",
+                background: action === "withdraw" ? "rgba(239,68,68,0.08)" : "transparent",
+                border: "none", borderRight: `1px solid ${divider}`,
+                color: action === "withdraw" ? "#EF4444" : "#A0A0A0",
+                fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <MinusCircle size={14} /> Withdraw
+            </button>
+            <button
+              onClick={() => { setAction(null); setAmount(""); setEditMode(editMode ? null : "rename"); setNewName(asset.name); }}
+              style={{
+                flex: 1, padding: "12px 0",
+                background: editMode ? "rgba(212,175,55,0.08)" : "transparent",
+                border: "none",
+                color: editMode ? "#D4AF37" : "#A0A0A0",
+                fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}
+            >
+              <Pencil size={14} /> Edit
+            </button>
+          </div>
+
+          {partnerLink && !editMode && (
+            <div style={{ padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderTop: `1px solid ${divider}` }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", lineHeight: 1.5 }}>
+                To invest in this asset type, explore our{" "}
+                <span style={{ color: config.color }}>{partnerLink}</span>.
+              </p>
+            </div>
+          )}
+
+          {action && (
+            <div style={{
+              padding: "14px 16px",
+              background: action === "add" ? config.bg : "rgba(239,68,68,0.04)",
+              borderTop: `1px solid ${divider}`,
+            }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>
+                {action === "add"
+                  ? "How much are you adding to this asset?"
+                  : "How much are you withdrawing from this asset?"}
+              </p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ position: "relative", flex: 1 }}>
+                  <span style={{
+                    position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                    fontFamily: "Inter", fontSize: 11,
+                    color: action === "add" ? config.color : "#EF4444", fontWeight: 600,
+                  }}>KES</span>
+                  <input
+                    type="number" value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0" autoFocus
+                    style={{
+                      width: "100%", background: inputBg,
+                      border: `1px solid ${action === "add" ? config.border : "rgba(239,68,68,0.3)"}`,
+                      borderRadius: 10, padding: "10px 12px 10px 42px",
+                      fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                      outline: "none", boxSizing: "border-box",
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={handleAction} disabled={saving}
+                  style={{
+                    background: action === "add"
+                      ? `linear-gradient(135deg, ${config.color}, ${config.color}99)`
+                      : "linear-gradient(135deg, #EF4444, #DC2626)",
+                    border: "none", borderRadius: 10, padding: "10px 18px",
+                    fontFamily: "Inter", fontSize: 13, fontWeight: 700,
+                    color: "#0A0A0A", cursor: saving ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {saving ? "..." : action === "add" ? "Add" : "Withdraw"}
+                </button>
               </div>
-              <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>{r.value}</span>
+            </div>
+          )}
+
+          {editMode && (
+            <div style={{ borderTop: "1px solid rgba(212,175,55,0.12)", background: "rgba(212,175,55,0.04)" }}>
+              {/* Rename */}
+              <div style={{ padding: "14px 16px", borderBottom: `1px solid ${divider}` }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>
+                  RENAME ASSET
+                </p>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text" value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    autoFocus maxLength={50}
+                    style={{
+                      flex: 1, background: inputBg,
+                      border: "1px solid rgba(212,175,55,0.3)",
+                      borderRadius: 10, padding: "10px 12px",
+                      fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", outline: "none",
+                    }}
+                  />
+                  <button
+                    onClick={handleRename} disabled={editSaving}
+                    style={{
+                      background: "linear-gradient(135deg, #D4AF37, #A8860C)",
+                      border: "none", borderRadius: 10,
+                      width: 42, height: 42, flexShrink: 0,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      cursor: editSaving ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    {editSaving
+                      ? <span style={{ fontFamily: "Inter", fontSize: 11, color: "#0A0A0A", fontWeight: 700 }}>...</span>
+                      : <Check size={16} color="#0A0A0A" strokeWidth={2.5} />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Delete */}
+              <div style={{ padding: "14px 16px" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(239,68,68,0.6)", letterSpacing: 1.5, marginBottom: 10 }}>
+                  DELETE ASSET
+                </p>
+                {editMode !== "delete" ? (
+                  <button
+                    onClick={() => setEditMode("delete")}
+                    style={{
+                      width: "100%", height: 42, borderRadius: 10,
+                      background: "transparent", border: "1px solid rgba(239,68,68,0.3)",
+                      color: "#EF4444", fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                      cursor: "pointer",
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                    }}
+                  >
+                    <Trash2 size={14} /> Delete This Asset
+                  </button>
+                ) : (
+                  <div>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginBottom: 10, lineHeight: 1.5 }}>
+                      This will permanently delete{" "}
+                      <span style={{ color: "#FFFFFF", fontWeight: 600 }}>{asset.name}</span>.
+                      This cannot be undone.
+                    </p>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        onClick={() => setEditMode("rename")}
+                        style={{
+                          flex: 1, height: 42, borderRadius: 10,
+                          background: "transparent", border: "1px solid rgba(255,255,255,0.1)",
+                          color: "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <X size={14} /> Cancel
+                      </button>
+                      <button
+                        onClick={handleDelete} disabled={editSaving}
+                        style={{
+                          flex: 1, height: 42, borderRadius: 10,
+                          background: "linear-gradient(135deg, #EF4444, #DC2626)",
+                          border: "none", color: "#FFFFFF",
+                          fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+                          cursor: editSaving ? "not-allowed" : "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}
+                      >
+                        <Trash2 size={14} /> {editSaving ? "Deleting..." : "Yes, Delete"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Partners Section ─────────────────────────────────────────
+function CategoryPill({ Icon, label, color, bg, border }: {
+  Icon: any; label: string; color: string; bg: string; border: string;
+}) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", gap: 6,
+      background: bg, border: `1px solid ${border}`,
+      borderRadius: 999, padding: "6px 14px",
+      alignSelf: "flex-start", marginBottom: 16,
+    }}>
+      <Icon size={14} color={color} />
+      <span style={{ fontFamily: "Inter", fontSize: 10, color, letterSpacing: 2, fontWeight: 600 }}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function ComingSoonBadge() {
+  return (
+    <span style={{
+      background: "rgba(212,175,55,0.1)",
+      border: "1px solid rgba(212,175,55,0.3)",
+      color: "#D4AF37", fontFamily: "Inter", fontSize: 9,
+      fontWeight: 700, letterSpacing: 1, borderRadius: 999, padding: "3px 10px",
+    }}>
+      COMING SOON
+    </span>
+  );
+}
+
+function PartnerActionButton({
+  icon: Icon, label, showBadge, variant = "gold", onClick,
+}: {
+  icon: any; label: string; showBadge?: boolean;
+  variant?: "gold" | "white"; onClick: () => void;
+}) {
+  const isGold = variant === "gold";
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        width: "100%", height: 42, borderRadius: 10,
+        background: "transparent",
+        border: isGold ? "1px solid rgba(212,175,55,0.4)" : "1px solid rgba(255,255,255,0.1)",
+        color: isGold ? "#D4AF37" : "#FFFFFF",
+        fontFamily: "Inter", fontSize: 12, fontWeight: 700,
+        cursor: "pointer", marginBottom: 8,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        gap: 8, position: "relative", padding: "0 14px",
+      }}
+    >
+      <Icon size={14} color={isGold ? "#D4AF37" : "#FFFFFF"} />
+      <span style={{ flex: 1, textAlign: "center" }}>{label}</span>
+      {showBadge && (
+        <span style={{
+          position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)",
+          background: "transparent", border: "1px solid rgba(212,175,55,0.3)",
+          color: "#D4AF37", fontFamily: "Inter", fontSize: 9,
+          fontWeight: 700, borderRadius: 999, padding: "2px 8px", letterSpacing: 0.5,
+        }}>
+          COMING SOON
+        </span>
+      )}
+    </button>
+  );
+}
+
+function PartnerCard({
+  bg, border, divider, avatarBg, avatarText, avatarColor, logoSrc,
+  name, subtitle, stats, description, extra,
+  partnerKey, onOpenDetail, onOpenWaitlist, theme,
+}: any) {
+  return (
+    <div style={{ background: bg, border, borderRadius: 16, padding: 20, marginBottom: 12 }}>
+      <div className="flex items-start justify-between">
+        <div className="flex items-center" style={{ gap: 12 }}>
+          <div style={{
+            width: 44, height: 44, borderRadius: "50%",
+            background: avatarBg, color: avatarColor,
+            fontFamily: "Inter", fontWeight: 700,
+            fontSize: avatarText.length > 2 ? 11 : 15,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            overflow: "hidden", flexShrink: 0,
+          }}>
+            {logoSrc
+              ? <img src={logoSrc} alt={`${name} logo`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              : avatarText}
+          </div>
+          <div>
+            <p style={{ fontFamily: "Inter", fontSize: 15, color: "#FFFFFF", fontWeight: 700 }}>{name}</p>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>{subtitle}</p>
+          </div>
+        </div>
+        <ComingSoonBadge />
+      </div>
+
+      <div style={{ height: 1, background: divider, margin: "14px 0" }} />
+
+      <div className="flex">
+        {stats.map((s: any, i: number) => (
+          <div key={s.label} style={{
+            flex: 1, textAlign: "center",
+            borderLeft: i > 0 ? "1px solid rgba(255,255,255,0.05)" : "none",
+          }}>
+            <p style={{ fontFamily: "Inter", fontSize: 9, color: "#555555", letterSpacing: 1 }}>{s.label}</p>
+            <p style={{ fontFamily: "Inter", fontSize: 14, color: s.valueColor, fontWeight: 700, marginTop: 4 }}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6, marginTop: 12 }}>
+        {description}
+      </p>
+      {extra}
+
+      <div style={{ marginTop: 14 }}>
+        <PartnerActionButton icon={UserPlus} label="Create Account" showBadge onClick={() => onOpenWaitlist(partnerKey, "create_account")} />
+        <PartnerActionButton icon={TrendingUp} label="Invest Now" showBadge onClick={() => onOpenWaitlist(partnerKey, "invest_now")} />
+        <PartnerActionButton icon={BookOpen} label="Explore More" variant="white" onClick={() => onOpenDetail(partnerKey)} />
+      </div>
+    </div>
+  );
+}
+
+function PartnersSection({ theme }: { theme: ReturnType<typeof useTheme> }) {
+  const [detailKey, setDetailKey] = useState<keyof typeof PARTNERS | null>(null);
+  const [waitlist, setWaitlist]   = useState<{
+    key: keyof typeof PARTNERS; type: "create_account" | "invest_now";
+  } | null>(null);
+
+  const partner: PartnerInfo | null         = detailKey ? PARTNERS[detailKey] : null;
+  const waitlistPartner: PartnerInfo | null = waitlist ? PARTNERS[waitlist.key] : null;
+
+  const openWaitlist = (key: keyof typeof PARTNERS, type: "create_account" | "invest_now") =>
+    setWaitlist({ key, type });
+
+  return (
+    <div className="px-5 mt-8">
+
+      {/* Investment Hub card */}
+      <div style={{
+        background: "linear-gradient(145deg, #1C1A00, #0D0C00)",
+        border: "1px solid rgba(212,175,55,0.2)",
+        borderRadius: 18, padding: 20, marginBottom: 24,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: "50%",
+            background: "rgba(212,175,55,0.12)",
+            border: "1px solid rgba(212,175,55,0.2)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <Target size={16} color="#D4AF37" />
+          </div>
+          <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 2 }}>
+            INVESTMENT HUB
+          </span>
+        </div>
+        <h2 className="font-display" style={{ fontSize: 20, color: "#FFFFFF", fontWeight: 700, marginBottom: 6 }}>
+          Your Wealth, Working For You
+        </h2>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.7 }}>
+          MILIKI is building a fully integrated investment marketplace. Below are our regulated partners — stay connected and be first to invest when we launch.
+        </p>
+        <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+          {[
+            { icon: TrendingUp, text: "Money Market Funds — Q3 2027", color: "#22C55E" },
+            { icon: Building2,  text: "I-REITs — Q4 2027",            color: "#A884FF" },
+            { icon: Banknote,   text: "Direct Investing — 2028",       color: "#D4AF37" },
+          ].map(({ icon: Icon, text, color }) => (
+            <div key={text} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{
+                width: 24, height: 24, borderRadius: "50%",
+                background: `${color}15`,
+                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+              }}>
+                <Icon size={12} color={color} />
+              </div>
+              <span style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0" }}>{text}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="px-5" style={{ marginTop: 24 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
-        <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
-          <ThemeToggleRow />
-          {SETTINGS.map((item, i) => (
-            <button
-              key={item.label}
-              onClick={() => item.to ? navigate({ to: item.to }) : item.modal ? setOpenModal(item.modal) : null}
-              className="flex items-center justify-between w-full"
-              style={{ padding: "16px 20px", borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none", background: "transparent", cursor: "pointer" }}
-            >
-              <div className="flex items-center" style={{ gap: 12 }}>
-                <item.icon size={16} color="#D4AF37" />
-                <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{item.label}</span>
-              </div>
-              {item.badge
-                ? <span style={{ background: "rgba(212,175,55,0.15)", color: "#D4AF37", fontFamily: "Inter", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "3px 8px", letterSpacing: 1 }}>{item.badge}</span>
-                : <ChevronRight size={14} color="#555555" />}
-            </button>
-          ))}
-        </div>
+      {/* MMFs */}
+      <CategoryPill Icon={TrendingUp} label="MONEY MARKET FUNDS" color="#22C55E" bg="rgba(34,197,94,0.1)" border="rgba(34,197,94,0.2)" />
+      <PartnerCard
+        bg="linear-gradient(135deg, #0A1A0A, #111111)"
+        border="1px solid rgba(34,197,94,0.3)"
+        divider="rgba(34,197,94,0.1)"
+        avatarBg="#1A3A1A" avatarText="EC" avatarColor="#22C55E"
+        logoSrc="/1782389024011.jpg"
+        name="Etica Capital" subtitle="Money Market Fund"
+        stats={[
+          { label: "ANNUAL RETURN", value: "10 - 12%", valueColor: "#22C55E" },
+          { label: "MIN. INVEST",   value: "KES 100",  valueColor: "#FFFFFF" },
+          { label: "RISK LEVEL",   value: "Low",       valueColor: "#22C55E" },
+        ]}
+        description="CMA-licensed fund offering competitive returns on idle cash. Invest directly from your MILIKI savings goals."
+        partnerKey="etica"
+        onOpenDetail={setDetailKey}
+        onOpenWaitlist={openWaitlist}
+        theme={theme}
+      />
+
+      <div style={{ marginBottom: 24 }}>
+        <PartnerCard
+          bg="linear-gradient(135deg, #0A0A1A, #111111)"
+          border="1px solid rgba(59,130,246,0.3)"
+          divider="rgba(59,130,246,0.1)"
+          avatarBg="#1A1A3A" avatarText="OM" avatarColor="#3B82F6"
+          logoSrc="/1782389105336.jpg"
+          name="Old Mutual" subtitle="Money Market Fund"
+          stats={[
+            { label: "ANNUAL RETURN", value: "9 - 11%",   valueColor: "#3B82F6" },
+            { label: "MIN. INVEST",   value: "KES 1,000", valueColor: "#FFFFFF" },
+            { label: "RISK LEVEL",   value: "Low",        valueColor: "#3B82F6" },
+          ]}
+          description="One of Kenya's most trusted financial institutions. Grow your savings with a proven MMF backed by decades of expertise."
+          partnerKey="oldmutual"
+          onOpenDetail={setDetailKey}
+          onOpenWaitlist={openWaitlist}
+          theme={theme}
+        />
       </div>
 
-      <div className="px-5" style={{ marginTop: 24 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#EF4444", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
-        <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
-          <button onClick={handleSignOut} className="flex items-center w-full" style={{ padding: "16px 20px", gap: 12, background: "transparent", cursor: "pointer" }}>
-            <LogOut size={16} color="#EF4444" />
-            <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Sign Out</span>
-          </button>
-        </div>
+      {/* I-REITs */}
+      <CategoryPill Icon={Building2} label="REAL ESTATE — I-REITs" color="#A884FF" bg="rgba(168,132,255,0.1)" border="rgba(168,132,255,0.2)" />
+      <div style={{ marginBottom: 24 }}>
+        <PartnerCard
+          bg="linear-gradient(135deg, #0F0A1A, #111111)"
+          border="1px solid rgba(168,132,255,0.3)"
+          divider="rgba(168,132,255,0.1)"
+          avatarBg="#1A0F2E" avatarText="VK" avatarColor="#A884FF"
+          logoSrc="/1782389049135.jpg"
+          name="Vuka by Acorn" subtitle="Income REIT"
+          stats={[
+            { label: "ANNUAL RETURN", value: "8 - 10%",   valueColor: "#A884FF" },
+            { label: "MIN. INVEST",   value: "KES 2,500", valueColor: "#FFFFFF" },
+            { label: "RISK LEVEL",   value: "Medium",     valueColor: "#F59E0B" },
+          ]}
+          description="Own a piece of Qwetu and Qejani student residences across Nairobi. Real estate income without buying property."
+          extra={
+            <div style={{
+              display: "flex", alignItems: "center", gap: 8,
+              background: "rgba(168,132,255,0.06)",
+              border: "1px solid rgba(168,132,255,0.15)",
+              borderRadius: 8, padding: "10px 14px", marginTop: 10,
+            }}>
+              <Landmark size={14} color="#A884FF" />
+              <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A884FF", lineHeight: 1.5 }}>
+                Properties: Qwetu Residences and Qejani Residences — Nairobi
+              </span>
+            </div>
+          }
+          partnerKey="vuka"
+          onOpenDetail={setDetailKey}
+          onOpenWaitlist={openWaitlist}
+          theme={theme}
+        />
       </div>
 
-      <div className="flex flex-col items-center text-center" style={{ marginTop: 24, paddingBottom: 4 }}>
-        <div className="flex items-center justify-center" style={{ gap: 14 }}>
-          <div style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", flexShrink: 0, border: "1px solid rgba(212,175,55,0.3)" }}>
-            <img src="/miliki-icon-512.png" alt="MILIKI" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          </div>
-          <div style={{ width: 1, height: 28, background: "rgba(212,175,55,0.25)" }} />
-          <div style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", flexShrink: 0, border: "1px solid rgba(212,175,55,0.3)" }}>
-            <img src="/vtec-icon-512.png" alt="VTEC Business Group" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          </div>
-        </div>
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 10 }}>MILIKI by VTEC Business Group</p>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
+      {/* Regulatory footer */}
+      <div style={{
+        display: "flex", flexDirection: "column",
+        alignItems: "center", textAlign: "center",
+        marginTop: 8, paddingBottom: 24,
+      }}>
+        <ShieldCheck size={14} color="#333333" />
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", lineHeight: 1.6, marginTop: 8 }}>
+          MILIKI connects you to CMA-regulated investment partners. All products are managed by licensed fund managers. MILIKI does not hold or manage your funds.
+        </p>
       </div>
 
-      <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
-      <NotificationsModal open={openModal === "notifications"} onClose={() => setOpenModal(null)} />
-      <SecurityModal      open={openModal === "security"}      onClose={() => setOpenModal(null)} />
-      <ConnectedAccountsModal open={openModal === "connected"} onClose={() => setOpenModal(null)} />
-      <EducationModal     open={openModal === "education"}     onClose={() => setOpenModal(null)} />
-      <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
-      <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
-      <VTECCommunityModal open={openModal === "vtec-community"} onClose={() => setOpenModal(null)} />
-      <BottomSheet open={openModal === "biometrics"} onClose={() => setOpenModal(null)} title="Biometric Sign-In">
-        <div style={{ paddingBottom: 32 }}><BiometricEnroll /></div>
-      </BottomSheet>
-      <BottomNav />
+      <PartnerDetailModal
+        open={!!partner}
+        onClose={() => setDetailKey(null)}
+        partner={partner}
+        onJoinWaitlist={() => detailKey && openWaitlist(detailKey, "create_account")}
+      />
+      <WaitlistModal
+        open={!!waitlistPartner}
+        onClose={() => setWaitlist(null)}
+        partner={waitlistPartner}
+        interestType={waitlist?.type ?? "create_account"}
+      />
     </div>
   );
 }
