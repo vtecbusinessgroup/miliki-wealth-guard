@@ -17,6 +17,7 @@ import {
   EducationModal, HelpModal, AboutModal,
 } from "./modals/SettingsModals";
 import { VTECCommunityModal } from "./modals/VTECCommunityModal";
+import { BottomSheet } from "./modals/BottomSheet";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
 const BRAND_GOLD = "#D4AF37";
 import { APP_VERSION } from "@/lib/version";
@@ -146,12 +147,14 @@ function BiometricEnroll() {
 }
 // ─────────────────────────────────────────────────────────────────────────
 
-type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about" | "vtec-community";
+type SettingKey = "notifications" | "security" | "biometrics" | "status" | "connected" | "education" | "help" | "about" | "vtec-community";
 type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
 
 const SETTINGS: SettingItem[] = [
   { icon: Bell,       label: "Notifications",          modal: "notifications"   },
   { icon: Lock,       label: "Security & Privacy",     modal: "security"        },
+  { icon: Fingerprint, label: "Biometric Sign-In",     modal: "biometrics"      },
+  { icon: Sparkles,   label: "MILIKI Status",          badge: "MEMBER", modal: "status" },
   { icon: Smartphone, label: "Connected Accounts",     modal: "connected"       },
   { icon: BookOpen,   label: "Financial Education",    badge: "IMA", modal: "education" },
   { icon: Users,      label: "VTEC Community",         modal: "vtec-community"  },
@@ -216,7 +219,7 @@ function useStreak(transactions: any[]) {
 
 function MilikiStatusCard({ joinDate }: { joinDate: string }) {
   return (
-    <div className="px-5" style={{ marginTop: 16 }}>
+    <div style={{ paddingBottom: 32 }}>
       <div style={{
         position: "relative", overflow: "hidden",
         background: "linear-gradient(150deg, #14120A, #0A0A0A)",
@@ -569,8 +572,6 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      <MilikiStatusCard joinDate={joinDate} />
-
       {streak > 0 && (
         <div className="px-5" style={{ marginTop: 16 }}>
           <div style={{ background: "linear-gradient(135deg, #1A0A00, #111111)", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 14, padding: 16, display: "flex", alignItems: "center", gap: 14 }}>
@@ -607,10 +608,6 @@ export function ProfileScreen() {
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="px-5" style={{ marginTop: 16 }}>
-        <BiometricEnroll />
       </div>
 
       <div className="px-5" style={{ marginTop: 24 }}>
@@ -668,6 +665,12 @@ export function ProfileScreen() {
       <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
       <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
       <VTECCommunityModal open={openModal === "vtec-community"} onClose={() => setOpenModal(null)} />
+      <BottomSheet open={openModal === "biometrics"} onClose={() => setOpenModal(null)} title="Biometric Sign-In">
+        <div style={{ paddingBottom: 32 }}><BiometricEnroll /></div>
+      </BottomSheet>
+      <BottomSheet open={openModal === "status"} onClose={() => setOpenModal(null)} title="MILIKI Status">
+        <MilikiStatusCard joinDate={joinDate} />
+      </BottomSheet>
       <BottomNav />
     </div>
   );
