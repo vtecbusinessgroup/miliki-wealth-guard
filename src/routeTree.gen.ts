@@ -9,61 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SubscriptionRouteImport } from './routes/subscription'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as ProjectorRouteImport } from './routes/projector'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as PortfolioRouteImport } from './routes/portfolio'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
-import { Route as LoadingRouteImport } from './routes/loading'
-import { Route as HomeRouteImport } from './routes/home'
-import { Route as GoalsRouteImport } from './routes/goals'
-import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as GoalsRouteImport } from './routes/goals'
+import { Route as HomeRouteImport } from './routes/home'
+import { Route as LoadingRouteImport } from './routes/loading'
+import { Route as MaliRouteImport } from './routes/mali'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PortfolioRouteImport } from './routes/portfolio'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ProjectorRouteImport } from './routes/projector'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ApiMaliChatRouteImport } from './routes/api/mali/chat'
+import { Route as ApiMaliSendReportRouteImport } from './routes/api/mali/send-report'
+import { Route as ApiSupportChatRouteImport } from './routes/api/support/chat'
 
-const SubscriptionRoute = SubscriptionRouteImport.update({
-  id: '/subscription',
-  path: '/subscription',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectorRoute = ProjectorRouteImport.update({
-  id: '/projector',
-  path: '/projector',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PortfolioRoute = PortfolioRouteImport.update({
-  id: '/portfolio',
-  path: '/portfolio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoadingRoute = LoadingRouteImport.update({
-  id: '/loading',
-  path: '/loading',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HomeRoute = HomeRouteImport.update({
-  id: '/home',
-  path: '/home',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GoalsRoute = GoalsRouteImport.update({
-  id: '/goals',
-  path: '/goals',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -71,9 +34,64 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const GoalsRoute = GoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomeRoute = HomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoadingRoute = LoadingRouteImport.update({
+  id: '/loading',
+  path: '/loading',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaliRoute = MaliRouteImport.update({
+  id: '/mali',
+  path: '/mali',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortfolioRoute = PortfolioRouteImport.update({
+  id: '/portfolio',
+  path: '/portfolio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectorRoute = ProjectorRouteImport.update({
+  id: '/projector',
+  path: '/projector',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMaliChatRoute = ApiMaliChatRouteImport.update({
+  id: '/api/mali/chat',
+  path: '/api/mali/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMaliSendReportRoute = ApiMaliSendReportRouteImport.update({
+  id: '/api/mali/send-report',
+  path: '/api/mali/send-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSupportChatRoute = ApiSupportChatRouteImport.update({
+  id: '/api/support/chat',
+  path: '/api/support/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -83,12 +101,15 @@ export interface FileRoutesByFullPath {
   '/goals': typeof GoalsRoute
   '/home': typeof HomeRoute
   '/loading': typeof LoadingRoute
+  '/mali': typeof MaliRoute
   '/onboarding': typeof OnboardingRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
   '/projector': typeof ProjectorRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/subscription': typeof SubscriptionRoute
+  '/api/mali/chat': typeof ApiMaliChatRoute
+  '/api/mali/send-report': typeof ApiMaliSendReportRoute
+  '/api/support/chat': typeof ApiSupportChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -96,12 +117,15 @@ export interface FileRoutesByTo {
   '/goals': typeof GoalsRoute
   '/home': typeof HomeRoute
   '/loading': typeof LoadingRoute
+  '/mali': typeof MaliRoute
   '/onboarding': typeof OnboardingRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
   '/projector': typeof ProjectorRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/subscription': typeof SubscriptionRoute
+  '/api/mali/chat': typeof ApiMaliChatRoute
+  '/api/mali/send-report': typeof ApiMaliSendReportRoute
+  '/api/support/chat': typeof ApiSupportChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -110,12 +134,15 @@ export interface FileRoutesById {
   '/goals': typeof GoalsRoute
   '/home': typeof HomeRoute
   '/loading': typeof LoadingRoute
+  '/mali': typeof MaliRoute
   '/onboarding': typeof OnboardingRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
   '/projector': typeof ProjectorRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/subscription': typeof SubscriptionRoute
+  '/api/mali/chat': typeof ApiMaliChatRoute
+  '/api/mali/send-report': typeof ApiMaliSendReportRoute
+  '/api/support/chat': typeof ApiSupportChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -125,12 +152,15 @@ export interface FileRouteTypes {
     | '/goals'
     | '/home'
     | '/loading'
+    | '/mali'
     | '/onboarding'
     | '/portfolio'
     | '/profile'
     | '/projector'
     | '/reset-password'
-    | '/subscription'
+    | '/api/mali/chat'
+    | '/api/mali/send-report'
+    | '/api/support/chat'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -138,12 +168,15 @@ export interface FileRouteTypes {
     | '/goals'
     | '/home'
     | '/loading'
+    | '/mali'
     | '/onboarding'
     | '/portfolio'
     | '/profile'
     | '/projector'
     | '/reset-password'
-    | '/subscription'
+    | '/api/mali/chat'
+    | '/api/mali/send-report'
+    | '/api/support/chat'
   id:
     | '__root__'
     | '/'
@@ -151,12 +184,15 @@ export interface FileRouteTypes {
     | '/goals'
     | '/home'
     | '/loading'
+    | '/mali'
     | '/onboarding'
     | '/portfolio'
     | '/profile'
     | '/projector'
     | '/reset-password'
-    | '/subscription'
+    | '/api/mali/chat'
+    | '/api/mali/send-report'
+    | '/api/support/chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -165,77 +201,24 @@ export interface RootRouteChildren {
   GoalsRoute: typeof GoalsRoute
   HomeRoute: typeof HomeRoute
   LoadingRoute: typeof LoadingRoute
+  MaliRoute: typeof MaliRoute
   OnboardingRoute: typeof OnboardingRoute
   PortfolioRoute: typeof PortfolioRoute
   ProfileRoute: typeof ProfileRoute
   ProjectorRoute: typeof ProjectorRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  SubscriptionRoute: typeof SubscriptionRoute
+  ApiMaliChatRoute: typeof ApiMaliChatRoute
+  ApiMaliSendReportRoute: typeof ApiMaliSendReportRoute
+  ApiSupportChatRoute: typeof ApiSupportChatRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/subscription': {
-      id: '/subscription'
-      path: '/subscription'
-      fullPath: '/subscription'
-      preLoaderRoute: typeof SubscriptionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/projector': {
-      id: '/projector'
-      path: '/projector'
-      fullPath: '/projector'
-      preLoaderRoute: typeof ProjectorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/profile': {
-      id: '/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/portfolio': {
-      id: '/portfolio'
-      path: '/portfolio'
-      fullPath: '/portfolio'
-      preLoaderRoute: typeof PortfolioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/loading': {
-      id: '/loading'
-      path: '/loading'
-      fullPath: '/loading'
-      preLoaderRoute: typeof LoadingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/home': {
-      id: '/home'
-      path: '/home'
-      fullPath: '/home'
-      preLoaderRoute: typeof HomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/goals': {
-      id: '/goals'
-      path: '/goals'
-      fullPath: '/goals'
-      preLoaderRoute: typeof GoalsRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -245,11 +228,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/goals': {
+      id: '/goals'
+      path: '/goals'
+      fullPath: '/goals'
+      preLoaderRoute: typeof GoalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home': {
+      id: '/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof HomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/loading': {
+      id: '/loading'
+      path: '/loading'
+      fullPath: '/loading'
+      preLoaderRoute: typeof LoadingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mali': {
+      id: '/mali'
+      path: '/mali'
+      fullPath: '/mali'
+      preLoaderRoute: typeof MaliRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portfolio': {
+      id: '/portfolio'
+      path: '/portfolio'
+      fullPath: '/portfolio'
+      preLoaderRoute: typeof PortfolioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projector': {
+      id: '/projector'
+      path: '/projector'
+      fullPath: '/projector'
+      preLoaderRoute: typeof ProjectorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mali/chat': {
+      id: '/api/mali/chat'
+      path: '/api/mali/chat'
+      fullPath: '/api/mali/chat'
+      preLoaderRoute: typeof ApiMaliChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mali/send-report': {
+      id: '/api/mali/send-report'
+      path: '/api/mali/send-report'
+      fullPath: '/api/mali/send-report'
+      preLoaderRoute: typeof ApiMaliSendReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/support/chat': {
+      id: '/api/support/chat'
+      path: '/api/support/chat'
+      fullPath: '/api/support/chat'
+      preLoaderRoute: typeof ApiSupportChatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -261,13 +321,26 @@ const rootRouteChildren: RootRouteChildren = {
   GoalsRoute: GoalsRoute,
   HomeRoute: HomeRoute,
   LoadingRoute: LoadingRoute,
+  MaliRoute: MaliRoute,
   OnboardingRoute: OnboardingRoute,
   PortfolioRoute: PortfolioRoute,
   ProfileRoute: ProfileRoute,
   ProjectorRoute: ProjectorRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  SubscriptionRoute: SubscriptionRoute,
+  ApiMaliChatRoute: ApiMaliChatRoute,
+  ApiMaliSendReportRoute: ApiMaliSendReportRoute,
+  ApiSupportChatRoute: ApiSupportChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
