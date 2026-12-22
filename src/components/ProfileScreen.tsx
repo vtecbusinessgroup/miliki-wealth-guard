@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
   Bell, Lock, Smartphone, BookOpen, HelpCircle, Info, ChevronRight, LogOut,
-  Crown, Sun, Moon, Flame, Sparkles, Gift, Timer, Zap,
+  Sun, Moon, Flame, Sparkles,
   Fingerprint, ShieldCheck, ShieldOff, Users
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
@@ -18,12 +18,8 @@ import {
 } from "./modals/SettingsModals";
 import { VTECCommunityModal } from "./modals/VTECCommunityModal";
 import { useTheme, useThemeControls } from "@/hooks/useTheme";
-import {
-  BRAND_GOLD, PLAN_RANK_MAP,
-  CelebrationModal, consumePendingCelebration,
-} from "./SubscriptionScreen";
+const BRAND_GOLD = "#D4AF37";
 import { APP_VERSION } from "@/lib/version";
-import { useSubscription } from "@/hooks/useSubscription";
 
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { Capacitor } from '@capacitor/core';
@@ -150,50 +146,10 @@ function BiometricEnroll() {
 }
 // ─────────────────────────────────────────────────────────────────────────
 
-// Trial Rank is displayed separately when effectivePlan === 'trial'.
-// It is not part of the normal rank ladder — it's a temporary rank
-// that unlocks all features for 14 days, then reverts to Starter.
-const ALL_RANKS        = ["Starter", "Wealth Builder", "Financial Free"];
-const TRIAL_RANK_LABEL = "Trial Rank";
-
-const PLAN_LABEL: Record<string, string> = {
-  starter:        "Starter Plan",
-  wealth_builder: "Wealth Builder Plan",
-  financial_free: "Financial Free Plan",
-};
-
-const PLAN_COLOR: Record<string, string> = {
-  starter:        "#C0A868",
-  wealth_builder: "#C09040",
-  financial_free: "#D4AF37",
-};
-
-const RANK_REQUIREMENTS: Record<string, { label: string; metric: string; target: number }> = {
-  "Starter":        { label: "Progress to Wealth Builder", metric: "usage",   target: 100   },
-  "Wealth Builder": { label: "Progress to Financial Free",  metric: "savings", target: 50000 },
-  "Financial Free": { label: "Financial Free (Max Rank)",   metric: "none",    target: 1     },
-  "Trial Rank":     { label: "Trial Rank — All Features Active", metric: "none", target: 1  },
-};
-
-const RANK_DESC: Record<string, string> = {
-  "Starter":        "Begin your wealth journey. Add your first goal to level up.",
-  "Wealth Builder": "You're building real momentum. Save KES 50,000 to reach Financial Free.",
-  "Financial Free": "You've reached the highest MILIKI rank. Keep compounding.",
-  "Trial Rank":     "You have full access to every MILIKI feature for 14 days. Upgrade before the trial ends to keep them.",
-};
-
-const STATUS_COPY: Record<string, { tag: string; note: string; shimmer: boolean }> = {
-  starter:        { tag: "MEMBER",                   note: "Building your wealth foundation.",              shimmer: false },
-  wealth_builder: { tag: "WEALTH BUILDER MEMBER",    note: "Recognized for consistent, disciplined saving.", shimmer: false },
-  financial_free: { tag: "FINANCIAL FREE · ELITE",   note: "MILIKI's highest rank. Elite status, held.",    shimmer: true  },
-  trial:          { tag: "TRIAL RANK · ALL FEATURES", note: "Full access for 14 days. Upgrade to keep features.", shimmer: true },
-};
-
 type SettingKey = "notifications" | "security" | "connected" | "education" | "help" | "about" | "vtec-community";
 type SettingItem = { icon: typeof Bell; label: string; badge?: string; to?: string; modal?: SettingKey };
 
 const SETTINGS: SettingItem[] = [
-  { icon: Crown,      label: "Subscription & Billing", to: "/subscription"      },
   { icon: Bell,       label: "Notifications",          modal: "notifications"   },
   { icon: Lock,       label: "Security & Privacy",     modal: "security"        },
   { icon: Smartphone, label: "Connected Accounts",     modal: "connected"       },
@@ -258,95 +214,23 @@ function useStreak(transactions: any[]) {
   return streak;
 }
 
-function TrialStatusCard({ daysLeft, insightValue, joinDate, onUpgrade }: {
-  daysLeft: number; insightValue: string; joinDate: string; onUpgrade: () => void;
-}) {
-  const urgencyColor = daysLeft <= 2 ? "#EF4444" : daysLeft <= 5 ? "#F59E0B" : "#D4AF37";
-  const pct = Math.max(0, Math.round((daysLeft / 14) * 100));
+function MilikiStatusCard({ joinDate }: { joinDate: string }) {
   return (
     <div className="px-5" style={{ marginTop: 16 }}>
-      <style>{`@keyframes trial-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
-      <div style={{ position: "relative", overflow: "hidden", background: "linear-gradient(150deg, #1A1000, #0A0A0A)", border: `1px solid ${urgencyColor}55`, borderRadius: 18, padding: "18px 20px", boxShadow: `0 0 24px ${urgencyColor}18` }}>
-        <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-          <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${urgencyColor}22, transparent)`, animation: "trial-card-shimmer 3.2s ease-in-out infinite" }} />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <div className="flex items-center" style={{ gap: 8 }}>
-            <Gift size={14} color={urgencyColor} />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>MILIKI STATUS</span>
-          </div>
-          <span style={{ fontFamily: "Inter", fontSize: 9, color: urgencyColor, letterSpacing: 1 }}>{joinDate}</span>
-        </div>
-
-        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: urgencyColor, marginTop: 10, letterSpacing: 0.5 }}>
-          14-DAY PREMIUM TRIAL
-        </p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>
-          You've unlocked <span style={{ color: "#22C55E", fontWeight: 700 }}>{insightValue}</span> in financial insights.
-        </p>
-
-        <div style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>
-              {daysLeft === 0 ? "Trial ended" : daysLeft === 1 ? "Last day" : `${daysLeft} days remaining`}
-            </span>
-            <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: urgencyColor }}>{pct}%</span>
-          </div>
-          <div style={{ height: 4, background: "#2A2A2A", borderRadius: 99, overflow: "hidden" }}>
-            <div style={{ width: `${pct}%`, height: "100%", background: `linear-gradient(90deg, ${urgencyColor}, ${urgencyColor}AA)`, borderRadius: 99, transition: "width 0.8s ease" }} />
-          </div>
-        </div>
-
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", marginTop: 10, lineHeight: 1.5 }}>
-          Expires in {daysLeft} day{daysLeft !== 1 ? "s" : ""}. No credit card was required to start.
-        </p>
-
-        <button
-          onClick={onUpgrade}
-          style={{ marginTop: 12, background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
-        >
-          <span style={{ fontFamily: "Inter", fontSize: 11, color: urgencyColor, fontWeight: 700 }}>Keep all features — Choose a plan</span>
-          <ChevronRight size={12} color={urgencyColor} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function MilikiStatusCard({ plan, planColor, joinDate }: { plan: string; planColor: string; joinDate: string }) {
-  const navigate = useNavigate();
-  const copy    = STATUS_COPY[plan] ?? STATUS_COPY.starter;
-  const isElite = plan === "financial_free";
-  return (
-    <div className="px-5" style={{ marginTop: 16 }}>
-      <style>{`@keyframes miliki-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
       <div style={{
         position: "relative", overflow: "hidden",
-        background: isElite ? "linear-gradient(150deg, #201C02, #0A0A0A 60%, #050500)" : "linear-gradient(150deg, #14120A, #0A0A0A)",
-        border: `1px solid ${planColor}66`, borderRadius: 18, padding: "18px 20px",
-        boxShadow: isElite ? `0 0 28px ${planColor}22` : "none",
+        background: "linear-gradient(150deg, #14120A, #0A0A0A)",
+        border: `1px solid ${BRAND_GOLD}66`, borderRadius: 18, padding: "18px 20px",
       }}>
-        {copy.shimmer && (
-          <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-            <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${planColor}22, transparent)`, animation: "miliki-card-shimmer 3.2s ease-in-out infinite" }} />
-          </div>
-        )}
         <div className="flex items-center justify-between">
           <div className="flex items-center" style={{ gap: 8 }}>
-            <Sparkles size={14} color={planColor} />
+            <Sparkles size={14} color={BRAND_GOLD} />
             <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>MILIKI STATUS</span>
           </div>
-          <span style={{ fontFamily: "Inter", fontSize: 9, color: planColor, letterSpacing: 1 }}>{joinDate}</span>
+          <span style={{ fontFamily: "Inter", fontSize: 9, color: BRAND_GOLD, letterSpacing: 1 }}>{joinDate}</span>
         </div>
-        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: planColor, marginTop: 10, letterSpacing: 0.5 }}>{copy.tag}</p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>{copy.note}</p>
-        {plan !== "financial_free" && (
-          <button onClick={() => navigate({ to: "/subscription" })} style={{ marginTop: 12, background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: planColor, fontWeight: 700 }}>Elevate your status</span>
-            <ChevronRight size={12} color={planColor} />
-          </button>
-        )}
+        <p className="font-display" style={{ fontSize: 16, fontWeight: 700, color: BRAND_GOLD, marginTop: 10, letterSpacing: 0.5 }}>MEMBER</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 4 }}>Building your wealth foundation.</p>
       </div>
     </div>
   );
@@ -439,86 +323,20 @@ export function ProfileScreen() {
   const [editOpen,   setEditOpen]   = useState(false);
   const [openModal,  setOpenModal]  = useState<SettingKey | null>(null);
 
-  const sub = useSubscription();
-
   const fullName       = profile?.full_name || "Friend";
   const initial        = fullName[0]?.toUpperCase() ?? "M";
-  const storedPlan     = (profile?.plan ?? "starter") as string;
-  const effectivePlan  = sub.effectivePlan; // 'trial' | 'starter' | 'wealth_builder' | 'financial_free'
   const joinDate       = formatJoinDate(profile?.created_at);
-
-  // Trial Rank is its own display identity — do NOT map to financial_free.
-  // displayPlan only affects the status card and plan label. The rank is
-  // separately derived below so trial users see "Trial Rank" not "Financial Free".
-  const displayPlan    = effectivePlan === "trial" ? "trial" : effectivePlan;
-  const planColor      = effectivePlan === "trial" ? BRAND_GOLD : (PLAN_COLOR[displayPlan] ?? BRAND_GOLD);
-  const planLabel      = effectivePlan === "trial" ? "Trial Rank" : (PLAN_LABEL[displayPlan] ?? "Starter Plan");
-
-  // During trial → show "Trial Rank" as the rank label (not "Financial Free")
-  const rank           = effectivePlan === "trial"
-    ? TRIAL_RANK_LABEL
-    : (PLAN_RANK_MAP[displayPlan] ?? "Starter");
-  // Trial Rank is not in the normal ALL_RANKS ladder — treat as idx -1
-  // so no "next rank" upgrade nudge shows during trial.
-  const currentRankIdx = effectivePlan === "trial" ? -1 : ALL_RANKS.indexOf(rank);
   const activeGoals    = goals.filter((g) => g.status === "active").length;
   const totalSaved     = goals.reduce((s, g) => s + Number(g.saved_amount), 0);
   const income         = txns.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
   const expense        = txns.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
   const streak         = useStreak(txns);
 
-  const req = RANK_REQUIREMENTS[rank] ?? RANK_REQUIREMENTS["Starter"];
-
-  let progressPct   = 0;
-  let progressLabel = "";
-  let progressSub   = "";
-
-  if (effectivePlan === "trial") {
-    // Trial Rank — all features unlocked; progress bar shows time remaining
-    const pctLeft = sub.trialDaysLeft > 0 ? Math.round((sub.trialDaysLeft / 14) * 100) : 0;
-    progressPct   = pctLeft;
-    progressLabel = "Trial Rank — Time Remaining";
-    progressSub   = sub.trialDaysLeft <= 1 ? "Last day!" : `${sub.trialDaysLeft} days left`;
-  } else if (rank === "Starter") {
-    // FIX: Use actual plan limits from useSubscription (100/200 not 20/50)
-    const goalLimit = sub.goalLimit ?? 2;
-    const txLimit   = sub.txLimit   ?? 100;
-    const goalPct   = Math.min(100, Math.round((activeGoals / goalLimit) * 100));
-    const txPct     = Math.min(100, Math.round((sub.monthlyTxCount / txLimit) * 100));
-    progressPct     = Math.round((goalPct + txPct) / 2);
-    progressLabel   = req.label;
-    progressSub     = `Goals: ${activeGoals}/${goalLimit} · Transactions: ${sub.monthlyTxCount}/${txLimit}`;
-  } else if (rank === "Wealth Builder") {
-    progressPct   = Math.min(100, Math.round((totalSaved / req.target) * 100));
-    progressLabel = req.label;
-    progressSub   = `${fmt(totalSaved)} / ${fmt(req.target)}`;
-  } else {
-    progressPct   = 100;
-    progressLabel = req.label;
-    progressSub   = "";
-  }
-
-  // For trial users currentRankIdx is -1 — nextRank will be ALL_RANKS[0] = "Starter"
-  // but we never want to show a milestone nudge during trial.
-  const nextRank         = effectivePlan === "trial" ? undefined : ALL_RANKS[currentRankIdx + 1];
-  const qualifiesToClaim = progressPct >= 100 && !!nextRank && effectivePlan !== "trial";
-
-  const [celebratingPlan, setCelebratingPlan] = useState<string | null>(null);
-  useEffect(() => {
-    const pending = consumePendingCelebration();
-    if (pending) setCelebratingPlan(pending);
-  }, []);
-
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     notify.info("Signed out successfully");
     navigate({ to: "/auth" });
   };
-
-  const planPillLabel = sub.isTrialActive
-    ? `14-Day Premium Trial · ${sub.trialDaysLeft}d left`
-    : `✦ ${planLabel.toUpperCase()}`;
-  const planPillColor = sub.isTrialActive ? "#D4AF37" : BRAND_GOLD;
 
   return (
     <div
@@ -620,14 +438,14 @@ export function ProfileScreen() {
 
               <span style={{
                 display: "inline-flex", alignItems: "center", gap: 5, marginTop: 6,
-                background: sub.isTrialActive ? "rgba(212,175,55,0.12)" : "rgba(212,175,55,0.1)",
-                border: `1px solid ${planPillColor}50`,
+                background: "rgba(212,175,55,0.1)",
+                border: `1px solid ${BRAND_GOLD}50`,
                 borderRadius: 999, padding: "3px 11px",
                 fontFamily: "Inter", fontSize: 9, fontWeight: 700,
-                color: planPillColor, letterSpacing: 1.2,
+                color: BRAND_GOLD, letterSpacing: 1.2,
               }}>
-                {sub.isTrialActive ? <Gift size={8} color={planPillColor} /> : <Sparkles size={8} color={planPillColor} />}
-                {planPillLabel}
+                <Sparkles size={8} color={BRAND_GOLD} />
+                MILIKI MEMBER
               </span>
 
               <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 4, letterSpacing: 0.2 }}>
@@ -698,7 +516,7 @@ export function ProfileScreen() {
               {[
                 { label: "GOALS",  value: String(activeGoals),               sub: "active",     icon: null,                        color: "#FFFFFF" },
                 { label: "STREAK", value: streak > 0 ? `${streak}d` : "—",  sub: "day streak", icon: streak > 0 ? "flame" : null, color: streak > 0 ? "#F97316" : "#FFFFFF" },
-                { label: "RANK",   value: sub.isTrialActive ? "Trial" : rank, sub: sub.isTrialActive ? "14-day" : "current", icon: null, color: sub.isTrialActive ? "#D4AF37" : "#FFFFFF" },
+                { label: "STATUS", value: "Member",                        sub: "active",     icon: null,                        color: "#FFFFFF" },
               ].map((p, i, arr) => (
                 <Fragment key={p.label}>
                   <div className="profile-stat-col" style={{ flex: 1, padding: "6px 6px", textAlign: "center" }}>
@@ -751,172 +569,7 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      {sub.isTrialActive ? (
-        <TrialStatusCard
-          daysLeft={sub.trialDaysLeft}
-          insightValue={sub.trialInsightValue}
-          joinDate={joinDate}
-          onUpgrade={() => navigate({ to: "/subscription" })}
-        />
-      ) : (
-        <MilikiStatusCard plan={displayPlan} planColor={planColor} joinDate={joinDate} />
-      )}
-
-      <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{ background: "#111111", border: `1px solid ${BRAND_GOLD}33`, borderRadius: 16, padding: 20 }}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-            <div className="flex items-center" style={{ gap: 8 }}>
-              <Shield size={18} color={BRAND_GOLD} />
-              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>YOUR MILIKI RANK</span>
-            </div>
-            {storedPlan !== "financial_free" && (
-              <button onClick={() => navigate({ to: "/subscription" })} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 3 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: BRAND_GOLD }}>Upgrade</span>
-                <ChevronRight size={11} color={BRAND_GOLD} />
-              </button>
-            )}
-          </div>
-
-          <p className="font-display" style={{ fontSize: 24, fontWeight: 700, color: BRAND_GOLD, marginTop: 8 }}>{rank}</p>
-          <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.5, marginTop: 4 }}>
-            {RANK_DESC[rank] ?? RANK_DESC["Starter"]}
-          </p>
-
-          {/* Progress bar — always shown for Trial Rank (time remaining), hidden only for Financial Free */}
-          {rank !== "Financial Free" && (
-            <>
-              <div className="flex items-center justify-between" style={{ marginTop: 16 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>{progressLabel}</span>
-                <span style={{
-                  fontFamily: "Inter", fontSize: 11,
-                  color: effectivePlan === "trial" && sub.trialDaysLeft <= 2 ? "#EF4444" : BRAND_GOLD,
-                  fontWeight: 700,
-                }}>{progressSub}</span>
-              </div>
-              <div style={{ height: 6, background: "#2A2A2A", borderRadius: 999, marginTop: 8, overflow: "hidden" }}>
-                <div style={{
-                  width: `${progressPct}%`, height: "100%",
-                  background: effectivePlan === "trial"
-                    ? (sub.trialDaysLeft <= 2
-                        ? "linear-gradient(90deg, #EF4444, #DC2626)"
-                        : `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`)
-                    : progressPct >= 100
-                      ? "linear-gradient(90deg, #22C55E, #16A34A)"
-                      : `linear-gradient(90deg, ${BRAND_GOLD}, #A8860C)`,
-                  transition: "width 0.8s ease",
-                }} />
-              </div>
-            </>
-          )}
-
-          {/* Rank ladder — Trial Rank replaces the normal progression */}
-          <div className="flex flex-col" style={{ gap: 10, marginTop: 16 }}>
-            {effectivePlan === "trial" ? (
-              // During trial: show Trial Rank (current) + the two paid ranks with "TRIAL" access badges
-              <>
-                {/* Trial Rank — current */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center" style={{ gap: 10 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: BRAND_GOLD, display: "inline-block" }} />
-                    <span style={{ fontFamily: "Inter", fontSize: 12, color: BRAND_GOLD, fontWeight: 700 }}>Trial Rank</span>
-                    <span style={{ fontFamily: "Inter", fontSize: 8, color: "#D4AF37", background: "rgba(212,175,55,0.15)", borderRadius: 99, padding: "1px 8px", border: "1px solid rgba(212,175,55,0.4)", fontWeight: 700 }}>CURRENT</span>
-                  </div>
-                </div>
-                {/* Wealth Builder — accessible via trial */}
-                {["Wealth Builder", "Financial Free"].map((r) => (
-                  <div key={r} className="flex items-center justify-between">
-                    <div className="flex items-center" style={{ gap: 10 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: `${BRAND_GOLD}55`, display: "inline-block" }} />
-                      <span style={{ fontFamily: "Inter", fontSize: 12, color: "#999999", fontWeight: 400 }}>{r}</span>
-                      <span style={{ fontFamily: "Inter", fontSize: 8, color: "#D4AF37", background: "rgba(212,175,55,0.08)", borderRadius: 99, padding: "1px 6px", border: "1px solid rgba(212,175,55,0.25)" }}>TRIAL</span>
-                    </div>
-                  </div>
-                ))}
-              </>
-            ) : (
-              // Normal ladder for non-trial users
-              ALL_RANKS.map((r) => {
-              const isCurrent = r === rank;
-              const rIdx    = ALL_RANKS.indexOf(r);
-              const isLocked = rIdx > currentRankIdx;
-              return (
-                <div key={r} className="flex items-center justify-between">
-                  <div className="flex items-center" style={{ gap: 10 }}>
-                    <span style={{
-                      width: 8, height: 8, borderRadius: "50%",
-                      background: isCurrent ? BRAND_GOLD : !isLocked ? `${BRAND_GOLD}88` : "transparent",
-                      border: isCurrent || !isLocked ? "none" : "1px solid #333333",
-                      display: "inline-block"
-                    }} />
-                    <span style={{
-                      fontFamily: "Inter", fontSize: 12,
-                      color: isCurrent ? BRAND_GOLD : isLocked ? "#333333" : "#999999",
-                      fontWeight: isCurrent ? 700 : 400
-                    }}>{r}</span>
-                  </div>
-                  {isLocked && (
-                    <span style={{ fontFamily: "Inter", fontSize: 9, color: "#444", background: "#1A1A1A", borderRadius: 999, padding: "2px 8px" }}>Upgrade to unlock</span>
-                  )}
-                </div>
-              );
-            })
-            )}
-          </div>
-
-          {qualifiesToClaim && (
-            <button
-              onClick={() => navigate({ to: "/subscription" })}
-              style={{
-                width: "100%", marginTop: 16, height: 44, borderRadius: 10,
-                background: `linear-gradient(135deg, ${BRAND_GOLD}22, ${BRAND_GOLD}10)`,
-                border: `1px solid ${BRAND_GOLD}`,
-                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
-                fontWeight: 700, cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                animation: "milestone-pulse 2s ease-in-out infinite",
-              }}
-            >
-              <style>{`@keyframes milestone-pulse{0%,100%{box-shadow:0 0 0 0 ${BRAND_GOLD}40}50%{box-shadow:0 0 0 8px transparent}}`}</style>
-              <Sparkles size={13} color={BRAND_GOLD} />
-              You've earned {nextRank}. Upgrade to claim it
-            </button>
-          )}
-
-          {/* FIX: During trial show "Keep all features" instead of generic upgrade */}
-          {effectivePlan === "trial" && (
-            <button
-              onClick={() => navigate({ to: "/subscription" })}
-              style={{
-                width: "100%", marginTop: 16, height: 40, borderRadius: 10,
-                background: `linear-gradient(135deg, ${BRAND_GOLD}22, ${BRAND_GOLD}10)`,
-                border: `1px solid ${BRAND_GOLD}`,
-                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
-                fontWeight: 700, cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-              }}
-            >
-              <Crown size={13} color={BRAND_GOLD} />
-              Keep all features — Choose a plan
-            </button>
-          )}
-
-          {storedPlan !== "financial_free" && !qualifiesToClaim && effectivePlan !== "trial" && (
-            <button
-              onClick={() => navigate({ to: "/subscription" })}
-              style={{
-                width: "100%", marginTop: 16, height: 40, borderRadius: 10,
-                background: `${BRAND_GOLD}15`, border: `1px solid ${BRAND_GOLD}40`,
-                color: BRAND_GOLD, fontFamily: "Inter", fontSize: 12,
-                fontWeight: 700, cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-              }}
-            >
-              <Crown size={13} color={BRAND_GOLD} />
-              Upgrade Plan to Unlock More Ranks
-            </button>
-          )}
-        </div>
-      </div>
+      <MilikiStatusCard joinDate={joinDate} />
 
       {streak > 0 && (
         <div className="px-5" style={{ marginTop: 16 }}>
@@ -1015,7 +668,6 @@ export function ProfileScreen() {
       <HelpModal          open={openModal === "help"}          onClose={() => setOpenModal(null)} />
       <AboutModal         open={openModal === "about"}         onClose={() => setOpenModal(null)} />
       <VTECCommunityModal open={openModal === "vtec-community"} onClose={() => setOpenModal(null)} />
-      <CelebrationModal   planKey={celebratingPlan}            onDone={() => setCelebratingPlan(null)} />
       <BottomNav />
     </div>
   );
