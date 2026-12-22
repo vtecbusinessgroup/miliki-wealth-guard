@@ -87,8 +87,10 @@ export type DeviceToken = {
  */
 export function useProfile() {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const key = ["profile", user?.id];
   return useQuery({
-    queryKey: ["profile", user?.id],
+    queryKey: key,
     enabled: !!user,
     queryFn: async (): Promise<Profile | null> => {
       try {
@@ -99,15 +101,32 @@ export function useProfile() {
           .maybeSingle();
         if (error) {
           console.error("[useProfile] Supabase error:", error.message, error.code);
-          return null; // Degrade gracefully — don't throw
+          return (qc.getQueryData(key) as any) ?? null; // Degrade gracefully — don't throw
         }
         return data as Profile | null;
       } catch (e) {
         console.error("[useProfile] Unexpected error:", e);
-        return null;
+        return (qc.getQueryData(key) as any) ?? null;
       }
     },
   });
+}
+
+/**
+ * The name to show for the signed-in user. Works instantly after login and with no
+ * internet: saved profile name, else the name given at sign-up, else the email name.
+ * Never returns a generic placeholder like "Friend".
+ */
+export function useDisplayName(): string {
+  const { user } = useAuth();
+  const { data: profile } = useProfile();
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const fromMeta =
+    (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+    (typeof meta.name === "string" && meta.name.trim()) ||
+    "";
+  const fromEmail = user?.email ? user.email.split("@")[0] : "";
+  return (profile?.full_name && profile.full_name.trim()) || fromMeta || fromEmail || "";
 }
 
 export function useUpdateProfile() {
@@ -132,8 +151,10 @@ export function useUpdateProfile() {
  */
 export function useGoals() {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const key = ["goals", user?.id];
   return useQuery({
-    queryKey: ["goals", user?.id],
+    queryKey: key,
     enabled: !!user,
     queryFn: async (): Promise<Goal[]> => {
       try {
@@ -143,12 +164,12 @@ export function useGoals() {
           .order("created_at", { ascending: false });
         if (error) {
           console.error("[useGoals] Supabase error:", error.message, error.code);
-          return []; // RLS miss or missing table — show empty state
+          return (qc.getQueryData(key) as any) ?? []; // RLS miss or missing table — show empty state
         }
         return (data ?? []) as Goal[];
       } catch (e) {
         console.error("[useGoals] Unexpected error:", e);
-        return [];
+        return (qc.getQueryData(key) as any) ?? [];
       }
     },
   });
@@ -159,8 +180,10 @@ export function useGoals() {
  */
 export function useTransactions(limit?: number) {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const key = ["transactions", user?.id, limit ?? "all"];
   return useQuery({
-    queryKey: ["transactions", user?.id, limit ?? "all"],
+    queryKey: key,
     enabled: !!user,
     queryFn: async (): Promise<Transaction[]> => {
       try {
@@ -173,12 +196,12 @@ export function useTransactions(limit?: number) {
         const { data, error } = await q;
         if (error) {
           console.error("[useTransactions] Supabase error:", error.message, error.code);
-          return [];
+          return (qc.getQueryData(key) as any) ?? [];
         }
         return (data ?? []) as Transaction[];
       } catch (e) {
         console.error("[useTransactions] Unexpected error:", e);
-        return [];
+        return (qc.getQueryData(key) as any) ?? [];
       }
     },
   });
@@ -189,8 +212,10 @@ export function useTransactions(limit?: number) {
  */
 export function useAssets() {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const key = ["assets", user?.id];
   return useQuery({
-    queryKey: ["assets", user?.id],
+    queryKey: key,
     enabled: !!user,
     queryFn: async (): Promise<Asset[]> => {
       try {
@@ -200,12 +225,12 @@ export function useAssets() {
           .order("created_at", { ascending: false });
         if (error) {
           console.error("[useAssets] Supabase error:", error.message, error.code);
-          return [];
+          return (qc.getQueryData(key) as any) ?? [];
         }
         return (data ?? []) as Asset[];
       } catch (e) {
         console.error("[useAssets] Unexpected error:", e);
-        return [];
+        return (qc.getQueryData(key) as any) ?? [];
       }
     },
   });
@@ -370,8 +395,10 @@ export function useAddFeedback() {
 
 export function useBudgets() {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const key = ["budgets", user?.id];
   return useQuery({
-    queryKey: ["budgets", user?.id],
+    queryKey: key,
     enabled: !!user,
     queryFn: async () => {
       try {
@@ -381,12 +408,12 @@ export function useBudgets() {
           .order("category");
         if (error) {
           console.error("[useBudgets] Supabase error:", error.message, error.code);
-          return [] as { id: string; category: string; monthly_limit: number }[];
+          return ((qc.getQueryData(key) as { id: string; category: string; monthly_limit: number }[] | undefined) ?? []);
         }
         return data as { id: string; category: string; monthly_limit: number }[];
       } catch (e) {
         console.error("[useBudgets] Unexpected error:", e);
-        return [] as { id: string; category: string; monthly_limit: number }[];
+        return ((qc.getQueryData(key) as { id: string; category: string; monthly_limit: number }[] | undefined) ?? []);
       }
     },
   });
