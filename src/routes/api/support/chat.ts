@@ -7,13 +7,6 @@ import { createClient } from '@supabase/supabase-js'
 
 const GEMINI_MODEL = 'gemini-2.5-flash-lite'
 
-// ── Plan metadata ──────────────────────────────────────────────────
-const PLAN_LIMITS: Record<string, { goalLimit: number | null; txLimit: number | null; label: string }> = {
-  starter:        { goalLimit: 2,    txLimit: 20,   label: 'Starter'         },
-  wealth_builder: { goalLimit: 5,    txLimit: 50,   label: 'Wealth Builder'  },
-  financial_free: { goalLimit: null, txLimit: null, label: 'Financial Free'  },
-}
-
 // ── Response schema ────────────────────────────────────────────────
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -50,17 +43,10 @@ function jsonResponse(body: unknown, status = 200) {
 function buildSupportPrompt(params: {
   name: string
   email: string
-  plan: string
-  planLabel: string
-  goalLimit: number | null
-  txLimit: number | null
   conversationHistory: Array<{ role: string; content: string }>
   userMessage: string
 }): string {
-  const { name, email, plan, planLabel, goalLimit, txLimit, conversationHistory, userMessage } = params
-
-  const goalLimitText = goalLimit === null ? 'Unlimited' : String(goalLimit)
-  const txLimitText   = txLimit   === null ? 'Unlimited' : `${txLimit}/month`
+  const { name, email, conversationHistory, userMessage } = params
 
   const historyText = conversationHistory
     .map(m => `${m.role === 'user' ? 'User' : 'Support AI'}: ${m.content}`)
@@ -71,17 +57,13 @@ function buildSupportPrompt(params: {
 === USER ACCOUNT ===
 Name: ${name}
 Email: ${email}
-Subscription Plan: ${planLabel} (${plan})
-Goal Limit: ${goalLimitText}
-Transaction Limit: ${txLimitText}
 
 === SUPPORT GUIDELINES ===
 1. Be concise, warm, and solution-oriented. Address the user by their first name.
-2. If a question involves their plan limits (goals, transactions), reference their specific numbers above.
-3. For billing or subscription issues, direct them to the Subscription & Billing section in Profile.
+2. MILIKI is completely free: there are no plans, subscriptions, billing, limits or upgrades. If asked about pricing, say every feature is free for all users.
 4. For bugs or issues you cannot resolve, instruct them to email support@vtecgroup.co.ke with a description of the issue.
 5. For account deletion or data requests, direct them to Security & Privacy in their Profile settings.
-6. For upgrade questions: Starter → Wealth Builder (5 goals, 50 tx/month), Wealth Builder → Financial Free (unlimited everything).
+6. Never suggest upgrading, paying, or any paid plan.
 7. If the issue is unresolvable via app, always offer: "You can also reach our team at support@vtecgroup.co.ke or visit Help & Support in your Profile."
 8. Keep replies under 4 sentences unless a step-by-step walkthrough is genuinely needed.
 9. Always suggest a relevant route (in-app navigation path) where possible so the user can act immediately.
@@ -165,15 +147,8 @@ export const Route = createFileRoute('/api/support/chat')({
         const userMessage = (body.message ?? '').trim()
         if (!userMessage) return jsonResponse({ error: 'Empty message' }, 400)
 
-        // Resolve plan from profile or subscriptions table
-        const [{ data: profile }, { data: subscription }] = await Promise.all([
-          supabase.from('profiles').select('full_name, nickname, plan').eq('id', userId).single(),
-          supabase.from('subscriptions').select('plan, status').eq('user_id', userId).eq('status', 'active').maybeSingle(),
-        ])
-
-        const activePlan = subscription?.plan ?? profile?.plan ?? 'starter'
-        const limits     = PLAN_LIMITS[activePlan] ?? PLAN_LIMITS.starter
-        const name       = profile?.nickname ?? profile?.full_name ?? 'there'
+        const { data: profile } = await supabase.from('profiles').select('full_name, nickname').eq('id', userId).single()
+        const name = profile?.nickname ?? profile?.full_name ?? 'there'
 
         // Fetch recent conversation history (last 10 turns) from the messages JSONB
         const history: Array<{ role: string; content: string }> = body.history ?? []
@@ -181,10 +156,6 @@ export const Route = createFileRoute('/api/support/chat')({
         const prompt = buildSupportPrompt({
           name,
           email: userEmail,
-          plan: activePlan,
-          planLabel: limits.label,
-          goalLimit: limits.goalLimit,
-          txLimit: limits.txLimit,
           conversationHistory: history.slice(-10),
           userMessage,
         })
