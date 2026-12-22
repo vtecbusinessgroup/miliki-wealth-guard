@@ -16,7 +16,7 @@ interface ChatMessage {
 
 // ─── Quick-prompt chips ───────────────────────────────────────────
 const QUICK_PROMPTS = [
-  "How do I upgrade my plan?",
+  "How do I add a savings goal?",
   "Where is my Account ID?",
   "I found a bug.",
 ];
@@ -379,7 +379,7 @@ export function FeedbackButton() {
                     How can we help you today?
                   </p>
                   <p style={{ fontFamily: "Inter", fontSize: 12.5, color: C.textMuted, lineHeight: 1.65, maxWidth: 260, margin: "0 auto" }}>
-                    Ask about your account, plan limits, or any feature. Our AI responds instantly, 24/7.
+                    Ask about your account or any feature. Our AI responds instantly, 24/7.
                   </p>
                 </div>
               )}
