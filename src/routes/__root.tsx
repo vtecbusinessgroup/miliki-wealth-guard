@@ -18,7 +18,6 @@ import { SupportChatButton } from "@/components/SupportChat/SupportChatButton";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 import { WebAccessBlocker } from "@/components/WebAccessBlocker";
 import { VTECCommunityProvider, useVTECCommunity } from "@/lib/vtecCommunityState";
-import { PlanUpgradeCelebration } from "@/components/PlanUpgradeCelebration";
 
 function NotFoundComponent() {
   return (
@@ -136,8 +135,6 @@ function AppInner({ mounted, isNative }: { mounted: boolean; isNative: boolean |
       <div style={{ display: mounted && isNative === false ? "none" : "block", height: "100%", width: "100%" }}>
         <Outlet />
         <UpdatePromptModal />
-        {/* Celebration modal — fires once when plan upgrades successfully */}
-        <PlanUpgradeCelebration />
         {!vtecOpen && <SupportChatButton />}
         <Toaster
           position="bottom-center"
