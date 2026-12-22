@@ -233,6 +233,18 @@ function GreetingBlock({ firstName, greeting, isDay, textPrimary, textMuted }: G
   );
 }
 
+// ── Summary-tile font size ───────────────────────────────────────
+// Sized from the final figure (not the animated one) so the tile never changes
+// shape while the number counts up — this is what stopped the page "shaking".
+function tileFontSize(finalText: string): number {
+  const n = finalText.length;
+  if (n <= 11) return 12;
+  if (n === 12) return 11;
+  if (n === 13) return 10;
+  if (n === 14) return 9;
+  return 8;
+}
+
 // ── useCountUp ───────────────────────────────────────────────────
 function useCountUp(target: number, duration = 900): number {
   const [val, setVal] = useState(0);
@@ -1062,18 +1074,18 @@ export function HomePlaceholder(_props: { title?: string }) {
             </div>
 
             {/* Income / Spent / Remaining */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 18 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 18 }}>
               {[
-                { label: "INCOME",    value: "KES " + animatedIncome.toLocaleString("en-US"),    color: "#22C55E", Icon: ArrowDownLeft },
-                { label: "SPENT",     value: "KES " + animatedExpenses.toLocaleString("en-US"),  color: "#EF4444", Icon: ArrowUpRight },
-                { label: "REMAINING", value: (monthRemaining < 0 ? "-" : "") + "KES " + animatedRemaining.toLocaleString("en-US"), color: monthRemaining >= 0 ? "#D4AF37" : "#EF4444", Icon: Wallet },
+                { label: "INCOME",    full: "KES " + monthIncome.toLocaleString("en-US"), value: "KES " + animatedIncome.toLocaleString("en-US"),    color: "#22C55E", Icon: ArrowDownLeft },
+                { label: "SPENT",     full: "KES " + monthExpenses.toLocaleString("en-US"), value: "KES " + animatedExpenses.toLocaleString("en-US"),  color: "#EF4444", Icon: ArrowUpRight },
+                { label: "REMAINING", full: (monthRemaining < 0 ? "-" : "") + "KES " + Math.abs(monthRemaining).toLocaleString("en-US"), value: (monthRemaining < 0 ? "-" : "") + "KES " + animatedRemaining.toLocaleString("en-US"), color: monthRemaining >= 0 ? "#D4AF37" : "#EF4444", Icon: Wallet },
               ].map((item) => (
-                <div key={item.label} style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
+                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
                   <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
                     <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
                     <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)" }}>{item.label}</p>
                   </div>
-                  <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: item.color, lineHeight: 1.2, filter: figuresHidden ? "blur(6px)" : "none", transition: "filter 0.2s ease", userSelect: figuresHidden ? "none" : "auto" }}>
+                  <p style={{ fontFamily: "Inter", fontSize: tileFontSize(item.full), fontWeight: 700, color: item.color, lineHeight: "16px", height: 16, whiteSpace: "nowrap", overflow: "hidden", filter: figuresHidden ? "blur(6px)" : "none", transition: "filter 0.2s ease", userSelect: figuresHidden ? "none" : "auto" }}>
                     {item.value}
                   </p>
                 </div>
