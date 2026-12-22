@@ -49,7 +49,6 @@ Ensure these tables exist in your Supabase project:
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS full_name TEXT;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS net_worth NUMERIC DEFAULT 0;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS wealth_score INTEGER DEFAULT 0;
-ALTER TABLE profiles ADD COLUMN IF NOT EXISTS subscription_plan TEXT DEFAULT 'Starter';
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS portfolio JSONB DEFAULT '[]';
 
 -- budgets table
