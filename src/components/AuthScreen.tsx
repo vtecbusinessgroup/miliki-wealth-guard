@@ -950,7 +950,7 @@ export function AuthScreen() {
                   }}
                 >
                   <span style={{ fontWeight: 700, fontSize: 13, letterSpacing: "0.01em" }}>
-                    Start 14-Day Premium Trial
+                    Get Started Free
                   </span>
                   <span style={{ fontSize: 9, opacity: 0.72, fontWeight: 400, letterSpacing: "0.02em" }}>
                     No credit card required
