@@ -43,8 +43,6 @@ interface LiveContext {
   profile: {
     full_name: string
     miliki_id: string
-    plan: string
-    rank: string
     streak: number
     active_goals: number
     member_since: string
@@ -129,7 +127,7 @@ const T = {
     errorMsg:    "I couldn't connect right now. Tap below to email our team — your message is pre-filled.",
     prompts: [
       '📊 How is my budget this month?',
-      'How do I upgrade my plan?',
+      'How do I set a savings goal?',
       'Where is my Account ID?',
       'I found a bug.',
     ],
@@ -160,7 +158,7 @@ const T = {
     errorMsg:    'Sikuweza kuunganika. Gonga hapa chini kutuma barua pepe kwa timu yetu.',
     prompts: [
       '📊 Bajeti yangu iko vipi mwezi huu?',
-      'Ninawezaje kuboresha mpango wangu?',
+      'Ninawezaje kuweka lengo la akiba?',
       'Account ID yangu iko wapi?',
       'Nimepata hitilafu.',
     ],
@@ -491,7 +489,7 @@ function buildMailto(email: string, msg: string, reply: string) {
 
 function ctxToString(ctx: LiveContext, lang: Language): string {
   const lines = ['=== MILIKI LIVE USER CONTEXT ===']
-  lines.push(`User: ${ctx.profile.full_name} | ID: ${ctx.profile.miliki_id} | Plan: ${ctx.profile.plan} | Rank: ${ctx.profile.rank}`)
+  lines.push(`User: ${ctx.profile.full_name} | ID: ${ctx.profile.miliki_id}`)
   lines.push(`Member since: ${ctx.profile.member_since} | Streak: ${ctx.profile.streak} days | Active goals: ${ctx.profile.active_goals}`)
   lines.push(`Budget (${ctx.budget.month}): Total limit KES ${ctx.budget.total_limit}, Income KES ${ctx.budget.income}, Spent KES ${ctx.budget.spent}, Remaining KES ${ctx.budget.remaining} (${ctx.budget.pct_used}% used)`)
   if (ctx.budget.categories.length) {
@@ -608,7 +606,7 @@ export function SupportChatButton() {
       const [profRes, budgetRes, goalRes, txRes, assetRes] = await Promise.allSettled([
         // 1. Profile
         supabase.from('profiles')
-          .select('full_name,miliki_id,plan,rank,streak,created_at,support_language')
+          .select('full_name,miliki_id,streak,created_at,support_language')
           .eq('id', uid).maybeSingle(),
 
         // 2. Budget category limits
@@ -639,8 +637,6 @@ export function SupportChatButton() {
       const profile: LiveContext['profile'] = {
         full_name:    p?.full_name   ?? 'Member',
         miliki_id:    p?.miliki_id   ?? '—',
-        plan:         p?.plan        ?? 'Starter',
-        rank:         p?.rank        ?? 'Starter',
         streak:       Number(p?.streak ?? 0),
         active_goals: 0,
         member_since: p?.created_at
