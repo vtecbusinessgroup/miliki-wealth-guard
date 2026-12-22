@@ -6,7 +6,6 @@ import {
   CheckCircle, TrendingUp, PieChart,
   PlusCircle, Edit3, ChevronDown, ChevronUp,
   Trash2, Flame, RefreshCw, Star, Receipt,
-  Lock, Crown,
 } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import {
@@ -19,8 +18,6 @@ import { notify } from "@/lib/notify";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
-import { useSubscription } from "@/hooks/useSubscription";
-import { UpgradeModal } from "./modals/UpgradeModal";
 import { useNavigate } from "@tanstack/react-router";
 
 const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-US")}`;
@@ -258,14 +255,6 @@ export function GoalsScreen() {
   const isDay = theme.mode === "day";
   const navigate = useNavigate();
 
-  // ── Subscription state ─────────────────────────────────────────
-  const sub = useSubscription();
-  const isUnlimitedGoals = sub.goalLimit === null;
-  const isUnlimitedTx    = sub.txLimit   === null;
-  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; reason: "goal_limit" | "tx_limit" }>({
-    open: false, reason: "goal_limit",
-  });
-
   const [tab, setTab] = useState<Tab>("budgets");
   const [goalCategory, setGoalCategory] = useState("All");
   const [modal, setModal] = useState(false);
@@ -364,29 +353,8 @@ export function GoalsScreen() {
   const filtered  = goalCategory === "All" ? goals : goals.filter((g) => g.category === goalCategory);
   const monthName = now.toLocaleString("en-US", { month: "long" });
 
-  // ── Goal count label (Active: X or Active: X/Y) ───────────────
-  const activeLabel = isUnlimitedGoals
-    ? String(activeCount)
-    : `${activeCount} / ${sub.goalLimit}`;
-
-  const goalLimitHit = !isUnlimitedGoals && sub.goalLimit !== null && activeCount >= sub.goalLimit;
-
-  // ── Goal limit progress (for Goals Overview card) ─────────────
-  const goalUsagePct = (sub.goalLimit && !isUnlimitedGoals)
-    ? Math.min(100, Math.round((activeCount / sub.goalLimit) * 100))
-    : 0;
-
-  // ── Tx limit hit ───────────────────────────────────────────────
-  const txLimitHit = !isUnlimitedTx && sub.txLimit !== null && currentMonthTxnCount >= sub.txLimit;
-
-  // ── Gated create goal handler ──────────────────────────────────
-  const handleCreateGoal = () => {
-    if (goalLimitHit) {
-      setUpgradeModal({ open: true, reason: "goal_limit" });
-      return;
-    }
-    setModal(true);
-  };
+  // ── Create goal ────────────────────────────────────────────────
+  const handleCreateGoal = () => setModal(true);
 
   // ── Budget save ────────────────────────────────────────────────
   const startEditBudget = (key: string) => {
@@ -405,10 +373,6 @@ export function GoalsScreen() {
 
   // ── Quick-add transaction — gated by tx limit ─────────────────
   const handleQuickAdd = async (categoryKey: string) => {
-    if (txLimitHit) {
-      setUpgradeModal({ open: true, reason: "tx_limit" });
-      return;
-    }
     const val = parseFloat(quickAddAmount);
     if (!val || val <= 0) return notify.warning("Enter a valid amount");
     setQuickAddSaving(true);
@@ -483,17 +447,13 @@ export function GoalsScreen() {
           onClick={handleCreateGoal}
           style={{
             width: 40, height: 40, borderRadius: "50%",
-            background: goalLimitHit
-              ? (isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.1)")
-              : "linear-gradient(135deg, #D4AF37, #A8860C)",
+            background: "linear-gradient(135deg, #D4AF37, #A8860C)",
             display: "flex", alignItems: "center", justifyContent: "center",
-            border: goalLimitHit ? "1px solid rgba(212,175,55,0.3)" : "none",
+            border: "none",
             cursor: "pointer", position: "relative",
           }}
         >
-          {goalLimitHit
-            ? <Lock size={16} color="#D4AF37" />
-            : <Plus size={20} color="#000000" strokeWidth={2.25} />}
+          <Plus size={20} color="#000000" strokeWidth={2.25} />
         </button>
       </div>
 
@@ -601,55 +561,17 @@ export function GoalsScreen() {
                 </div>
 
                 {/* TRANSACTIONS */}
-                {(() => {
-                  const txPct = sub.txLimit ? Math.min(100, Math.round((currentMonthTxnCount / sub.txLimit) * 100)) : 0;
-                  const txAccent = isUnlimitedTx ? "#22C55E" : txPct >= 90 ? "#EF4444" : txPct >= 70 ? "#F59E0B" : "#22C55E";
-                  return (
-                    <div style={{
-                      background: "rgba(255,255,255,0.02)", borderRadius: 8,
-                      padding: "12px 8px",
-                      borderLeft: `2px solid ${txAccent}`,
-                    }}>
-                      <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Transactions</p>
-                      <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: txAccent, lineHeight: 1.2 }}>
-                        {isUnlimitedTx ? "∞" : `${currentMonthTxnCount}/${sub.txLimit}`}
-                      </p>
-                      {/* Micro progress bar — only for limited plans */}
-                      {!isUnlimitedTx && (
-                        <div style={{ height: 2, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginTop: 5 }}>
-                          <div style={{ height: "100%", width: `${txPct}%`, background: txAccent, borderRadius: 99, transition: "width 0.5s ease" }} />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Tx limit warning banner — only at 70%+ */}
-              {!isUnlimitedTx && sub.txLimit !== null && currentMonthTxnCount >= Math.floor(sub.txLimit * 0.7) && (
                 <div style={{
-                  background: txLimitHit ? "rgba(239,68,68,0.08)" : "rgba(245,158,11,0.06)",
-                  border: `1px solid ${txLimitHit ? "rgba(239,68,68,0.3)" : "rgba(245,158,11,0.2)"}`,
-                  borderRadius: 10, padding: "8px 12px", marginBottom: 14,
-                  display: "flex", alignItems: "center", justifyContent: "space-between",
-                  position: "relative", zIndex: 1,
+                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
+                  padding: "12px 8px",
+                  borderLeft: "2px solid #22C55E",
                 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <AlertTriangle size={12} color={txLimitHit ? "#EF4444" : "#F59E0B"} />
-                    <span style={{ fontFamily: "Inter", fontSize: 11, color: txLimitHit ? "#EF4444" : "#F59E0B" }}>
-                      {txLimitHit
-                        ? `Monthly limit reached (${sub.txLimit} transactions).`
-                        : `${sub.txLimit! - currentMonthTxnCount} transactions remaining this month.`}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => setUpgradeModal({ open: true, reason: "tx_limit" })}
-                    style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "Inter", fontSize: 10, color: "#D4AF37", fontWeight: 700 }}
-                  >
-                    Upgrade →
-                  </button>
+                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Transactions</p>
+                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: "#22C55E", lineHeight: 1.2 }}>
+                    {currentMonthTxnCount}
+                  </p>
                 </div>
-              )}
+              </div>
 
               {/* ── Progress bar — 8px, glowing tip ── */}
               <div style={{
@@ -805,7 +727,6 @@ export function GoalsScreen() {
                         <div style={{ height: 1, background: divider }} />
                         <button
                           onClick={() => {
-                            if (txLimitHit) { setUpgradeModal({ open: true, reason: "tx_limit" }); return; }
                             setQuickAddKey(isQuickAdding ? null : key);
                             setEditingBudget(null);
                             setQuickAddAmount("");
@@ -815,17 +736,15 @@ export function GoalsScreen() {
                             width: "100%", padding: "11px 16px",
                             background: isQuickAdding ? `${color}12` : "transparent",
                             border: "none",
-                            color: txLimitHit ? (isDay ? "#C0B090" : "#444") : (isQuickAdding ? color : isDay ? "#888" : "#555"),
+                            color: isQuickAdding ? color : isDay ? "#888" : "#555",
                             fontFamily: "Inter", fontSize: 12, fontWeight: 600,
                             cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                           }}
                         >
-                          {txLimitHit
-                            ? <><Lock size={12} color={isDay ? "#C0B090" : "#444"} /> Upgrade to log more expenses</>
-                            : <><Receipt size={13} color={isQuickAdding ? color : isDay ? "#888" : "#555"} />{isQuickAdding ? "Close" : `Log ${key} expense`}</>}
+                          <><Receipt size={13} color={isQuickAdding ? color : isDay ? "#888" : "#555"} />{isQuickAdding ? "Close" : `Log ${key} expense`}</>
                         </button>
 
-                        {isQuickAdding && !txLimitHit && (
+                        {isQuickAdding && (
                           <div style={{ padding: "14px 16px", background: `${color}08`, borderTop: `1px solid ${color}22` }}>
                             <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 1, marginBottom: 10 }}>LOG EXPENSE TO {key.toUpperCase()}</p>
                             <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
@@ -876,44 +795,20 @@ export function GoalsScreen() {
             </div>
           </div>
 
-          {/* ── Goals overview — with ACTIVE limit display + Unlock More ── */}
+          {/* ── Goals overview ── */}
           <div className="px-5" style={{ marginTop: 14 }}>
             <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
                 <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 3 }}>GOALS OVERVIEW</p>
-                {/* Unlock More — only when at/near limit and not unlimited */}
-                {!isUnlimitedGoals && goalLimitHit && (
-                  <button
-                    onClick={() => setUpgradeModal({ open: true, reason: "goal_limit" })}
-                    style={{
-                      background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.35)",
-                      borderRadius: 999, padding: "3px 10px", cursor: "pointer",
-                      display: "flex", alignItems: "center", gap: 4,
-                    }}
-                  >
-                    <Crown size={10} color="#D4AF37" />
-                    <span style={{ fontFamily: "Inter", fontSize: 9, color: "#D4AF37", fontWeight: 700 }}>Unlock More</span>
-                  </button>
-                )}
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 14 }}>
                 {/* ACTIVE — shows X or X/Y with mini bar if limited */}
                 <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.05)" }}>
                   <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>ACTIVE</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: goalLimitHit ? "#F59E0B" : "#D4AF37" }}>
-                    {activeLabel}
+                  <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: "#D4AF37" }}>
+                    {activeCount}
                   </p>
-                  {/* Mini usage bar — only when limited */}
-                  {!isUnlimitedGoals && (
-                    <div style={{ height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginTop: 5 }}>
-                      <div style={{
-                        height: "100%", width: `${goalUsagePct}%`, borderRadius: 99,
-                        background: goalLimitHit ? "#F59E0B" : "linear-gradient(90deg, #D4AF37, #A8860C)",
-                        transition: "width 0.6s ease",
-                      }} />
-                    </div>
-                  )}
                 </div>
 
                 {[
@@ -926,18 +821,6 @@ export function GoalsScreen() {
                   </div>
                 ))}
               </div>
-
-              {/* Goal limit hit — inline upsell message */}
-              {goalLimitHit && (
-                <div style={{ marginTop: 12, padding: "8px 12px", background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontFamily: "Inter", fontSize: 11, color: "#F59E0B" }}>
-                    You've hit your active goal limit of {sub.goalLimit}.
-                  </span>
-                  <button onClick={() => setUpgradeModal({ open: true, reason: "goal_limit" })} style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "Inter", fontSize: 10, color: "#D4AF37", fontWeight: 700 }}>
-                    Unlock →
-                  </button>
-                </div>
-              )}
 
               <div style={{ height: 1, background: "rgba(212,175,55,0.1)", margin: "14px 0" }} />
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -1114,16 +997,6 @@ export function GoalsScreen() {
           </div>
         </>
       )}
-
-      {/* ── Upgrade modal ─────────────────────────────────────────── */}
-      <UpgradeModal
-        open={upgradeModal.open}
-        onClose={() => setUpgradeModal((s) => ({ ...s, open: false }))}
-        onUpgrade={() => { setUpgradeModal((s) => ({ ...s, open: false })); navigate({ to: "/subscription" }); }}
-        reason={upgradeModal.reason}
-        currentPlan={sub.storedPlan}
-        usedCount={upgradeModal.reason === "goal_limit" ? activeCount : currentMonthTxnCount}
-      />
 
       <GoalModal open={modal} onClose={() => setModal(false)} />
       <BottomNav />
