@@ -15,7 +15,6 @@ interface FinancialReport {
   active_goals: { name: string; target: number; current: number; progress: number }[];
   net_worth: number;
   wealth_score: number;
-  subscription_plan: string;
   recent_transactions: { date: string; description: string; amount: number; type: "credit" | "debit" }[];
 }
 
@@ -118,7 +117,6 @@ function generateEmailHTML(report: FinancialReport, userEmail: string): string {
         <div style="background: linear-gradient(135deg, #111111, #0D0D0D); border: 1px solid rgba(212,175,55,0.3); border-radius: 12px; padding: 20px; text-align: right;">
           <div style="color: #8B7D5A; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;">Wealth Score</div>
           <div style="color: #D4AF37; font-size: 20px; font-weight: 800;">${report.wealth_score}<span style="font-size: 14px; color: #8B7D5A;">/100</span></div>
-          <div style="color: #8B7D5A; font-size: 11px;">${report.subscription_plan} Plan</div>
         </div>
       </div>
     </div>
