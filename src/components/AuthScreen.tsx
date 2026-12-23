@@ -681,7 +681,7 @@ function TrustBadges() {
   ];
 
   return (
-    <div style={{ display: "flex", gap: 10, marginBottom: 24, marginTop: 4 }}>
+    <div style={{ display: "flex", gap: 10, marginBottom: 0, marginTop: 4 }}>
       {badges.map((b, i) => (
         <div key={i} style={{
           flex: 1,
@@ -745,8 +745,8 @@ function ValueProps() {
   ];
 
   return (
-    <div style={{ marginTop: 24 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+    <div style={{ marginTop: 20 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
         <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
         <span style={{
           fontFamily: "Inter, sans-serif", fontSize: 9.5,
@@ -757,19 +757,19 @@ function ValueProps() {
         <div style={{ flex: 1, height: 1, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)" }} />
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {props.map((p, i) => (
           <div key={i} style={{
             background: isDay ? "#FFFFFF" : "rgba(255,255,255,0.02)",
             border: `1px solid ${isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)"}`,
             boxShadow: isDay ? "0 2px 8px rgba(0,0,0,0.03)" : "none",
             borderRadius: 12,
-            padding: "14px 16px",
+            padding: "10px 14px",
             display: "flex", alignItems: "center", gap: 14,
             animation: `${p.anim} 0.5s cubic-bezier(0.22,1,0.36,1) ${p.delay} both`,
           }}>
             <div style={{
-              width: 38, height: 38, borderRadius: 10, flexShrink: 0,
+              width: 36, height: 36, borderRadius: 10, flexShrink: 0,
               background: isDay ? "#F3EFE8" : "rgba(255,255,255,0.04)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
@@ -795,12 +795,12 @@ function ValueProps() {
 /* ─────────────────────────────────────────────
    CROWN HERO
 ───────────────────────────────────────────── */
-function CrownHero({ title, subtitle }: { title: string; subtitle: string }) {
+function CrownHero({ title, subtitle, tight = false }: { title: string; subtitle: string; tight?: boolean }) {
   const theme = useTheme();
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28 }}>
-      <div style={{ position: "relative", marginBottom: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: tight ? 18 : 28 }}>
+      <div style={{ position: "relative", marginBottom: tight ? 12 : 16 }}>
         <div style={{
           position: "absolute", inset: -20, borderRadius: "50%",
           background: "radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 70%)",
@@ -903,7 +903,7 @@ export function AuthScreen() {
         minHeight: "100vh", background: pageBg,
         display: "flex", flexDirection: "column",
         overflowY: "auto", scrollBehavior: "smooth",
-        padding: "64px 24px 48px", boxSizing: "border-box",
+        padding: mode === "landing" ? "40px 24px 28px" : "64px 24px 48px", boxSizing: "border-box",
         transition: "background 0.3s ease",
       }}>
         <div
@@ -920,6 +920,7 @@ export function AuthScreen() {
             <CrownHero
               title={heroData[mode]?.title ?? ""}
               subtitle={heroData[mode]?.subtitle ?? ""}
+              tight={mode === "landing"}
             />
           )}
 
@@ -930,31 +931,28 @@ export function AuthScreen() {
               {/* Trust badges */}
               <TrustBadges />
 
-              {/* CTAs */}
-              <div style={{ display: "flex", flexDirection: "row", gap: 10, width: "100%" }}>
+              {/* What you get */}
+              <ValueProps />
+
+              {/* CTAs — compact, directly under the feature list */}
+              <div style={{ display: "flex", flexDirection: "row", gap: 10, width: "100%", marginTop: 20 }}>
                 <button
                   className="cta-primary"
                   onClick={() => setTermsOpen(true)}
                   style={{
                     ...dynGoldButton,
-                    flex: 1,
-                    height: 52,
-                    fontSize: 13,
+                    flex: 1.25,
+                    height: 46,
+                    fontSize: 14,
+                    fontWeight: 700,
                     padding: "0 8px",
                     display: "flex",
-                    flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 3,
-                    lineHeight: 1.15,
+                    letterSpacing: "0.01em",
                   }}
                 >
-                  <span style={{ fontWeight: 700, fontSize: 13, letterSpacing: "0.01em" }}>
-                    Get Started Free
-                  </span>
-                  <span style={{ fontSize: 9, opacity: 0.72, fontWeight: 400, letterSpacing: "0.02em" }}>
-                    No credit card required
-                  </span>
+                  Get Started Free
                 </button>
 
                 <button
@@ -962,8 +960,8 @@ export function AuthScreen() {
                   onClick={() => changeMode("signin")}
                   style={{
                     flex: 1,
-                    height: 52,
-                    fontSize: 13,
+                    height: 46,
+                    fontSize: 14,
                     fontWeight: 700,
                     fontFamily: "Inter, sans-serif",
                     letterSpacing: "0.02em",
@@ -978,9 +976,6 @@ export function AuthScreen() {
                   Sign In
                 </button>
               </div>
-
-              {/* Value props */}
-              <ValueProps />
 
             </div>
           )}
