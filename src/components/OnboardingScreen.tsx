@@ -1,7 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useTheme } from "@/hooks/useTheme";
 import { BrandedBackground } from "./BrandedBackground";
-import { LegalTrustBar } from "./LegalTrustBar";
 
 const ONBOARDING_CSS = `
 /* ── CTA pulse-glow (unchanged) ──────────────────────────────────── */
@@ -169,58 +168,46 @@ export function OnboardingScreen() {
             MILIKI turns today's daily choices into lasting generational wealth.
           </p>
 
-          {/* Legal trust bar — enters after body copy settles */}
-          <div style={{ animation: "content-fade-up 0.55s ease 1.50s both", width: "100%" }}>
-            <LegalTrustBar />
-          </div>
-
-        </div>
-
-        {/*
-          ── Benefits triptych ────────────────────────────────────────
-          Sits between content and CTA — fills the dead space with signal,
-          not decoration. Three one-word promises map to the financial
-          journey: Track (awareness) → Grow (accumulation) → Protect
-          (preservation). Dot separators echo the gold rule above.
-          Enters just before the CTA to prime the user for the tap.
-        */}
-        <div
-          style={{
-            display:        "flex",
-            justifyContent: "center",
-            alignItems:     "center",
-            gap:            0,
-            paddingBottom:  20,
-            animation:      "content-fade-up 0.55s ease 1.65s both",
-          }}
-        >
-          {BENEFITS.map((label, i) => (
-            <span key={label} style={{ display: "flex", alignItems: "center" }}>
-              <span
-                style={{
-                  fontSize:      11,
-                  fontWeight:    700,
-                  color:         theme.gold,
-                  letterSpacing: "1.5px",
-                  opacity:       0.80,
-                  padding:       "0 12px",
-                }}
-              >
-                {label.toUpperCase()}
-              </span>
-              {i < BENEFITS.length - 1 && (
+          {/* Track · Grow · Protect */}
+          <div
+            style={{
+              display:        "flex",
+              justifyContent: "center",
+              alignItems:     "center",
+              gap:            0,
+              marginTop:      36,
+              animation:      "content-fade-up 0.55s ease 1.45s both",
+            }}
+          >
+            {BENEFITS.map((label, i) => (
+              <span key={label} style={{ display: "flex", alignItems: "center" }}>
                 <span
                   style={{
-                    display:    "block",
-                    width:      1,
-                    height:     12,
-                    background: theme.gold,
-                    opacity:    0.30,
+                    fontSize:      11,
+                    fontWeight:    700,
+                    color:         theme.gold,
+                    letterSpacing: "1.5px",
+                    opacity:       0.80,
+                    padding:       "0 12px",
                   }}
-                />
-              )}
-            </span>
-          ))}
+                >
+                  {label.toUpperCase()}
+                </span>
+                {i < BENEFITS.length - 1 && (
+                  <span
+                    style={{
+                      display:    "block",
+                      width:      1,
+                      height:     12,
+                      background: theme.gold,
+                      opacity:    0.30,
+                    }}
+                  />
+                )}
+              </span>
+            ))}
+          </div>
+
         </div>
 
         {/*
