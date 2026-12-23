@@ -29,13 +29,7 @@ jobs:
           java-version: '21'
 
       - name: Install dependencies
-        run: |
-          rm -f package-lock.json
-          npm install @tanstack/react-query@latest @tanstack/react-router@latest --legacy-peer-deps
-          npm install --legacy-peer-deps
-
-      - name: Align Capacitor Versions
-        run: npm install @capacitor/core@6 @capacitor/android@6 @capacitor/cli@6 --save --legacy-peer-deps
+        run: npm ci
 
       - name: Build Web App
         run: npm run build
@@ -79,7 +73,6 @@ jobs:
 
       - name: Generate App Icon
         run: |
-          npm install -D @capacitor/assets@3 --legacy-peer-deps
           mkdir -p assets
           cp public/miliki-icon-512.png assets/icon.png
           npx @capacitor/assets generate --android
