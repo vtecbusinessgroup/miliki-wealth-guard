@@ -30,6 +30,9 @@ function capacitorPlatform(): 'android' | 'ios' | 'web' {
   return 'web'
 }
 
+// TEMPORARY: shows where push setup stops. Remove once it works.
+const report = (message: string) => notify.info(`Push: ${message}`, { duration: 15000 })
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function usePushNotifications(): void {
@@ -38,7 +41,10 @@ export function usePushNotifications(): void {
   useEffect(() => {
     if (loading) return
     if (!Capacitor.isNativePlatform()) return
-    if (!Capacitor.isPluginAvailable('PushNotifications')) return
+    if (!Capacitor.isPluginAvailable('PushNotifications')) {
+      report('this APK has no push plugin')
+      return
+    }
 
     // Signed out: drop the device token so this phone stops receiving
     // the previous user's alerts.
@@ -55,7 +61,8 @@ export function usePushNotifications(): void {
 
       let perm = await PushNotifications.checkPermissions()
       if (perm.receive === 'prompt') perm = await PushNotifications.requestPermissions()
-      if (perm.receive !== 'granted' || cancelled) return
+      if (cancelled) return
+      if (perm.receive !== 'granted') return report(`permission is ${perm.receive}`)
 
       // Listeners go on before register(), so the token event is not missed.
       await PushNotifications.removeAllListeners()
@@ -72,21 +79,22 @@ export function usePushNotifications(): void {
           },
           { onConflict: 'user_id,device_fingerprint' }
         )
-        if (error) console.error('[push] token save failed:', error.message)
+        report(error ? `token save failed: ${error.message}` : 'this phone is registered')
       })
 
       await PushNotifications.addListener('registrationError', (err) => {
-        console.error('[push] registration error:', err.error)
+        report(`Firebase registration error: ${err.error}`)
       })
 
       await PushNotifications.addListener('pushNotificationReceived', (n) => {
         notify.info(`${n.title ?? 'MILIKI'}: ${n.body ?? ''}`, { duration: 5000 })
       })
 
+      report('asking Firebase for a token')
       await PushNotifications.register()
     }
 
-    bootstrap().catch((e) => console.error('[push] setup failed:', e))
+    bootstrap().catch((e) => report(`setup failed: ${e?.message ?? e}`))
 
     return () => {
       cancelled = true
