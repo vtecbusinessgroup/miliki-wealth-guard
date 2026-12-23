@@ -395,9 +395,14 @@ export function ProfileScreen() {
               </button>
 
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h2 className="font-display" style={{ fontSize: 19, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.25, margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.5)", margin: 0 }}>Name</p>
+                <h2 style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.3, margin: "1px 0 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {fullName}
                 </h2>
+
+                {profile?.miliki_id && (
+                  <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.5)", margin: 0, marginTop: 9 }}>Account ID</p>
+                )}
 
                 {profile?.miliki_id && (
                   <button
@@ -411,9 +416,9 @@ export function ProfileScreen() {
                         notify.error("Could not copy — try manually");
                       }
                     }}
-                    style={{ display: "flex", alignItems: "center", gap: 7, background: "none", border: "none", padding: "5px 0 3px", cursor: "pointer" }}
+                    style={{ display: "flex", alignItems: "center", gap: 7, background: "none", border: "none", padding: "1px 0 0", cursor: "pointer" }}
                   >
-                    <span style={{ fontFamily: "'Courier New', monospace", fontSize: 12.5, fontWeight: 700, letterSpacing: 1.2, color: BRAND_GOLD }}>
+                    <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, letterSpacing: 1, fontVariantNumeric: "tabular-nums", color: BRAND_GOLD }}>
                       {profile.miliki_id}
                     </span>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(212,175,55,0.8)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -423,26 +428,29 @@ export function ProfileScreen() {
                   </button>
                 )}
 
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.45)", margin: 0 }}>
-                  Member since {joinDate}
-                </p>
               </div>
             </div>
 
-            {/* One quiet line: goals, streak, membership */}
+            {/* Three equal columns */}
             <div style={{
-              display: "flex", alignItems: "center", gap: 24,
+              display: "grid", gridTemplateColumns: "1fr 1fr 1fr",
               marginTop: 14, paddingTop: 12,
-              borderTop: "1px solid rgba(212,175,55,0.18)",
-              fontFamily: "Inter", fontSize: 11.5, color: "rgba(255,255,255,0.55)",
+              borderTop: "1px solid rgba(212,175,55,0.22)",
+              fontFamily: "Inter", textAlign: "center",
             }}>
-              <span>
-                <b style={{ color: "#FFFFFF", fontSize: 13 }}>{activeGoals}</b> active {activeGoals === 1 ? "goal" : "goals"}
-              </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                <Flame size={13} color={streak > 0 ? "#F97316" : "rgba(255,255,255,0.3)"} />
-                <b style={{ color: streak > 0 ? "#F97316" : "#FFFFFF", fontSize: 13 }}>{streak}</b> day streak
-              </span>
+              {[
+                { label: "Active goals", value: String(activeGoals), flame: false },
+                { label: "Day streak",   value: String(streak),      flame: true },
+                { label: "Member since", value: joinDate.replace(/^([A-Za-z]{3})[A-Za-z]*/, "$1"), flame: false },
+              ].map((item, i) => (
+                <div key={item.label} style={{ borderLeft: i > 0 ? "1px solid rgba(212,175,55,0.18)" : "none" }}>
+                  <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, fontSize: 16, fontWeight: 700, color: "#FFFFFF", margin: 0, lineHeight: 1.3, whiteSpace: "nowrap" }}>
+                    {item.flame && <Flame size={14} color={streak > 0 ? "#F97316" : "rgba(255,255,255,0.3)"} />}
+                    {item.value}
+                  </p>
+                  <p style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", margin: "2px 0 0" }}>{item.label}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
