@@ -77,7 +77,7 @@ jobs:
       - name: Update App Version
         run: |
           sed -i 's/versionName "1.0"/versionName "2027.1.15"/g' android/app/build.gradle
-          sed -i 's/versionCode 1/versionCode 13/g' android/app/build.gradle
+          sed -i 's/versionCode 1$/versionCode ${{ github.run_number }}/' android/app/build.gradle
 
       - name: Generate App Icon
         run: |
@@ -110,12 +110,22 @@ jobs:
         run: |
           cd android
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Prepare APK
+      - name: Sign release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          test -n "$KEYSTORE_BASE64" -a -n "$KEYSTORE_PASSWORD" || { echo "Signing secrets are missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           mkdir -p release-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/miliki.apk
+          "$TOOLS/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 --ks-key-alias miliki \
+            --ks-pass env:KEYSTORE_PASSWORD --out release-apk/miliki.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" verify release-apk/miliki.apk
+          rm "$RUNNER_TEMP/release.p12"
 
       - name: Install AWS CLI
         run: pip install awscli
