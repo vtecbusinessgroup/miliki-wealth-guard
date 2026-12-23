@@ -7,8 +7,7 @@ export function BrandedBackground() {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: -1, overflow: "hidden" }}>
       <img
-        key={isDay ? "day" : "night"}
-        src={isDay ? "/miliki-day-bg.jpg" : "/miliki-night-bg.jpg"}
+        src="/miliki-day-bg.jpg"
         alt=""
         style={{
           position: "absolute",
