@@ -118,9 +118,7 @@ export const Route = createFileRoute('/api/support/chat')({
           process.env.VITE_SUPABASE_ANON_KEY ||
           import.meta.env.VITE_SUPABASE_ANON_KEY
         const GEMINI_API_KEY =
-          process.env.GEMINI_API_KEY ||
-          process.env.VITE_GEMINI_API_KEY ||
-          import.meta.env.VITE_GEMINI_API_KEY
+          process.env.GEMINI_API_KEY
 
         if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !GEMINI_API_KEY) {
           return jsonResponse(
