@@ -1,32 +1,18 @@
 // Supabase Edge Function: send-miliki-notifications
 //
 // TWO CALL MODES
-//   1. Batch (from pg_cron, see the `realtime_notification_dispatch`
-//      migration):      { "category": "wealth_tips" }
-//      -> dispatches to every user with that category enabled.
-//   2. Real-time (from a Postgres trigger on public.transactions):
-//      { "mode": "realtime", "category": "transaction_alerts",
-//        "user_id": "...", "context": { "type", "amount", "category" } }
-//      -> dispatches to exactly one user, instantly, with the actual
-//        transaction details baked into the message.
+//   1. Batch (from pg_cron): { "category": "wealth_tips" }
+//   2. Real-time (from the trigger on public.transactions):
+//      { "mode": "realtime", "category": "transaction_alerts", "user_id": "...",
+//        "context": { "type", "amount", "category" } }
 //
-// Both modes write a row to app_notifications (in-app bell) and send a
-// branded email from info@vtecgroup.co.ke via Resend.
+// Both modes write to app_notifications, send a push to registered devices
+// and send a branded email via Resend.
 //
-// AUTH - this function is deployed with verify_jwt = true. Callers (the
-// Postgres trigger on transactions, and the two pg_cron jobs) authenticate
-// with the project's own anon key as a Bearer token - Supabase's gateway
-// validates that JWT before this code ever runs, so no custom secret
-// needs to be provisioned or kept in sync by hand. The anon key is
-// stored in Supabase Vault ('miliki_anon_key') and the database
-// migration already wires it into every call.
+// AUTH: verify_jwt = true AND the x-miliki-secret header (Vault
+// 'miliki_trigger_secret'), because the anon key is public.
 //
-// SECRET NEEDED (Supabase -> Edge Functions -> Secrets):
-//   RESEND_API_KEY - from resend.com, with the vtecgroup.co.ke domain
-//                     verified so mail can legitimately come from
-//                     info@vtecgroup.co.ke. Without it, notifications
-//                     still land in-app; only the email leg is skipped.
-//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY - auto-injected by Supabase
+// SECRETS: RESEND_API_KEY, FCM_SERVICE_ACCOUNT. A missing one skips that leg.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -36,6 +22,25 @@ const FROM_ADDRESS = "MILIKI by VTEC <info@vtecgroup.co.ke>";
 type Category = "goal_reminders" | "wealth_tips" | "transaction_alerts" | "miliki_updates" | "investment_alerts";
 
 type TxnContext = { type?: string; amount?: number; category?: string };
+
+// One tip per day, in order; the list repeats after two weeks.
+const WEALTH_TIPS = [
+  "Pay yourself first: move something to savings the day money comes in, before you spend.",
+  "Small, consistent deposits build the habit. MILIKI Rank is built to reward exactly that.",
+  "Check your M-Pesa fees this week. Fewer, planned sends can cost less than many small ones.",
+  "Give every shilling a job. Set a budget for your top three spending categories.",
+  "Aim for an emergency fund of three to six months of expenses. Start with one week.",
+  "Before a non-essential buy, wait 24 hours. If you still want it, plan for it.",
+  "Review last week's spending today. One leak you can name is one you can fix.",
+  "Borrowing to spend costs you twice. Check the full cost of a mobile loan before taking it.",
+  "A goal with a date gets funded. Add a target date to one of your savings goals.",
+  "When your income rises, raise your savings before your lifestyle.",
+  "List your subscriptions and auto-payments. Cancel one you no longer use.",
+  "Understand an investment before you put money in. Start with how you get it back.",
+  "Plan school fees, rent and annual bills monthly so they never surprise you.",
+  "Higher returns usually carry higher risk. Be wary of anyone promising both safety and fast growth.",
+];
+const todaysTip = () => WEALTH_TIPS[Math.floor((Date.now() + 3 * 3600_000) / 86_400_000) % WEALTH_TIPS.length];
 
 const TEMPLATES: Record<Category, {
   subject: string;
@@ -54,7 +59,7 @@ const TEMPLATES: Record<Category, {
   wealth_tips: {
     subject: "Today's wealth-building insight from MILIKI",
     title: "Your daily wealth tip",
-    body: () => "Small, consistent deposits beat occasional large ones - MILIKI Rank is built to reward exactly that habit.",
+    body: () => todaysTip(),
     cta: "See today's tip",
     ctaUrl: "https://miliki.vtecgroup.co.ke/home",
   },
