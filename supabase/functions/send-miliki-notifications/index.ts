@@ -148,6 +148,59 @@ async function sendEmail(to: string, subject: string, html: string, apiKey: stri
   if (!res.ok) throw new Error(`Resend error: ${await res.text()}`);
 }
 
+// ── Push (FCM HTTP v1) ───────────────────────────────────────────
+// Needs the FCM_SERVICE_ACCOUNT secret: the Firebase service account JSON.
+const b64url = (data: string | ArrayBuffer) => {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+async function fcmAuth() {
+  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
+  if (!raw) return null;
+  const sa = JSON.parse(raw);
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  }))}`;
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${b64url(sig)}` }),
+  });
+  if (!res.ok) throw new Error(`FCM auth error: ${await res.text()}`);
+  return { projectId: sa.project_id as string, accessToken: (await res.json()).access_token as string };
+}
+
+// deno-lint-ignore no-explicit-any
+async function sendPush(supabase: any, auth: { projectId: string; accessToken: string }, userId: string, title: string, body: string, category: string) {
+  const { data, error } = await supabase.from("device_tokens")
+    .select("token").eq("user_id", userId).eq("is_active", true);
+  if (error) throw error;
+  let pushed = 0;
+  for (const { token } of data ?? []) {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${auth.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token, notification: { title, body }, data: { category } } }),
+    });
+    if (res.ok) { pushed++; continue; }
+    const detail = await res.text();
+    if (detail.includes("UNREGISTERED")) {
+      await supabase.from("device_tokens").update({ is_active: false }).eq("token", token);
+    } else {
+      console.error("FCM send failed:", detail);
+    }
+  }
+  return pushed;
+}
+
 Deno.serve(async (req) => {
   try {
     const payload = await req.json();
@@ -182,6 +235,9 @@ Deno.serve(async (req) => {
     }
 
     let sent = 0;
+    let pushed = 0;
+    // A push problem must never block the in-app alert or the email.
+    const push = await fcmAuth().catch((e) => { console.error(e); return null; });
     for (const p of profiles) {
       const name = p.full_name?.split(" ")[0] || "there";
       const bodyText = tpl.body(name, payload.context);
@@ -193,6 +249,14 @@ Deno.serve(async (req) => {
         body: bodyText,
         email_sent: false,
       });
+
+      if (push) {
+        try {
+          pushed += await sendPush(supabase, push, p.id, tpl.title, bodyText, category);
+        } catch (e) {
+          console.error(`Push failed for ${p.id}:`, e);
+        }
+      }
 
       if (p.email && resendKey) {
         try {
@@ -210,7 +274,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ category, mode: payload.mode ?? "batch", recipients: profiles.length, emailsSent: sent }), {
+    return new Response(JSON.stringify({ category, mode: payload.mode ?? "batch", recipients: profiles.length, emailsSent: sent, pushesSent: pushed }), {
       headers: { "Content-Type": "application/json" },
     });
   } catch (e) {
