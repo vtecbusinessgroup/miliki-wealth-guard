@@ -203,16 +203,24 @@ async function sendPush(supabase: any, auth: { projectId: string; accessToken: s
 
 Deno.serve(async (req) => {
   try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    // Only the database trigger and cron jobs know this secret.
+    const { data: secret, error: secretError } = await supabase.rpc("miliki_trigger_secret");
+    if (secretError) throw secretError;
+    if (!secret || req.headers.get("x-miliki-secret") !== secret) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    }
+
     const payload = await req.json();
     const category: Category = payload.category;
     if (!category || !TEMPLATES[category]) {
       return new Response(JSON.stringify({ error: "Unknown or missing category" }), { status: 400 });
     }
 
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const tpl = TEMPLATES[category];
 
