@@ -56,36 +56,18 @@ export const DAY: Theme = {
 
 const STORAGE_KEY = "miliki_theme_override";
 
-// ─── Time-based mode ──────────────────────────────────────────────────────────
+// ─── Default mode ─────────────────────────────────────────────────────────────
 //
-//   Day   → 07:00 – 18:59  (7:00 AM  to  6:59 PM)
-//   Night → 19:00 – 06:59  (7:00 PM  to  6:59 AM)
-//
-//   Uses the device's LOCAL clock — completely independent of the OS
-//   dark/light mode preference. A phone in OS dark-mode at noon still
-//   receives day theme; a phone in OS light-mode at midnight gets night.
-
-function getTimeBasedMode(): ThemeMode {
-  const hour = new Date().getHours(); // 0-23, device local time
-  return hour >= 7 && hour <= 18 ? "day" : "night";
-}
-
-// ─── Initial mode resolution ──────────────────────────────────────────────────
-//
-//   Priority order:
-//     1. User's explicit manual override (stored in localStorage)  ← always wins
-//     2. Device clock (time-based automatic)                       ← new default
-//
-//   Previously this fell back to hardcoded "day", which meant the night
-//   SplashScreen background never showed regardless of the time.
+//   MILIKI opens in LIGHT (day) mode for everyone, at any hour of the day.
+//   The only way it changes is when the user picks Dark themselves under
+//   Profile → Settings → Appearance; that choice is remembered on the device.
 
 function getInitialMode(): ThemeMode {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "day" || stored === "night") return stored;
   } catch {}
-  // No manual override stored → determine from device clock
-  return getTimeBasedMode();
+  return "day";
 }
 
 interface ThemeContextValue {
@@ -106,34 +88,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.background = theme.pageBg;
     document.body.style.background = theme.pageBg;
   }, [theme.pageBg]);
-
-  // ── Automatic time-based switching ────────────────────────────────────────
-  //
-  //   Polls every 30 seconds. When the clock crosses 07:00 or 19:00 the
-  //   theme flips automatically — no app restart needed.
-  //
-  //   Only fires when the user has NO manual override stored. If a user
-  //   explicitly chose "night" in ProfileScreen, their choice is respected
-  //   and the auto-switch stays silent until they clear the override.
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (!stored) {
-          // No manual preference → keep in sync with the clock
-          const timeBased = getTimeBasedMode();
-          setModeState(prev => (prev !== timeBased ? timeBased : prev));
-        }
-      } catch {
-        // localStorage unavailable → always follow the clock
-        const timeBased = getTimeBasedMode();
-        setModeState(prev => (prev !== timeBased ? timeBased : prev));
-      }
-    }, 30_000); // 30-second poll — reliable across background, sleep, DST
-
-    return () => clearInterval(id);
-  }, []);
 
   const setMode = (next: ThemeMode) => {
     try { localStorage.setItem(STORAGE_KEY, next); } catch {}
