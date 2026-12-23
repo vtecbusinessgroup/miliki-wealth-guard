@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Camera, Shield, BarChart2, TrendingUp, TrendingDown, Target, PiggyBank,
@@ -334,21 +334,9 @@ export function ProfileScreen() {
           0%, 100% { box-shadow: 0 0 0 0px rgba(212,175,55,0.45), 0 0 0 3px rgba(212,175,55,0.12); }
           50%       { box-shadow: 0 0 0 4px rgba(212,175,55,0.18), 0 0 0 8px rgba(212,175,55,0.05); }
         }
-        @keyframes id-glow {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.0); }
-          50%       { box-shadow: 0 0 10px 1px rgba(212,175,55,0.15); }
-        }
         @keyframes fade-up {
           from { opacity: 0; transform: translateY(8px); }
           to   { opacity: 1; transform: translateY(0);   }
-        }
-        .profile-stat-col:hover .profile-stat-value {
-          color: #D4AF37 !important;
-          transition: color 0.2s ease;
-        }
-        .edit-profile-btn:active {
-          transform: scale(0.98) !important;
-          background: rgba(212,175,55,0.05) !important;
         }
         .id-copy-btn:active {
           opacity: 0.7;
@@ -377,174 +365,89 @@ export function ProfileScreen() {
             background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.55), transparent)",
           }} />
 
-          <div style={{ position: "relative", zIndex: 1, padding: "16px 18px 16px" }}>
-            <p style={{
-              fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.55)",
-              letterSpacing: 2, fontWeight: 600, textAlign: "center", marginBottom: 10,
-            }}>
-              YOUR ACCOUNT
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+          <div style={{ position: "relative", zIndex: 1, padding: 16 }}>
+            {/* Identity: photo, name, account ID */}
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <button
                 onClick={() => setEditOpen(true)}
-                style={{ position: "relative", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", marginBottom: 10 }}
+                aria-label="Edit profile"
+                style={{ position: "relative", flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer" }}
               >
-                <div style={{ width: 70, height: 70, borderRadius: "50%", animation: "avatar-ring-pulse 3s ease-in-out infinite" }}>
-                  <div className="flex items-center justify-center font-display text-white" style={{
-                    width: 70, height: 70, borderRadius: "50%",
-                    background: profile?.avatar_url
-                      ? `url(${profile.avatar_url}) center/cover`
-                      : `linear-gradient(145deg, #D4AF37 0%, #A8860C 60%, #6B5200 100%)`,
-                    fontSize: 22, fontWeight: 700,
-                    border: "2px solid rgba(212,175,55,0.45)",
-                  }}>
-                    {!profile?.avatar_url && initial}
-                  </div>
+                <div className="flex items-center justify-center font-display text-white" style={{
+                  width: 64, height: 64, borderRadius: "50%",
+                  background: profile?.avatar_url
+                    ? `url(${profile.avatar_url}) center/cover`
+                    : `linear-gradient(145deg, #D4AF37 0%, #A8860C 60%, #6B5200 100%)`,
+                  fontSize: 22, fontWeight: 700,
+                  border: "2px solid rgba(212,175,55,0.45)",
+                  animation: "avatar-ring-pulse 3s ease-in-out infinite",
+                }}>
+                  {!profile?.avatar_url && initial}
                 </div>
                 <div className="flex items-center justify-center" style={{
-                  position: "absolute", bottom: 1, right: 1,
-                  width: 20, height: 20, borderRadius: "50%",
+                  position: "absolute", bottom: -2, right: -2,
+                  width: 24, height: 24, borderRadius: "50%",
                   background: "linear-gradient(135deg, #D4AF37, #A8860C)",
                   border: "2px solid #0A0A0A",
                 }}>
-                  <Camera size={8} color="#000" />
+                  <Camera size={11} color="#000" />
                 </div>
               </button>
 
-              <h2 className="font-display" style={{ fontSize: 19, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.2, margin: 0 }}>
-                {fullName}
-              </h2>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h2 className="font-display" style={{ fontSize: 19, fontWeight: 700, color: "#FFFFFF", lineHeight: 1.25, margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {fullName}
+                </h2>
 
-              <span style={{
-                display: "inline-flex", alignItems: "center", gap: 5, marginTop: 6,
-                background: "rgba(212,175,55,0.1)",
-                border: `1px solid ${BRAND_GOLD}50`,
-                borderRadius: 999, padding: "3px 11px",
-                fontFamily: "Inter", fontSize: 9, fontWeight: 700,
-                color: BRAND_GOLD, letterSpacing: 1.2,
-              }}>
-                <Sparkles size={8} color={BRAND_GOLD} />
-                MILIKI MEMBER
-              </span>
-
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 4, letterSpacing: 0.2 }}>
-                Member since {joinDate}
-              </p>
-            </div>
-
-            {profile?.miliki_id && (
-              <button
-                className="id-copy-btn"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(profile.miliki_id!);
-                    notify.success("MILIKI ID copied to clipboard");
-                  } catch {
-                    notify.error("Could not copy — try manually");
-                  }
-                }}
-                style={{
-                  display: "block", width: "100%", textAlign: "left",
-                  marginTop: 12,
-                  background: "rgba(212,175,55,0.05)",
-                  border: "1px solid rgba(212,175,55,0.22)",
-                  borderRadius: 12,
-                  padding: "8px 14px",
-                  animation: "id-glow 4s ease-in-out infinite",
-                  cursor: "pointer",
-                  transition: "opacity 0.15s ease",
-                }}
-              >
-                <p style={{
-                  fontFamily: "Inter", fontSize: 8, color: "rgba(212,175,55,0.55)",
-                  letterSpacing: 2.5, fontWeight: 700, marginBottom: 4,
-                }}>
-                  ACCOUNT ID
-                </p>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <p style={{
-                    fontFamily: "'Courier New', monospace",
-                    fontSize: 14, fontWeight: 700, letterSpacing: 3.8,
-                    color: "#FFFFFF",
-                    userSelect: "all", WebkitUserSelect: "all",
-                    margin: 0,
-                  }}>
-                    {profile.miliki_id}
-                  </p>
-                  <div style={{
-                    width: 26, height: 26, borderRadius: 7, flexShrink: 0,
-                    background: "rgba(212,175,55,0.1)", border: "1px solid rgba(212,175,55,0.25)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                  }}>
+                {profile?.miliki_id && (
+                  <button
+                    className="id-copy-btn"
+                    aria-label="Copy MILIKI ID"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(profile.miliki_id!);
+                        notify.success("MILIKI ID copied to clipboard");
+                      } catch {
+                        notify.error("Could not copy — try manually");
+                      }
+                    }}
+                    style={{ display: "flex", alignItems: "center", gap: 7, background: "none", border: "none", padding: "5px 0 3px", cursor: "pointer" }}
+                  >
+                    <span style={{ fontFamily: "'Courier New', monospace", fontSize: 12.5, fontWeight: 700, letterSpacing: 1.2, color: BRAND_GOLD }}>
+                      {profile.miliki_id}
+                    </span>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(212,175,55,0.8)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                     </svg>
-                  </div>
-                </div>
-              </button>
-            )}
+                  </button>
+                )}
 
-            <div style={{
-              display: "flex", alignItems: "stretch",
-              marginTop: 10,
-              background: "rgba(255,255,255,0.03)",
-              border: "1px solid rgba(255,255,255,0.07)",
-              borderRadius: 11, overflow: "hidden",
-            }}>
-              {[
-                { label: "GOALS",  value: String(activeGoals),               sub: "active",     icon: null,                        color: "#FFFFFF" },
-                { label: "STREAK", value: streak > 0 ? `${streak}d` : "—",  sub: "day streak", icon: streak > 0 ? "flame" : null, color: streak > 0 ? "#F97316" : "#FFFFFF" },
-                { label: "STATUS", value: "Member",                        sub: "active",     icon: null,                        color: "#FFFFFF" },
-              ].map((p, i, arr) => (
-                <Fragment key={p.label}>
-                  <div className="profile-stat-col" style={{ flex: 1, padding: "6px 6px", textAlign: "center" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 7.5, color: "rgba(255,255,255,0.3)", letterSpacing: 2, fontWeight: 600, marginBottom: 4 }}>
-                      {p.label}
-                    </p>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
-                      {p.icon === "flame" && <Flame size={11} color="#F97316" />}
-                      <p className="profile-stat-value" style={{
-                        fontSize: p.label === "RANK" ? 11 : 14,
-                        fontWeight: 700, color: p.color,
-                        margin: 0, lineHeight: 1,
-                        fontFamily: "Inter",
-                        transition: "color 0.2s ease",
-                      }}>
-                        {p.value}
-                      </p>
-                    </div>
-                    <p style={{ fontFamily: "Inter", fontSize: 7.5, color: "rgba(255,255,255,0.22)", marginTop: 3, letterSpacing: 0.4 }}>
-                      {p.sub}
-                    </p>
-                  </div>
-                  {i < arr.length - 1 && (
-                    <div style={{ width: 1, background: "rgba(255,255,255,0.07)", margin: "6px 0" }} />
-                  )}
-                </Fragment>
-              ))}
+                <p style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.45)", margin: 0 }}>
+                  Member since {joinDate}
+                </p>
+              </div>
             </div>
 
-            <button
-              className="edit-profile-btn"
-              onClick={() => setEditOpen(true)}
-              style={{
-                marginTop: 8, width: "100%", height: 36,
-                borderRadius: 10,
-                background: "linear-gradient(135deg, rgba(212,175,55,0.12), rgba(212,175,55,0.06))",
-                border: "1px solid rgba(212,175,55,0.38)",
-                boxShadow: "0 0 15px rgba(212,175,55,0.05)",
-                color: BRAND_GOLD,
-                fontFamily: "Inter", fontSize: 12, fontWeight: 700,
-                letterSpacing: 0.5, cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                transition: "transform 0.15s ease, background 0.15s ease",
-              }}
-            >
-              <Camera size={12} color={BRAND_GOLD} />
-              Edit Profile
-            </button>
+            {/* One quiet line: goals, streak, membership */}
+            <div style={{
+              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+              marginTop: 14, paddingTop: 12,
+              borderTop: "1px solid rgba(212,175,55,0.18)",
+              fontFamily: "Inter", fontSize: 11.5, color: "rgba(255,255,255,0.55)",
+            }}>
+              <span>
+                <b style={{ color: "#FFFFFF", fontSize: 13 }}>{activeGoals}</b> active {activeGoals === 1 ? "goal" : "goals"}
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <Flame size={13} color={streak > 0 ? "#F97316" : "rgba(255,255,255,0.3)"} />
+                <b style={{ color: streak > 0 ? "#F97316" : "#FFFFFF", fontSize: 13 }}>{streak}</b> day streak
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: BRAND_GOLD, fontWeight: 700 }}>
+                <Sparkles size={11} color={BRAND_GOLD} />
+                Member
+              </span>
+            </div>
           </div>
         </div>
       </div>
