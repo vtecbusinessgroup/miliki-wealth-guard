@@ -431,7 +431,7 @@ export function ProfileScreen() {
 
             {/* One quiet line: goals, streak, membership */}
             <div style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+              display: "flex", alignItems: "center", gap: 24,
               marginTop: 14, paddingTop: 12,
               borderTop: "1px solid rgba(212,175,55,0.18)",
               fontFamily: "Inter", fontSize: 11.5, color: "rgba(255,255,255,0.55)",
@@ -443,35 +443,43 @@ export function ProfileScreen() {
                 <Flame size={13} color={streak > 0 ? "#F97316" : "rgba(255,255,255,0.3)"} />
                 <b style={{ color: streak > 0 ? "#F97316" : "#FFFFFF", fontSize: 13 }}>{streak}</b> day streak
               </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: BRAND_GOLD, fontWeight: 700 }}>
-                <Sparkles size={11} color={BRAND_GOLD} />
-                Member
-              </span>
             </div>
           </div>
         </div>
       </div>
 
       <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{ background: "#111111", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 16, padding: 20 }}>
-          <div className="flex items-center" style={{ gap: 8 }}>
-            <BarChart2 size={16} color="#D4AF37" />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 2 }}>FINANCIAL SNAPSHOT</span>
+        <div style={{
+          background: theme.mode === "day" ? "#FBF6E9" : theme.surfaceBg,
+          border: `1px solid ${theme.mode === "day" ? "rgba(168,134,12,0.28)" : theme.surfaceBorder}`,
+          borderRadius: 18, overflow: "hidden",
+        }}>
+          <div className="flex items-center justify-between" style={{ padding: "14px 16px 4px", fontFamily: "Inter" }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, color: theme.textPrimary, margin: 0 }}>Financial snapshot</h3>
+            <span style={{ fontSize: 11, color: theme.textMuted }}>All time</span>
           </div>
-          {[
-            { Icon: TrendingUp,   color: "#22C55E", label: "Total Income Logged",   value: fmt(income)   },
-            { Icon: TrendingDown, color: "#EF4444", label: "Total Expenses Logged", value: fmt(expense)  },
-            { Icon: Target,       color: "#D4AF37", label: "Active Goals",          value: String(activeGoals) },
-            { Icon: PiggyBank,    color: "#D4AF37", label: "Total Saved",           value: fmt(totalSaved) },
-          ].map((r, i, arr) => (
-            <div key={r.label} className="flex items-center justify-between" style={{ padding: "12px 0", borderBottom: i < arr.length - 1 ? "1px solid #1A1A1A" : "none" }}>
-              <div className="flex items-center" style={{ gap: 10 }}>
-                <r.Icon size={16} color={r.color} />
-                <span style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF" }}>{r.label}</span>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+            {[
+              { Icon: TrendingUp,   color: "#16A34A", label: "Income",       value: fmt(income) },
+              { Icon: TrendingDown, color: "#DC2626", label: "Expenses",     value: fmt(expense) },
+              { Icon: PiggyBank,    color: theme.gold, label: "Total saved", value: fmt(totalSaved) },
+              { Icon: BarChart2,    color: theme.gold, label: "Net position", value: `${income < expense ? "-" : ""}${fmt(Math.abs(income - expense))}`, valueColor: income < expense ? "#DC2626" : undefined },
+            ].map((r, i) => (
+              <div key={r.label} style={{
+                padding: "12px 16px", minWidth: 0,
+                borderLeft: i % 2 === 1 ? "1px solid rgba(168,134,12,0.18)" : "none",
+                borderTop: i > 1 ? "1px solid rgba(168,134,12,0.18)" : "none",
+              }}>
+                <div className="flex items-center" style={{ gap: 6 }}>
+                  <r.Icon size={13} color={r.color} />
+                  <span style={{ fontFamily: "Inter", fontSize: 11.5, color: theme.textMuted }}>{r.label}</span>
+                </div>
+                <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: r.valueColor ?? theme.textPrimary, margin: "5px 0 0", fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>
+                  {r.value}
+                </p>
               </div>
-              <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>{r.value}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
