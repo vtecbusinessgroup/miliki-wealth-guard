@@ -39,6 +39,14 @@ jobs:
           npx cap add android || echo "Android platform already exists"
           npx cap sync android
 
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON" || { echo "GOOGLE_SERVICES_JSON secret is missing"; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          grep -q 'com.vtecgroup.miliki' android/app/google-services.json
+
       - name: Inject Native SMS Prompt into MainActivity
         run: |
           cat << 'EOF' > android/app/src/main/java/com/vtecgroup/miliki/MainActivity.java
