@@ -162,6 +162,16 @@ function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", isDay, t
   );
 }
 
+// Same tile sizing as the Home hero card.
+function tileFontSize(finalText: string): number {
+  const n = finalText.length;
+  if (n <= 11) return 12;
+  if (n === 12) return 11;
+  if (n === 13) return 10;
+  if (n === 14) return 9;
+  return 8;
+}
+
 export function ProjectorScreen() {
   useRequireAuth();
   const theme = useTheme();
@@ -317,95 +327,70 @@ export function ProjectorScreen() {
       {/* ── LANDING ── */}
       {activeTool === "landing" && (
         <div className="px-5" style={{ marginTop: 20 }}>
-          {/* ── Snapshot card — premium 4-column grid ── */}
-          <div style={{
-            background: "radial-gradient(ellipse at top left, #2A2500 0%, #0D0C00 70%)",
-            border: "1px solid rgba(212,175,55,0.35)",
-            borderRadius: 20,
-            padding: 20,
-            marginBottom: 24,
-            position: "relative",
-            overflow: "hidden",
-            boxShadow: "inset 0 1px 0 rgba(212,175,55,0.25), 0 8px 32px rgba(0,0,0,0.6)",
-          }}>
-            <style>{`@keyframes snap-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
-            {/* Shimmer strip */}
-            <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-              <div style={{ position: "absolute", top: 0, bottom: 0, width: "30%", background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.05), transparent)", animation: "snap-shimmer 5s ease-in-out infinite" }} />
-            </div>
-            {/* Top edge bevel */}
-            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)" }} />
+          {/* ── Snapshot card ── */}
+          <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, marginBottom: 24 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>This month</p>
+            <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 16px" }}>Your Snapshot</p>
 
-            {/* Header */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, position: "relative", zIndex: 1 }}>
-              <div style={{ width: 32, height: 32, borderRadius: "50%", background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <Brain size={16} color="#D4AF37" />
-              </div>
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(212,175,55,0.6)", letterSpacing: 2 }}>YOUR SNAPSHOT</p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 18 }}>
+              {[
+                { label: "Saving rate", Icon: TrendingUp, value: monthIncome <= 0 ? "—" : monthlySavings < 0 ? "Over" : `${savingsRate}%`, color: monthlySavings < 0 ? "#EF4444" : savingsRate >= 20 ? "#22C55E" : "#D4AF37" },
+                { label: "Saved",       Icon: Calculator, value: `${monthlySavings < 0 ? "-" : ""}${fmt(Math.abs(monthlySavings))}`, color: monthlySavings < 0 ? "#EF4444" : "#22C55E" },
+                { label: "Goals",       Icon: Target,     value: String(goals.filter((g) => g.status === "active").length), color: "#D4AF37" },
+              ].map((item) => (
+                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
+                    <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
+                    <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.7)", whiteSpace: "nowrap" }}>{item.label}</p>
+                  </div>
+                  <p style={{ fontFamily: "Inter", fontSize: tileFontSize(item.value), fontWeight: 700, color: item.color, lineHeight: "16px", height: 16, whiteSpace: "nowrap", overflow: "hidden" }}>
+                    {item.value}
+                  </p>
+                </div>
+              ))}
             </div>
 
-            {/* 4-metric grid container */}
-            <div style={{
-              display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8,
-              background: "rgba(0,0,0,0.4)", borderRadius: 14, padding: 12,
-              position: "relative", zIndex: 1,
-            }}>
-              {/* SAVINGS RATE */}
-              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #22C55E" }}>
-                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Savings Rate</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B", lineHeight: 1.2 }}>
-                  {monthIncome > 0 ? `${savingsRate}%` : "—"}
-                </p>
-              </div>
+            <div className="flex items-center justify-between" style={{ marginBottom: 7, fontFamily: "Inter", fontSize: 11, fontWeight: 700 }}>
+              <span style={{ color: "rgba(255,255,255,0.75)" }}>Progress to 20% savings rule</span>
+              <span style={{ color: "#D4AF37" }}>{Math.max(0, Math.min(100, savingsRate * 5))}%</span>
+            </div>
+            <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginBottom: 14 }}>
+              <div style={{ width: `${Math.max(0, Math.min(100, savingsRate * 5))}%`, height: "100%", background: "linear-gradient(90deg, #D4AF37, #F0C040)", borderRadius: 99 }} />
+            </div>
 
-              {/* MONTHLY SAVED */}
-              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #D4AF37" }}>
-                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Monthly Saved</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#D4AF37", lineHeight: 1.2 }}>
-                  {monthIncome > 0 ? (monthlySavings > 0 ? `${Math.round(monthlySavings / 1000)}K` : "—") : "—"}
-                </p>
-              </div>
-
-              {/* ACTIVE GOALS */}
-              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #A884FF" }}>
-                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Active Goals</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#A884FF", lineHeight: 1.2 }}>
-                  {goals.filter((g) => g.status === "active").length}
-                </p>
-              </div>
-
-              {/* PROJECTION — plan-locked horizon */}
-              <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "12px 8px", borderLeft: "2px solid #F59E0B" }}>
-                <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Projection</p>
-                <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#F59E0B", lineHeight: 1.2 }}>
-                  {projectionLabel}
-                </p>
-              </div>
+            <div style={{ height: 1, background: "rgba(212,175,55,0.1)", marginBottom: 12 }} />
+            <div className="flex items-center justify-between" style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>
+              <span>Projection: <b style={{ color: "#FFFFFF" }}>{maxYears} years</b></span>
+              <span style={{ color: monthlySavings < 0 ? "#EF4444" : "#D4AF37" }}>{monthlySavings < 0 ? "Spending exceeds income" : `20% target: ${fmt(recommended)}`}</span>
             </div>
           </div>
 
-          <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 14 }}>FINANCIAL TOOLS</p>
+          <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 14 }}>Financial tools</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {TOOLS.map(({ key, icon: Icon, label, desc, color, bg, border, insight, insightColor }) => (
-              <button key={key} onClick={() => setActiveTool(key)} style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px solid ${border}`, borderRadius: 18, padding: 18, display: "flex", alignItems: "center", gap: 16, cursor: "pointer", textAlign: "left" }}>
-                <div style={{ width: 46, height: 46, borderRadius: 14, background: bg, border: `1px solid ${border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Icon size={20} color={color} strokeWidth={1.75} />
+            {TOOLS.map(({ key, icon: Icon, label, desc, insight }) => {
+              const alert = key === "analyzer" && monthIncome > 0 && monthlySavings < 0;
+              const accent = alert ? "#DC2626" : theme.gold;
+              return (
+              <button key={key} onClick={() => setActiveTool(key)} style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)"}`, borderRadius: 20, padding: 16, display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left" }}>
+                <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(212,175,55,0.12)", border: "1px solid rgba(168,134,12,0.22)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Icon size={20} color={theme.gold} strokeWidth={2} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontFamily: "Inter", fontSize: 14, color: theme.textPrimary, fontWeight: 700, marginBottom: 3 }}>{label}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, lineHeight: 1.5 }}>{desc}</p>
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, background: `${insightColor}12`, border: `1px solid ${insightColor}30`, borderRadius: 999, padding: "3px 10px" }}>
-                    <Zap size={9} color={insightColor} />
-                    <span style={{ fontFamily: "Inter", fontSize: 10, color: insightColor, fontWeight: 500 }}>{insight}</span>
+                  <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 500, color: theme.textMuted, lineHeight: 1.45 }}>{desc}</p>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 5, marginTop: 8 }}>
+                    <Zap size={11} color={accent} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <span style={{ fontFamily: "Inter", fontSize: 11, color: accent, fontWeight: 700 }}>{alert ? "Spending exceeds income this month" : insight}</span>
                   </div>
                 </div>
-                <ChevronRight size={16} color={isDay ? "#C0A870" : "#444"} style={{ flexShrink: 0 }} />
+                <ChevronRight size={16} color={theme.gold} style={{ flexShrink: 0 }} />
               </button>
-            ))}
+              );
+            })}
           </div>
 
-          <div style={{ marginTop: 24, background: isDay ? "#F0E8D0" : "#0A0A0A", border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#1A1A1A"}`, borderRadius: 14, padding: 16, display: "flex", alignItems: "flex-start", gap: 12 }}>
-            <Shield size={16} color={isDay ? "#B09040" : "#555"} style={{ flexShrink: 0 }} />
+          <div style={{ marginTop: 24, background: isDay ? "#FBF6E9" : "#0A0A0A", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "#1A1A1A"}`, borderRadius: 20, padding: 16, display: "flex", alignItems: "flex-start", gap: 12 }}>
+            <Shield size={16} color={theme.gold} style={{ flexShrink: 0 }} />
             <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, lineHeight: 1.6 }}>
               All projections are estimates based on your inputs. MILIKI does not provide regulated financial advice. Consult a licensed advisor for investment decisions.
             </p>
