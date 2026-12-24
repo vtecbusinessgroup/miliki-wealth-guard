@@ -140,9 +140,17 @@ const EXPENSE_CATS = [
 // ── ToolHeader — module-level to avoid SSR nested-component issues ──
 // Defining components inside a render function causes React to treat them
 // as new component types on every render, breaking SSR reconciliation.
-function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", isDay, textMuted }: {
+// One jewel per tool, matching its icon on the landing page: [main, deep, light]
+const JEWELS = {
+  analyzer: ["#12835C", "#07432F", "#7FE0B8"],
+  whatif:   ["#B08C14", "#5E4804", "#F0D478"],
+  goalpath: ["#6A4AA8", "#35225F", "#C9B5F5"],
+  debt:     ["#A83A4A", "#591722", "#F5AAB6"],
+} as const;
+
+function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", jewel, isDay, textMuted }: {
   title: string; subtitle: string; onBack: () => void;
-  accentColor?: string; isDay: boolean; textMuted: string;
+  accentColor?: string; jewel?: readonly string[]; isDay: boolean; textMuted: string;
 }) {
   return (
     <div style={{ marginBottom: 18 }}>
@@ -152,11 +160,11 @@ function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", isDay, t
         </div>
         <span style={{ fontFamily: "Inter", fontSize: 12, color: textMuted }}>All Tools</span>
       </button>
-      <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: `1px solid ${accentColor}55`, borderRadius: 20, padding: 20, position: "relative", overflow: "hidden" }}>
+      <div style={{ background: jewel ? `linear-gradient(145deg, ${jewel[0]}, ${jewel[1]} 75%)` : "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: jewel ? "1px solid rgba(212,175,55,0.55)" : `1px solid ${accentColor}55`, borderRadius: 22, padding: 22, position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${accentColor}80, transparent)` }} />
-        <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: `${accentColor}99` }}>WEALTH PROJECTOR</p>
-        <p style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: accentColor, marginTop: 4 }}>{title}</p>
-        <p style={{ fontFamily: "Inter", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6, lineHeight: 1.5 }}>{subtitle}</p>
+        <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, letterSpacing: 3, color: jewel ? "#F0D478" : `${accentColor}99` }}>WEALTH PROJECTOR</p>
+        <p style={{ fontFamily: "Inter", fontSize: 18, fontWeight: 700, color: jewel ? "#FFFFFF" : accentColor, marginTop: 4 }}>{title}</p>
+        <p style={{ fontFamily: "Inter", fontSize: 12, color: jewel ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.4)", marginTop: 6, lineHeight: 1.5 }}>{subtitle}</p>
       </div>
     </div>
   );
@@ -424,7 +432,7 @@ export function ProjectorScreen() {
       {activeTool === "analyzer" && (() => {
         const overspent = monthlySavings < 0;
         const progress = Math.max(0, Math.min(100, savingsRate * 5)); // 100% = the 20% goal
-        const card = { background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)"}`, borderRadius: 20, padding: 18 };
+        const card = { background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${JEWELS.analyzer[0]}55`, borderRadius: 20, padding: 18 };
         const heading = { fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 6 };
         const body = { fontFamily: "Inter", fontSize: 12, fontWeight: 500, color: theme.textMuted, lineHeight: 1.6 };
         return (
@@ -436,17 +444,17 @@ export function ProjectorScreen() {
             <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: theme.textPrimary }}>All tools</span>
           </button>
 
-          <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, marginBottom: 14 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>This month</p>
-            <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 16px" }}>Savings Analyzer</p>
+          <div style={{ background: `linear-gradient(145deg, ${JEWELS.analyzer[0]}, ${JEWELS.analyzer[1]} 75%)`, border: "1px solid rgba(212,175,55,0.55)", borderRadius: 22, padding: 22, marginBottom: 14 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "#F0D478", textTransform: "uppercase" }}>This month</p>
+            <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#FFFFFF", margin: "4px 0 16px" }}>Savings Analyzer</p>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 18 }}>
               {[
-                { label: "Your rate", Icon: TrendingUp, value: monthIncome <= 0 ? "—" : overspent ? "Over" : `${savingsRate}%`, color: overspent ? "#EF4444" : savingsRate >= 20 ? "#22C55E" : "#D4AF37" },
-                { label: overspent ? "Shortfall" : "Saved", Icon: Calculator, value: fmt(Math.abs(monthlySavings)), color: overspent ? "#EF4444" : "#22C55E" },
-                { label: "Target", Icon: Target, value: fmt(recommended), color: "#D4AF37" },
+                { label: "Your rate", Icon: TrendingUp, value: monthIncome <= 0 ? "—" : overspent ? "Over" : `${savingsRate}%`, color: overspent ? "#FFC2BA" : savingsRate >= 20 ? "#B7F5D0" : "#F0D478" },
+                { label: overspent ? "Shortfall" : "Saved", Icon: Calculator, value: fmt(Math.abs(monthlySavings)), color: overspent ? "#FFC2BA" : "#B7F5D0" },
+                { label: "Target", Icon: Target, value: fmt(recommended), color: "#F0D478" },
               ].map((item) => (
-                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
+                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.10)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
                   <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
                     <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
                     <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.7)", whiteSpace: "nowrap" }}>{item.label}</p>
@@ -458,10 +466,10 @@ export function ProjectorScreen() {
 
             <div className="flex items-center justify-between" style={{ marginBottom: 7, fontFamily: "Inter", fontSize: 11, fontWeight: 700 }}>
               <span style={{ color: "rgba(255,255,255,0.75)" }}>Progress to 20% savings rule</span>
-              <span style={{ color: "#D4AF37" }}>{progress}%</span>
+              <span style={{ color: "#F0D478" }}>{progress}%</span>
             </div>
             <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
-              <div style={{ width: `${progress}%`, height: "100%", background: "linear-gradient(90deg, #D4AF37, #F0C040)", borderRadius: 99 }} />
+              <div style={{ width: `${progress}%`, height: "100%", background: "linear-gradient(90deg, #F0D478, #F0C040)", borderRadius: 99 }} />
             </div>
           </div>
 
@@ -509,32 +517,32 @@ export function ProjectorScreen() {
       {/* ── TOOL 2: WHAT-IF ── */}
       {activeTool === "whatif" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="What-If Modeler" subtitle="Reduce one spending category. See how much wealth it builds over time." onBack={goBack} accentColor="#D4AF37" isDay={isDay} textMuted={theme.textMuted} />
+          <ToolHeader title="What-If Modeler" subtitle="Reduce one spending category. See how much wealth it builds over time." onBack={goBack} accentColor="#D4AF37" jewel={JEWELS.whatif} isDay={isDay} textMuted={theme.textMuted} />
           <div>
-            <label style={labelStyle}>Category to cut</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Category to cut</label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {EXPENSE_CATS.map((c) => (
-                <button key={c} onClick={() => setWhatifCat(c)} style={{ background: whatifCat === c ? "rgba(212,175,55,0.15)" : isDay ? "#F0E8D8" : "#1A1A1A", border: whatifCat === c ? "1px solid rgba(212,175,55,0.4)" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, borderRadius: 999, padding: "6px 14px", fontFamily: "Inter", fontSize: 12, color: whatifCat === c ? "#D4AF37" : theme.textMuted, fontWeight: whatifCat === c ? 700 : 400, cursor: "pointer" }}>{c}</button>
+                <button key={c} onClick={() => setWhatifCat(c)} style={{ background: whatifCat === c ? JEWELS.whatif[0] : isDay ? "#F0E8D8" : "#1A1A1A", border: whatifCat === c ? "1px solid rgba(212,175,55,0.4)" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`, borderRadius: 999, padding: "6px 14px", fontFamily: "Inter", fontSize: 12, color: whatifCat === c ? "#FFFFFF" : theme.textMuted, fontWeight: whatifCat === c ? 700 : 400, cursor: "pointer" }}>{c}</button>
               ))}
             </div>
             {currentCatSpend > 0 && <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 8 }}>You currently spend <span style={{ color: "#EF4444", fontWeight: 700 }}>{fmt(currentCatSpend)}</span> on {whatifCat} this month.</p>}
           </div>
           <div>
-            <label style={labelStyle}>Monthly reduction amount (KES)</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Monthly reduction amount (KES)</label>
             <div style={{ position: "relative" }}>
-              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#D4AF37", fontFamily: "Inter", fontSize: 12, fontWeight: 600 }}>KES</span>
-              <input type="number" value={whatifCut} onChange={(e) => setWhatifCut(e.target.value)} style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
+              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: (isDay ? JEWELS.whatif[1] : JEWELS.whatif[2]), fontFamily: "Inter", fontSize: 12, fontWeight: 600 }}>KES</span>
+              <input type="number" value={whatifCut} onChange={(e) => setWhatifCut(e.target.value)} style={{ ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.whatif[0]}55`, paddingLeft: 52 }} inputMode="numeric" />
             </div>
           </div>
           <div>
-            <label style={labelStyle}>Invested at annual return (%)</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Invested at annual return (%)</label>
             <div style={{ position: "relative" }}>
-              <input type="number" value={whatifRate} onChange={(e) => setWhatifRate(e.target.value)} style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
+              <input type="number" value={whatifRate} onChange={(e) => setWhatifRate(e.target.value)} style={{ ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.whatif[0]}55`, paddingRight: 36 }} inputMode="decimal" />
               <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
             </div>
           </div>
           <div>
-            <label style={labelStyle}>Over how many years</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Over how many years</label>
             <div style={{ display: "flex", gap: 8 }}>
               {PERIODS.map((p) => {
                 const isActive  = safeWhatifYears === p.years;
@@ -546,9 +554,9 @@ export function ProjectorScreen() {
                     }}
                     style={{
                       flex: 1, position: "relative" as const,
-                      background: isActive ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A",
+                      background: isActive ? `linear-gradient(135deg, ${JEWELS.whatif[0]}, ${JEWELS.whatif[1]})` : isDay ? "#F0E8D8" : "#1A1A1A",
                       border: isActive ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`,
-                      color: isActive ? "#0A0A0A" : theme.textMuted,
+                      color: isActive ? "#FFFFFF" : theme.textMuted,
                       borderRadius: 999, padding: "10px 0",
                       fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500,
                       cursor: "pointer",
@@ -562,17 +570,17 @@ export function ProjectorScreen() {
             </div>
           </div>
           {cutAmount > 0 && (
-            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(34,197,94,0.25)", borderRadius: 18, padding: 20 }}>
-              <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#22C55E", marginBottom: 12 }}>SCENARIO RESULT</p>
+            <div style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${JEWELS.whatif[0]}66`, borderRadius: 18, padding: 20 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: (isDay ? JEWELS.whatif[1] : JEWELS.whatif[2]), marginBottom: 12 }}>Scenario result</p>
               <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textMuted, marginBottom: 6 }}>Cutting <span style={{ color: theme.textPrimary, fontWeight: 600 }}>{fmt(cutAmount)}</span> from {whatifCat} monthly and investing at {whatifRate}% for {safeWhatifYears} year{safeWhatifYears > 1 ? "s" : ""}:</p>
-              <p className="font-display" style={{ fontSize: 32, fontWeight: 700, color: "#22C55E", marginBottom: 16 }}>{fmt(whatifFv)}</p>
+              <p style={{ fontFamily: "Inter", fontSize: 30, fontWeight: 800, color: (isDay ? JEWELS.whatif[1] : JEWELS.whatif[2]), marginBottom: 16 }}>{fmt(whatifFv)}</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 {[
-                  { label: "TOTAL INVESTED", value: fmt(cutAmount * safeWhatifYears * 12) },
-                  { label: "INTEREST EARNED", value: fmt(Math.max(0, whatifFv - cutAmount * safeWhatifYears * 12)) },
+                  { label: "Total invested", value: fmt(cutAmount * safeWhatifYears * 12) },
+                  { label: "Interest earned", value: fmt(Math.max(0, whatifFv - cutAmount * safeWhatifYears * 12)) },
                 ].map((item) => (
                   <div key={item.label} style={{ background: isDay ? "#F5F0E8" : "#1A1A1A", borderRadius: 10, padding: "10px 12px" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 9, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 4 }}>{item.label}</p>
+                    <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: theme.textMuted, marginBottom: 4 }}>{item.label}</p>
                     <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary }}>{item.value}</p>
                   </div>
                 ))}
@@ -585,9 +593,9 @@ export function ProjectorScreen() {
       {/* ── TOOL 3: GOAL PATH ── */}
       {activeTool === "goalpath" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor="#A884FF" isDay={isDay} textMuted={theme.textMuted} />
+          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor=(isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2]) jewel={JEWELS.goalpath} isDay={isDay} textMuted={theme.textMuted} />
           {goals.length === 0 ? (
-            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 24, textAlign: "center" }}>
+            <div style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 24, textAlign: "center" }}>
               <Target size={28} color="#D4AF37" style={{ opacity: 0.3, margin: "0 auto 10px" }} />
               <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary }}>No goals found</p>
               <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Create a savings goal from the Goals tab first.</p>
@@ -595,17 +603,17 @@ export function ProjectorScreen() {
           ) : (
             <>
               <div>
-                <label style={labelStyle}>Select a goal</label>
+                <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Select a goal</label>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {goals.filter((g) => g.status === "active").map((g) => {
                     const pct = g.target_amount > 0 ? Math.round((Number(g.saved_amount) / Number(g.target_amount)) * 100) : 0;
                     return (
-                      <button key={g.id} onClick={() => setSelectedGoalId(g.id)} style={{ background: selectedGoalId === g.id ? "rgba(168,132,255,0.1)" : isDay ? "#F5F0E8" : "#1A1A1A", border: selectedGoalId === g.id ? "1px solid rgba(168,132,255,0.4)" : `1px solid ${isDay ? "rgba(139,105,20,0.12)" : "#2A2A2A"}`, borderRadius: 14, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}>
+                      <button key={g.id} onClick={() => setSelectedGoalId(g.id)} style={{ background: selectedGoalId === g.id ? `${JEWELS.goalpath[0]}22` : isDay ? "#FBF6E9" : "#1A1A1A", border: selectedGoalId === g.id ? `2px solid ${JEWELS.goalpath[0]}` : `1px solid ${JEWELS.goalpath[0]}44`, borderRadius: 14, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}>
                         <div style={{ textAlign: "left" }}>
                           <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, fontWeight: 600 }}>{g.name}</p>
                           <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 2 }}>{fmt(Number(g.saved_amount))} of {fmt(Number(g.target_amount))} · {pct}%</p>
                         </div>
-                        <ChevronRight size={16} color={selectedGoalId === g.id ? "#A884FF" : "#444"} />
+                        <ChevronRight size={16} color={(isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2])} />
                       </button>
                     );
                   })}
@@ -614,14 +622,14 @@ export function ProjectorScreen() {
               {selectedGoal && (
                 <>
                   <div>
-                    <label style={labelStyle}>Expected annual return on savings (%)</label>
+                    <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Expected annual return on savings (%)</label>
                     <div style={{ position: "relative" }}>
-                      <input type="number" value={goalRate} onChange={(e) => setGoalRate(e.target.value)} style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
+                      <input type="number" value={goalRate} onChange={(e) => setGoalRate(e.target.value)} style={{ ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.goalpath[0]}55`, paddingRight: 36 }} inputMode="decimal" />
                       <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
                     </div>
                   </div>
-                  <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(168,132,255,0.2)", borderRadius: 18, padding: 20 }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#A884FF", marginBottom: 14 }}>GOAL PLAN</p>
+                  <div style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${JEWELS.goalpath[0]}66`, borderRadius: 18, padding: 20 }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: (isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2]), marginBottom: 14 }}>Goal plan</p>
                     {[
                       { label: "Goal", value: selectedGoal.name },
                       { label: "Remaining", value: fmt(goalRemaining) },
@@ -630,11 +638,11 @@ export function ProjectorScreen() {
                     ].map((row) => (
                       <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 10, marginBottom: 10, borderBottom: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "#1A1A1A"}` }}>
                         <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{row.label}</span>
-                        <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: (row as any).highlight ? "#A884FF" : theme.textPrimary }}>{row.value}</span>
+                        <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: (row as any).highlight ? (isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2]) : theme.textPrimary }}>{row.value}</span>
                       </div>
                     ))}
-                    <div style={{ background: "rgba(168,132,255,0.06)", border: "1px solid rgba(168,132,255,0.12)", borderRadius: 10, padding: "10px 14px", marginTop: 4 }}>
-                      <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>At {goalRate}% return, saving {fmt(goalMonthlyNeeded)}/month gets you to <span style={{ color: "#A884FF", fontWeight: 700 }}>{selectedGoal.name}</span> in <span style={{ color: theme.textPrimary, fontWeight: 700 }}>{goalWithInterest !== null ? `${goalWithInterest} months` : "your target timeframe"}</span>.</p>
+                    <div style={{ background: `${JEWELS.goalpath[0]}14`, border: `1px solid ${JEWELS.goalpath[0]}33`, borderRadius: 10, padding: "10px 14px", marginTop: 4 }}>
+                      <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>At {goalRate}% return, saving {fmt(goalMonthlyNeeded)}/month gets you to <span style={{ color: (isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2]), fontWeight: 700 }}>{selectedGoal.name}</span> in <span style={{ color: theme.textPrimary, fontWeight: 700 }}>{goalWithInterest !== null ? `${goalWithInterest} months` : "your target timeframe"}</span>.</p>
                     </div>
                   </div>
                 </>
@@ -647,39 +655,39 @@ export function ProjectorScreen() {
       {/* ── TOOL 4: DEBT PAYOFF ── */}
       {activeTool === "debt" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="Debt Payoff Planner" subtitle="Enter your debt. See the fastest, cheapest path to financial freedom." onBack={goBack} accentColor="#EF4444" isDay={isDay} textMuted={theme.textMuted} />
+          <ToolHeader title="Debt Payoff Planner" subtitle="Enter your debt. See the fastest, cheapest path to financial freedom." onBack={goBack} accentColor="#EF4444" jewel={JEWELS.debt} isDay={isDay} textMuted={theme.textMuted} />
           <div>
-            <label style={labelStyle}>Total debt amount (KES)</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Total debt amount (KES)</label>
             <div style={{ position: "relative" }}>
-              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#EF4444", fontFamily: "Inter", fontSize: 12, fontWeight: 600 }}>KES</span>
-              <input type="number" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} placeholder="e.g. 50,000" style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
+              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: (isDay ? JEWELS.debt[1] : JEWELS.debt[2]), fontFamily: "Inter", fontSize: 12, fontWeight: 700 }}>KES</span>
+              <input type="number" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} placeholder="e.g. 50,000" style={{ ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.debt[0]}55`, paddingLeft: 52 }} inputMode="numeric" />
             </div>
           </div>
           <div>
-            <label style={labelStyle}>Annual interest rate (%)</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Annual interest rate (%)</label>
             <div style={{ position: "relative" }}>
-              <input type="number" value={debtRate} onChange={(e) => setDebtRate(e.target.value)} placeholder="e.g. 24" style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
+              <input type="number" value={debtRate} onChange={(e) => setDebtRate(e.target.value)} placeholder="e.g. 24" style={{ ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.debt[0]}55`, paddingRight: 36 }} inputMode="decimal" />
               <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
             </div>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 6 }}>Typical M-Shwari: 7.5% · Bank loan: 13–18% · Credit card: 24–36%</p>
+            <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 6 }}>Bank loan: about 13–18% a year. Credit card: about 24–36%. M-Shwari charges 7.5% per 30-day loan, roughly 90% a year, so enter 90.</p>
           </div>
           <div>
-            <label style={labelStyle}>Monthly payment (KES)</label>
+            <label style={{ ...labelStyle, fontWeight: 700, color: theme.textPrimary }}>Monthly payment (KES)</label>
             <div style={{ position: "relative" }}>
-              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#D4AF37", fontFamily: "Inter", fontSize: 12, fontWeight: 600 }}>KES</span>
-              <input type="number" value={debtMonthly} onChange={(e) => setDebtMonthly(e.target.value)} placeholder="e.g. 5,000" style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
+              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: (isDay ? JEWELS.debt[1] : JEWELS.debt[2]), fontFamily: "Inter", fontSize: 12, fontWeight: 700 }}>KES</span>
+              <input type="number" value={debtMonthly} onChange={(e) => setDebtMonthly(e.target.value)} placeholder="e.g. 5,000" style={{ ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.debt[0]}55`, paddingLeft: 52 }} inputMode="numeric" />
             </div>
           </div>
           {debt > 0 && dMonthly > 0 && (
-            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 18, padding: 20 }}>
-              <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#EF4444", marginBottom: 14 }}>PAYOFF PROJECTION</p>
+            <div style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${JEWELS.debt[0]}66`, borderRadius: 18, padding: 20 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: (isDay ? JEWELS.debt[1] : JEWELS.debt[2]), marginBottom: 14 }}>Payoff projection</p>
               {debtMonths !== null ? (
                 <>
                   {[
-                    { label: "Debt free in", value: `${Math.floor(debtMonths / 12)}yr ${debtMonths % 12}mo`, color: "#22C55E" },
+                    { label: "Debt free in", value: `${Math.floor(debtMonths / 12)}yr ${debtMonths % 12}mo`, color: isDay ? "#12835C" : "#22C55E" },
                     { label: "Total payments", value: fmt(dMonthly * debtMonths), color: theme.textPrimary },
                     { label: "Interest paid", value: fmt(totalInterestPaid), color: "#EF4444" },
-                    { label: "Monthly payment", value: fmt(dMonthly), color: "#D4AF37" },
+                    { label: "Monthly payment", value: fmt(dMonthly), color: (isDay ? JEWELS.debt[1] : JEWELS.debt[2]) },
                   ].map((row) => (
                     <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 10, marginBottom: 10, borderBottom: `1px solid ${isDay ? "rgba(0,0,0,0.06)" : "#1A1A1A"}` }}>
                       <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{row.label}</span>
