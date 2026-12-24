@@ -367,8 +367,8 @@ function TrendChart({ transactions, isDay, textMuted, textPrimary, surface }: {
           ))}
         </div>
       </div>
-      <div style={{ overflowX: "auto", paddingBottom: 4 }}>
-        <svg width={totalW} height={chartH + 28} style={{ display: "block" }}>
+      <div style={{ paddingBottom: 4 }}>
+        <svg width="100%" viewBox={`0 0 ${totalW} ${chartH + 28}`} style={{ display: "block" }}>
           {days.map((day, i) => {
             const x = i * (groupW + 12) + 4;
             const incomeH = Math.max(day.income > 0 ? 4 : 0, Math.round((day.income / maxVal) * chartH));
@@ -460,7 +460,7 @@ function CashFlowForecast({ monthIncome, monthExpenses, isDay, textMuted, textPr
   const isOnTrack = projectedRemaining >= 0;
   const forecastColor = isOnTrack ? (projectedUsedPct < 80 ? "#22C55E" : "#F59E0B") : "#EF4444";
   return (
-    <div style={{ background: isDay ? `linear-gradient(145deg, ${isOnTrack ? "#F0FFF8" : "#FFF5F5"}, ${isOnTrack ? "#E8F9F0" : "#FEF0F0"})` : `linear-gradient(145deg, ${isOnTrack ? "#071A0F" : "#1A0707"}, ${isOnTrack ? "#0A1A10" : "#1A0A0A"})`, border: `1px solid ${forecastColor}30`, borderRadius: 20, padding: 20 }}>
+    <div style={{ background: isDay ? "#FBF6E9" : `linear-gradient(145deg, ${isOnTrack ? "#071A0F" : "#1A0707"}, ${isOnTrack ? "#0A1A10" : "#1A0A0A"})`, border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : `${forecastColor}30`}`, borderRadius: 20, padding: 20 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
         <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${forecastColor}18`, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {isOnTrack ? <TrendingUp size={14} color={forecastColor} /> : <TrendingDown size={14} color={forecastColor} />}
@@ -508,8 +508,8 @@ function QuickActionButton({
       onClick={onClick}
       style={{
         position: "relative",
-        background: isDay ? "#FFFFFF" : "#141414",
-        border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.15)"}`,
+        background: isDay ? "#FBF6E9" : "#141414",
+        border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.15)"}`,
         borderRadius: 16,
         padding: "14px 8px 10px",
         display: "flex",
@@ -940,7 +940,7 @@ export function HomePlaceholder(_props: { title?: string }) {
     } finally { setPdfLoading(false); }
   };
 
-  const surface     = { background: isDay ? "#FFFFFF" : "#111111", border: `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)"}` };
+  const surface     = { background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)"}` };
   const textPrimary = isDay ? "#1A1400" : "#FFFFFF";
   const textMuted   = isDay ? "#6B5A2A" : "#A0A0A0";
   const gold        = isDay ? "#8B6914" : "#D4AF37";
@@ -957,7 +957,7 @@ export function HomePlaceholder(_props: { title?: string }) {
   return (
     <div
       className="flex flex-col h-[100dvh] overflow-y-auto pb-20 animate-fade-in relative"
-      style={{ paddingTop: 20, background: isDay ? "linear-gradient(180deg, #F0E8D0 0%, #F5F0E8 40%, #EDE5D0 100%)" : "#0A0A0A", transition: "background 1s ease" }}
+      style={{ paddingTop: 20, background: isDay ? "#EDE0C4" : "#0A0A0A", transition: "background 1s ease" }}
     >
       {/* ── Header ─────────────────────────────────────────────── */}
       <div className="px-5 pt-2">
@@ -1020,7 +1020,7 @@ export function HomePlaceholder(_props: { title?: string }) {
       {/* ── Milestone ──────────────────────────────────────────── */}
       {milestone && (
         <div className="px-5" style={{ marginTop: 10 }}>
-          <div style={{ background: isDay ? "linear-gradient(135deg,#FFFDE8,#FFF8CC)" : "linear-gradient(135deg,#1A1600,#141000)", border: "1px solid rgba(212,175,55,0.5)", borderRadius: 14, padding: "11px 16px", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 2px 12px rgba(212,175,55,0.15)" }}>
+          <div style={{ background: isDay ? "#FBF6E9" : "linear-gradient(135deg,#1A1600,#141000)", border: "1px solid rgba(212,175,55,0.5)", borderRadius: 14, padding: "11px 16px", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 2px 12px rgba(212,175,55,0.15)" }}>
             <div style={{ width: 34, height: 34, borderRadius: "50%", flexShrink: 0, background: `${milestone.color}18`, border: `1px solid ${milestone.color}44`, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <milestone.Icon size={16} color={milestone.color} strokeWidth={2} />
             </div>
@@ -1138,7 +1138,7 @@ export function HomePlaceholder(_props: { title?: string }) {
       {/* ── MILIKI Wealth Score ─────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 12 }}>
         <div
-          style={{ background: isDay ? "linear-gradient(160deg,#FFFDE8,#FFF8CC)" : "linear-gradient(160deg,#1A1600,#0D0D00)", border: `1px solid rgba(212,175,55,${isDay ? "0.35" : "0.25"})`, borderRadius: 20, padding: 20, boxShadow: `0 4px 20px rgba(212,175,55,${isDay ? "0.15" : "0.08"})`, cursor: "pointer" }}
+          style={{ background: isDay ? "#FBF6E9" : "linear-gradient(160deg,#1A1600,#0D0D00)", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 20, boxShadow: isDay ? "none" : "0 4px 20px rgba(212,175,55,0.08)", cursor: "pointer" }}
           onClick={() => setShowScoreAxes((v) => !v)}
         >
           <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
@@ -1156,7 +1156,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
           <div className="flex items-end" style={{ gap: 16, marginBottom: 16 }}>
             <div>
-              <p className="font-display" style={{ fontSize: 52, fontWeight: 900, lineHeight: 1, color: wealthScore.color, transition: "color 0.5s ease", filter: figuresHidden ? "blur(8px)" : "none" }}>
+              <p style={{ fontFamily: "Inter", fontSize: 48, fontWeight: 800, lineHeight: 1, color: wealthScore.color, transition: "color 0.5s ease", filter: figuresHidden ? "blur(8px)" : "none" }}>
                 {figuresHidden ? "---" : animatedScore}
               </p>
               <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A20" : "#A0A0A0", marginTop: 2 }}>out of 1000</p>
@@ -1212,7 +1212,7 @@ export function HomePlaceholder(_props: { title?: string }) {
         <div style={{ ...surface, borderRadius: 20, padding: 20, display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ flex: 1 }}>
             <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: textMuted }}>FINANCIAL HEALTH</p>
-            <p className="font-display" style={{ fontSize: 32, fontWeight: 700, marginTop: 6, lineHeight: 1, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : healthColor }}>{animatedHealth}%</p>
+            <p style={{ fontFamily: "Inter", fontSize: 30, fontWeight: 700, marginTop: 6, lineHeight: 1, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : healthColor }}>{animatedHealth}%</p>
             <p style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 6, lineHeight: 1.5 }}>{healthLabel}</p>
           </div>
           <div style={{ position: "relative", width: 76, height: 76, flexShrink: 0 }}>
@@ -1278,12 +1278,12 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── MILIKI AI Wealth Tip ─────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 18 }}>
-        <div style={{ background: isDay ? "linear-gradient(145deg, #F0FFF0, #E8F5E8)" : "linear-gradient(145deg, #081A08, #0A1A0A)", border: `1px solid ${isDay ? "rgba(34,197,94,0.3)" : "rgba(34,197,94,0.2)"}`, borderRadius: 20, padding: 20, boxShadow: isDay ? "0 2px 16px rgba(34,197,94,0.08)" : "0 4px 24px rgba(34,197,94,0.05)" }}>
+        <div style={{ background: isDay ? "#FBF6E9" : "linear-gradient(145deg, #081A08, #0A1A0A)", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(34,197,94,0.2)"}`, borderRadius: 20, padding: 20, boxShadow: isDay ? "none" : "0 4px 24px rgba(34,197,94,0.05)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
             <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(34,197,94,0.15)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               {tipLoading ? <Sparkles size={14} color="#22C55E" /> : <Lightbulb size={14} color="#22C55E" />}
             </div>
-            <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: "#22C55E", fontWeight: 700 }}>{tipLoading ? "MILIKI AI THINKING..." : "MILIKI AI WEALTH TIP"}</span>
+            <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#22C55E", fontWeight: 700 }}>{tipLoading ? "MILIKI AI THINKING..." : "MILIKI AI WEALTH TIP"}</span>
           </div>
           {tipLoading ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{[100, 85, 60].map((w) => (<div key={w} style={{ height: 10, width: `${w}%`, background: isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)", borderRadius: 6 }} />))}</div>
@@ -1340,7 +1340,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── Monthly Report PDF ───────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 18 }}>
-        <div style={{ background: isDay ? "linear-gradient(145deg, #FFFDF0, #FFF8E0)" : "linear-gradient(145deg, #1A1800, #141200)", border: `1px solid ${isDay ? "rgba(212,175,55,0.35)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 20, boxShadow: isDay ? "0 2px 16px rgba(212,175,55,0.08)" : "0 4px 24px rgba(212,175,55,0.05)" }}>
+        <div style={{ background: isDay ? "#FBF6E9" : "linear-gradient(145deg, #1A1800, #141200)", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 20, boxShadow: isDay ? "none" : "0 4px 24px rgba(212,175,55,0.05)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <div style={{ width: 32, height: 32, borderRadius: "50%", background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <FileText size={15} color="#D4AF37" />
