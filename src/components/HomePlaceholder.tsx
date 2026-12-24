@@ -356,13 +356,13 @@ function TrendChart({ transactions, isDay, textMuted, textPrimary, surface }: {
           <div style={{ width: 28, height: 28, borderRadius: "50%", background: isDay ? "rgba(139,105,20,0.1)" : "rgba(212,175,55,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <BarChart2 size={14} color={isDay ? "#8B6914" : "#D4AF37"} />
           </div>
-          <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 1.5, color: textMuted }}>7-DAY CASH FLOW</p>
+          <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>7-day cash flow</p>
         </div>
         <div style={{ display: "flex", gap: 12 }}>
           {[["#22C55E", "Income"], ["#EF4444", "Expense"]].map(([c, l]) => (
             <div key={l} style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <div style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />
-              <span style={{ fontFamily: "Inter", fontSize: 9, color: textMuted }}>{l}</span>
+              <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>{l}</span>
             </div>
           ))}
         </div>
@@ -390,9 +390,9 @@ function TrendChart({ transactions, isDay, textMuted, textPrimary, surface }: {
           const net = totalIn - totalEx;
           return (
             <>
-              <div><p style={{ fontFamily: "Inter", fontSize: 9, color: textMuted, letterSpacing: 1, marginBottom: 3 }}>7-DAY IN</p><p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#22C55E" }}>{fmtShort(totalIn)}</p></div>
-              <div style={{ textAlign: "center" }}><p style={{ fontFamily: "Inter", fontSize: 9, color: textMuted, letterSpacing: 1, marginBottom: 3 }}>7-DAY OUT</p><p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#EF4444" }}>{fmtShort(totalEx)}</p></div>
-              <div style={{ textAlign: "right" }}><p style={{ fontFamily: "Inter", fontSize: 9, color: textMuted, letterSpacing: 1, marginBottom: 3 }}>NET</p><p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: net >= 0 ? "#22C55E" : "#EF4444" }}>{net >= 0 ? "+" : "-"}{fmtShort(Math.abs(net))}</p></div>
+              <div><p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginBottom: 3 }}>7-day in</p><p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#22C55E" }}>{fmtShort(totalIn)}</p></div>
+              <div style={{ textAlign: "center" }}><p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginBottom: 3 }}>7-day out</p><p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#EF4444" }}>{fmtShort(totalEx)}</p></div>
+              <div style={{ textAlign: "right" }}><p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginBottom: 3 }}>Net</p><p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: net >= 0 ? "#22C55E" : "#EF4444" }}>{net >= 0 ? "+" : "-"}{fmtShort(Math.abs(net))}</p></div>
             </>
           );
         })()}
@@ -415,7 +415,7 @@ function UpcomingBillsStrip({ recurring, isDay, textMuted, textPrimary, surface 
         <div style={{ width: 28, height: 28, borderRadius: "50%", background: isDay ? "rgba(139,105,20,0.1)" : "rgba(212,175,55,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Calendar size={14} color={isDay ? "#8B6914" : "#D4AF37"} />
         </div>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 1.5 }}>UPCOMING BILLS</p>
+        <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>Upcoming bills</p>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
         {recurring.map((bill, i) => {
@@ -426,12 +426,12 @@ function UpcomingBillsStrip({ recurring, isDay, textMuted, textPrimary, surface 
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 }} />
                 <div>
                   <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 600, color: textPrimary }}>{bill.description || bill.category || "Bill"}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, marginTop: 1 }}>{bill.nextDate.toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</p>
+                  <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 1 }}>{bill.nextDate.toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</p>
                 </div>
               </div>
               <div style={{ textAlign: "right" }}>
                 <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: "#EF4444" }}>-{fmtKES(Number(bill.amount))}</p>
-                <span style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 700, color, background: `${color}15`, borderRadius: 999, padding: "2px 8px", display: "inline-block", marginTop: 2 }}>{urgencyLabel(bill.daysLeft)}</span>
+                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color, background: `${color}15`, borderRadius: 999, padding: "2px 8px", display: "inline-block", marginTop: 2 }}>{urgencyLabel(bill.daysLeft)}</span>
               </div>
             </div>
           );
@@ -465,28 +465,28 @@ function CashFlowForecast({ monthIncome, monthExpenses, isDay, textMuted, textPr
         <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${forecastColor}18`, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {isOnTrack ? <TrendingUp size={14} color={forecastColor} /> : <TrendingDown size={14} color={forecastColor} />}
         </div>
-        <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 1.5, color: forecastColor, fontWeight: 700 }}>CASH FLOW FORECAST</p>
+        <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: forecastColor }}>Cash flow forecast</p>
       </div>
-      <p style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#1A1400" : "#FFFFFF", lineHeight: 1.6, marginBottom: 14 }}>
+      <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 13, color: isDay ? "#1A1400" : "#FFFFFF", lineHeight: 1.6, marginBottom: 14 }}>
         At your current spending pace of{" "}<span style={{ fontWeight: 700, color: "#EF4444" }}>{fmtKES(Math.round(dailyBurnRate))}/day</span>, you'll{" "}
         {isOnTrack ? (<>have <span style={{ fontWeight: 700, color: "#22C55E" }}>{fmtKES(Math.max(0, projectedRemaining))}</span> remaining on <span style={{ fontWeight: 700, color: textPrimary }}>30 {monthName}</span>.</>) : (<>overspend by <span style={{ fontWeight: 700, color: "#EF4444" }}>{fmtKES(Math.abs(projectedRemaining))}</span> by end of <span style={{ fontWeight: 700, color: textPrimary }}>{monthName}</span>.</>)}
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
         {[
-          { label: "DAILY BURN",       value: fmtKES(Math.round(dailyBurnRate)), color: "#EF4444" },
-          { label: "PROJECTED SPEND",  value: fmtShort(projectedTotalSpend),     color: "#F59E0B" },
-          { label: isOnTrack ? "EST. REMAINING" : "EST. DEFICIT", value: fmtShort(Math.abs(projectedRemaining)), color: forecastColor },
+          { label: "Daily burn",       value: fmtKES(Math.round(dailyBurnRate)), color: "#EF4444" },
+          { label: "Projected spend",  value: fmtShort(projectedTotalSpend),     color: "#F59E0B" },
+          { label: isOnTrack ? "Est. remaining" : "Est. deficit", value: fmtShort(Math.abs(projectedRemaining)), color: forecastColor },
         ].map((s) => (
           <div key={s.label} style={{ background: isDay ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.04)", borderRadius: 10, padding: "9px 8px", border: `1px solid ${isDay ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}` }}>
-            <p style={{ fontFamily: "Inter", fontSize: 7, color: textMuted, letterSpacing: 1.5, marginBottom: 4 }}>{s.label}</p>
+            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginBottom: 4 }}>{s.label}</p>
             <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: s.color, lineHeight: 1.2 }}>{s.value}</p>
           </div>
         ))}
       </div>
       <div style={{ marginTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-          <span style={{ fontFamily: "Inter", fontSize: 9, color: textMuted }}>Projected month-end usage</span>
-          <span style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 700, color: forecastColor }}>{projectedUsedPct}%</span>
+          <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>Projected month-end usage</span>
+          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: forecastColor }}>{projectedUsedPct}%</span>
         </div>
         <div style={{ height: 6, background: isDay ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)", borderRadius: 99, overflow: "hidden" }}>
           <div style={{ height: "100%", width: `${Math.min(100, projectedUsedPct)}%`, borderRadius: 99, background: `linear-gradient(90deg, ${forecastColor}, ${forecastColor}CC)`, transition: "width 0.8s ease" }} />
@@ -999,7 +999,7 @@ export function HomePlaceholder(_props: { title?: string }) {
         {notifOpen && (
           <div className="fixed top-[88px] right-4 w-[calc(100vw-32px)] max-w-[340px] z-50" style={{ background: isDay ? "#FFFFFF" : "#141414", border: `1px solid ${isDay ? "rgba(139,105,20,0.25)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 16, boxShadow: isDay ? "0 12px 40px -8px rgba(139,105,20,0.3)" : "0 16px 40px -8px rgba(0,0,0,0.8)" }}>
             <div className="flex items-center justify-between pb-3 mb-3" style={{ borderBottom: `1px solid ${isDay ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}` }}>
-              <div className="flex items-center gap-1.5"><Bell size={14} color={gold} /><span style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.2, color: textMuted, fontWeight: 700 }}>BUDGET &amp; GOALS</span></div>
+              <div className="flex items-center gap-1.5"><Bell size={14} color={gold} /><span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>Budget &amp; goals</span></div>
               <button onClick={() => setNotifOpen(false)} style={{ border: "none", background: "none", cursor: "pointer" }}><X size={15} color={textMuted} /></button>
             </div>
             <div className="flex flex-col gap-2.5 max-h-[280px] overflow-y-auto">
@@ -1008,7 +1008,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                 return (
                   <div key={n.id} className="flex gap-3 items-start p-2.5 rounded-xl" style={{ background: "transparent" }}>
                     <div className="p-1.5 rounded-lg mt-0.5 flex-shrink-0" style={{ background: `${n.color}18` }}><NIcon size={16} color={n.color} /></div>
-                    <p style={{ fontFamily: "Inter", fontSize: 12, color: textPrimary, lineHeight: 1.4 }}>{n.text}</p>
+                    <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 12, color: textPrimary, lineHeight: 1.4 }}>{n.text}</p>
                   </div>
                 );
               })}
@@ -1063,12 +1063,12 @@ export function HomePlaceholder(_props: { title?: string }) {
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <button onClick={() => setFiguresHidden((v) => !v)} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 999, padding: "4px 10px", display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
                   {figuresHidden ? <EyeOff size={12} color="rgba(212,175,55,0.8)" /> : <Eye size={12} color="rgba(212,175,55,0.8)" />}
-                  <span style={{ fontFamily: "Inter", fontSize: 9, color: "rgba(212,175,55,0.8)", fontWeight: 600 }}>{figuresHidden ? "SHOW" : "HIDE"}</span>
+                  <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(212,175,55,0.8)", fontWeight: 600 }}>{figuresHidden ? "SHOW" : "HIDE"}</span>
                 </button>
                 {/* Live / Awaiting badge */}
                   <div style={{ display: "flex", alignItems: "center", gap: 5, background: monthIncome > 0 ? "rgba(34,197,94,0.12)" : "rgba(212,175,55,0.12)", border: `1px solid ${monthIncome > 0 ? "rgba(34,197,94,0.3)" : "rgba(212,175,55,0.3)"}`, borderRadius: 20, padding: "4px 10px" }}>
                     <div style={{ width: 6, height: 6, borderRadius: "50%", background: monthIncome > 0 ? "#22C55E" : "#D4AF37" }} />
-                    <span style={{ fontFamily: "Inter", fontSize: 10, color: monthIncome > 0 ? "#22C55E" : "#D4AF37", fontWeight: 600 }}>{monthIncome > 0 ? "LIVE" : "AWAITING"}</span>
+                    <span style={{ fontFamily: "Inter", fontSize: 11, color: monthIncome > 0 ? "#22C55E" : "#D4AF37", fontWeight: 600 }}>{monthIncome > 0 ? "LIVE" : "AWAITING"}</span>
                   </div>
               </div>
             </div>
@@ -1076,14 +1076,14 @@ export function HomePlaceholder(_props: { title?: string }) {
             {/* Income / Spent / Remaining */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 18 }}>
               {[
-                { label: "INCOME",    full: "KES " + monthIncome.toLocaleString("en-US"), value: "KES " + animatedIncome.toLocaleString("en-US"),    color: "#22C55E", Icon: ArrowDownLeft },
-                { label: "SPENT",     full: "KES " + monthExpenses.toLocaleString("en-US"), value: "KES " + animatedExpenses.toLocaleString("en-US"),  color: "#EF4444", Icon: ArrowUpRight },
-                { label: "REMAINING", full: (monthRemaining < 0 ? "-" : "") + "KES " + Math.abs(monthRemaining).toLocaleString("en-US"), value: (monthRemaining < 0 ? "-" : "") + "KES " + animatedRemaining.toLocaleString("en-US"), color: monthRemaining >= 0 ? "#D4AF37" : "#EF4444", Icon: Wallet },
+                { label: "Income",    full: "KES " + monthIncome.toLocaleString("en-US"), value: "KES " + animatedIncome.toLocaleString("en-US"),    color: "#22C55E", Icon: ArrowDownLeft },
+                { label: "Spent",     full: "KES " + monthExpenses.toLocaleString("en-US"), value: "KES " + animatedExpenses.toLocaleString("en-US"),  color: "#EF4444", Icon: ArrowUpRight },
+                { label: "Remaining", full: (monthRemaining < 0 ? "-" : "") + "KES " + Math.abs(monthRemaining).toLocaleString("en-US"), value: (monthRemaining < 0 ? "-" : "") + "KES " + animatedRemaining.toLocaleString("en-US"), color: monthRemaining >= 0 ? "#D4AF37" : "#EF4444", Icon: Wallet },
               ].map((item) => (
                 <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
                   <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
                     <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
-                    <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)" }}>{item.label}</p>
+                    <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.7)" }}>{item.label}</p>
                   </div>
                   <p style={{ fontFamily: "Inter", fontSize: tileFontSize(item.full), fontWeight: 700, color: item.color, lineHeight: "16px", height: 16, whiteSpace: "nowrap", overflow: "hidden", filter: figuresHidden ? "blur(6px)" : "none", transition: "filter 0.2s ease", userSelect: figuresHidden ? "none" : "auto" }}>
                     {item.value}
@@ -1095,7 +1095,7 @@ export function HomePlaceholder(_props: { title?: string }) {
             {/* Budget progress bar */}
             <div style={{ marginBottom: 16 }}>
               <div className="flex items-center justify-between" style={{ marginBottom: 7 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.4)" }}>Budget used</span>
+                <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.75)" }}>Budget used</span>
                 <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: budgetUsedPct >= 80 ? "#EF4444" : "#D4AF37", filter: figuresHidden ? "blur(4px)" : "none" }}>{budgetUsedPct}%</span>
               </div>
               <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
@@ -1107,11 +1107,11 @@ export function HomePlaceholder(_props: { title?: string }) {
 
             {/* Goals met row — dynamic limit */}
             <div className="flex items-center justify-between">
-              <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.45)" }}>
+              <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.75)" }}>
                 Goals met: <span style={{ color: "#FFFFFF", fontWeight: 700 }}>{goalsMet}/{goals.length}</span>
               </span>
                 <button onClick={() => navigate({ to: "/goals" })} className="flex items-center" style={{ gap: 3, background: "none", border: "none", cursor: "pointer" }}>
-                  <span style={{ fontFamily: "Inter", fontSize: 10, color: goldDim }}>View goals</span>
+                  <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: gold }}>View goals</span>
                   <ChevronRight size={11} color={goldDim} />
                 </button>
             </div>
@@ -1124,13 +1124,13 @@ export function HomePlaceholder(_props: { title?: string }) {
         <div style={{ ...surface, borderRadius: 14, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Wallet size={15} color={gold} strokeWidth={1.5} />
-            <span style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 1.5 }}>NET WORTH</span>
+            <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>Net worth</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: gold, filter: figuresHidden ? "blur(5px)" : "none", transition: "filter 0.2s ease" }}>{fmtKES(totalWealth)}</span>
             <div style={{ width: 1, height: 14, background: isDay ? "#D4C89A" : "#2A2A2A" }} />
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>S: <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(savings)}</span></span>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>I: <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(investments)}</span></span>
+            <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>S: <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(savings)}</span></span>
+            <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>I: <span style={{ color: textPrimary, filter: figuresHidden ? "blur(4px)" : "none" }}>{fmtKES(investments)}</span></span>
           </div>
         </div>
       </div>
@@ -1144,11 +1144,11 @@ export function HomePlaceholder(_props: { title?: string }) {
           <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
             <div className="flex items-center" style={{ gap: 8 }}>
               <Shield size={15} color={gold} />
-              <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#D4AF37" }}>MILIKI WEALTH SCORE</span>
+              <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: isDay ? "#1A1400" : "#FFFFFF" }}>MILIKI Wealth Score</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <>
-                  <span style={{ fontFamily: "Inter", fontSize: 9, color: isDay ? "#8B6914" : "#D4AF37", opacity: 0.7 }}>{showScoreAxes ? "COLLAPSE" : "BREAKDOWN"}</span>
+                  <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: isDay ? "#8B6914" : "#D4AF37", opacity: 0.7 }}>{showScoreAxes ? "COLLAPSE" : "BREAKDOWN"}</span>
                   <ChevronDown size={12} color={isDay ? "#8B6914" : "#D4AF37"} style={{ opacity: 0.7, transform: showScoreAxes ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s ease" }} />
                 </>
             </div>
@@ -1159,7 +1159,7 @@ export function HomePlaceholder(_props: { title?: string }) {
               <p style={{ fontFamily: "Inter", fontSize: 48, fontWeight: 800, lineHeight: 1, color: wealthScore.color, transition: "color 0.5s ease", filter: figuresHidden ? "blur(8px)" : "none" }}>
                 {figuresHidden ? "---" : animatedScore}
               </p>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A20" : "#A0A0A0", marginTop: 2 }}>out of 1000</p>
+              <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A20" : "#A0A0A0", marginTop: 2 }}>out of 1000</p>
             </div>
             <div style={{ paddingBottom: 8 }}>
               <span style={{ display: "inline-block", fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: wealthScore.color, background: `${wealthScore.color}22`, border: `1px solid ${wealthScore.color}55`, borderRadius: 999, padding: "3px 10px" }}>
@@ -1178,15 +1178,15 @@ export function HomePlaceholder(_props: { title?: string }) {
               {wealthScore.axes.map((ax) => (
                 <div key={ax.label} style={{ marginBottom: 10 }}>
                   <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-                    <span style={{ fontFamily: "Inter", fontSize: 10, color: isDay ? "#6B5A20" : "#999999" }}>{ax.label}</span>
-                    <span style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: isDay ? "#8B6914" : "#D4AF37" }}>{ax.pts}/{ax.max}</span>
+                    <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: isDay ? "#6B5A20" : "#999999" }}>{ax.label}</span>
+                    <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#8B6914" : "#D4AF37" }}>{ax.pts}/{ax.max}</span>
                   </div>
                   <div style={{ height: 5, background: isDay ? "rgba(139,105,20,0.12)" : "rgba(255,255,255,0.07)", borderRadius: 99, overflow: "hidden" }}>
                     <div style={{ height: "100%", width: `${(ax.pts / ax.max) * 100}%`, background: isDay ? "#8B6914" : "#D4AF37", borderRadius: 99, transition: "width 0.8s ease" }} />
                   </div>
                 </div>
               ))}
-              <p style={{ fontFamily: "Inter", fontSize: 9, color: isDay ? "#8B6914" : "#777777", marginTop: 8, lineHeight: 1.5, opacity: 0.8 }}>Tap transactions, goals, and investments to improve your score.</p>
+              <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: isDay ? "#8B6914" : "#777777", marginTop: 8, lineHeight: 1.5, opacity: 0.8 }}>Tap transactions, goals, and investments to improve your score.</p>
             </div>
           ) : null}
         </div>
@@ -1194,7 +1194,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── Quick Actions ────────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 20 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: textMuted, marginBottom: 12 }}>QUICK ACTIONS</p>
+        <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary, marginBottom: 12 }}>Quick actions</p>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10 }}>
           {[
             { icon: Plus,       label: "Add\nTransaction", onClick: () => setOpenRecord(true) },
@@ -1211,9 +1211,9 @@ export function HomePlaceholder(_props: { title?: string }) {
       <div className="px-5" style={{ marginTop: 20 }}>
         <div style={{ ...surface, borderRadius: 20, padding: 20, display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ flex: 1 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: textMuted }}>FINANCIAL HEALTH</p>
+            <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>Financial health</p>
             <p style={{ fontFamily: "Inter", fontSize: 30, fontWeight: 700, marginTop: 6, lineHeight: 1, color: healthScore === 0 ? (isDay ? "#C0B090" : "#555") : healthColor }}>{animatedHealth}%</p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 6, lineHeight: 1.5 }}>{healthLabel}</p>
+            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 6, lineHeight: 1.5 }}>{healthLabel}</p>
           </div>
           <div style={{ position: "relative", width: 76, height: 76, flexShrink: 0 }}>
             <svg width={76} height={76} style={{ transform: "rotate(-90deg)" }}>
@@ -1244,10 +1244,10 @@ export function HomePlaceholder(_props: { title?: string }) {
       {topCategories.length > 0 && (
         <div className="px-5" style={{ marginTop: 18 }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: textMuted }}>TOP SPENDING</p>
+            <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>Top spending</p>
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <PieChart size={11} color={textMuted} />
-              <span style={{ fontFamily: "Inter", fontSize: 10, color: textMuted }}>{monthName}</span>
+              <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>{monthName}</span>
             </div>
           </div>
           <div style={{ ...surface, borderRadius: 18, overflow: "hidden" }}>
@@ -1262,7 +1262,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                       <span style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 600 }}>{cat}</span>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>{pct}%</span>
+                      <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>{pct}%</span>
                       <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color }}>{fmtKES(amount)}</span>
                     </div>
                   </div>
@@ -1283,12 +1283,12 @@ export function HomePlaceholder(_props: { title?: string }) {
             <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(34,197,94,0.15)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               {tipLoading ? <Sparkles size={14} color="#22C55E" /> : <Lightbulb size={14} color="#22C55E" />}
             </div>
-            <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#22C55E", fontWeight: 700 }}>{tipLoading ? "MILIKI AI THINKING..." : "MILIKI AI WEALTH TIP"}</span>
+            <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: isDay ? "#1A1400" : "#FFFFFF" }}>{tipLoading ? "MILIKI AI THINKING..." : "MILIKI AI wealth tip"}</span>
           </div>
           {tipLoading ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{[100, 85, 60].map((w) => (<div key={w} style={{ height: 10, width: `${w}%`, background: isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)", borderRadius: 6 }} />))}</div>
           ) : (
-            <p style={{ fontFamily: "Inter", fontSize: 13, color: isDay ? "#1A3A1A" : "#FFFFFF", lineHeight: 1.7 }}>{displayTip}</p>
+            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 13, color: isDay ? "#1A3A1A" : "#FFFFFF", lineHeight: 1.7 }}>{displayTip}</p>
           )}
           <button
             onClick={handleAiClick}
@@ -1304,12 +1304,12 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── Recent Activity ──────────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 18 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: textMuted, marginBottom: 12 }}>RECENT ACTIVITY</p>
+        <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary, marginBottom: 12 }}>Recent activity</p>
         {recentTxs.length === 0 ? (
           <div style={{ ...surface, borderRadius: 18, padding: 28, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", borderStyle: "dashed" }}>
             <Activity size={32} color={gold} style={{ opacity: 0.3 }} strokeWidth={1.5} />
-            <p style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, marginTop: 10 }}>No transactions yet</p>
-            <p style={{ fontFamily: "Inter", fontSize: 12, color: textMuted, marginTop: 4 }}>Tap Add Transaction or M-Pesa Sync to get started</p>
+            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 13, color: textPrimary, marginTop: 10 }}>No transactions yet</p>
+            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 12, color: textMuted, marginTop: 4 }}>Tap Add Transaction or M-Pesa Sync to get started</p>
           </div>
         ) : (
           <div style={{ ...surface, borderRadius: 18, overflow: "hidden" }}>
@@ -1325,7 +1325,7 @@ export function HomePlaceholder(_props: { title?: string }) {
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <p style={{ fontFamily: "Inter", fontSize: 13, color: textPrimary, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.description || t.category}</p>
-                      <p style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 2 }}>{t.category} · {t.date}</p>
+                      <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 2 }}>{t.category} · {t.date}</p>
                     </div>
                   </div>
                   <span style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color, flexShrink: 0, marginLeft: 8, filter: figuresHidden ? "blur(4px)" : "none", transition: "filter 0.2s ease" }}>
@@ -1346,8 +1346,8 @@ export function HomePlaceholder(_props: { title?: string }) {
               <FileText size={15} color="#D4AF37" />
             </div>
             <div>
-              <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 2, color: isDay ? "#8B6914" : "#D4AF37", fontWeight: 700 }}>MONTHLY REPORT</p>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 1 }}>{monthName} {now.getFullYear()} · MILIKI Branded PDF</p>
+              <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: textPrimary }}>Monthly report</p>
+              <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 1 }}>{monthName} {now.getFullYear()} · MILIKI Branded PDF</p>
             </div>
           </div>
 
@@ -1356,7 +1356,7 @@ export function HomePlaceholder(_props: { title?: string }) {
             {reportItems.map((item) => (
               <div key={item} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div style={{ width: 4, height: 4, borderRadius: "50%", background: "#D4AF37", flexShrink: 0 }} />
-                <span style={{ fontFamily: "Inter", fontSize: 11, color: textMuted }}>{item}</span>
+                <span style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted }}>{item}</span>
               </div>
             ))}
           </div>
@@ -1382,7 +1382,7 @@ export function HomePlaceholder(_props: { title?: string }) {
             </button>
           )}
 
-          <p style={{ fontFamily: "Inter", fontSize: 9, color: textMuted, marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>Report is generated locally from your live data. Nothing is uploaded externally.</p>
+          <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: textMuted, marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>Report is generated locally from your live data. Nothing is uploaded externally.</p>
         </div>
       </div>
 
@@ -1400,7 +1400,7 @@ export function HomePlaceholder(_props: { title?: string }) {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               Back to Home
             </button>
-            <span style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 1.5, color: "rgba(212,175,55,0.6)", fontWeight: 700 }}>MILIKI REPORT</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: "rgba(212,175,55,0.6)", fontWeight: 700 }}>MILIKI REPORT</span>
             <div style={{ width: 80 }} />
           </div>
           {/* The report renders inside the iframe — fully isolated, no CSS bleed */}
