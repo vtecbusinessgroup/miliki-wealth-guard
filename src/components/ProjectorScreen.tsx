@@ -368,12 +368,20 @@ export function ProjectorScreen() {
           <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 14 }}>Financial tools</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {TOOLS.map(({ key, icon: Icon, label, desc, insight }) => {
+              // Jewel tones: one identity per tool, all at home beside gold and cream
+              const jewel = {
+                analyzer: ["#12835C", "#0A5A3F"], // emerald
+                whatif:   ["#C09A1E", "#8A6D0A"], // antique gold
+                goalpath: ["#6A4AA8", "#46307A"], // royal plum
+                debt:     ["#A83A4A", "#76222F"], // burgundy
+                compound: ["#24628F", "#14405F"], // sapphire
+              }[key as "analyzer" | "whatif" | "goalpath" | "debt" | "compound"];
               const alert = key === "analyzer" && monthIncome > 0 && monthlySavings < 0;
               const accent = alert ? "#DC2626" : theme.gold;
               return (
               <button key={key} onClick={() => setActiveTool(key)} style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)"}`, borderRadius: 20, padding: 16, display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left" }}>
-                <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(212,175,55,0.12)", border: "1px solid rgba(168,134,12,0.22)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Icon size={20} color={theme.gold} strokeWidth={2} />
+                <div style={{ width: 46, height: 46, borderRadius: 14, background: `linear-gradient(145deg, ${jewel[0]}, ${jewel[1]})`, border: "1px solid rgba(212,175,55,0.55)", boxShadow: `0 4px 10px ${jewel[1]}40, inset 0 1px 0 rgba(255,255,255,0.18)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Icon size={21} color="#FBF0C9" strokeWidth={2} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontFamily: "Inter", fontSize: 14, color: theme.textPrimary, fontWeight: 700, marginBottom: 3 }}>{label}</p>
