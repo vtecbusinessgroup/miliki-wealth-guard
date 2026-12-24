@@ -421,69 +421,90 @@ export function ProjectorScreen() {
       )}
 
       {/* ── TOOL 1: SAVINGS ANALYZER ── */}
-      {activeTool === "analyzer" && (
+      {activeTool === "analyzer" && (() => {
+        const overspent = monthlySavings < 0;
+        const progress = Math.max(0, Math.min(100, savingsRate * 5)); // 100% = the 20% goal
+        const card = { background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)"}`, borderRadius: 20, padding: 18 };
+        const heading = { fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 6 };
+        const body = { fontFamily: "Inter", fontSize: 12, fontWeight: 500, color: theme.textMuted, lineHeight: 1.6 };
+        return (
         <div className="px-5" style={{ marginTop: 18 }}>
-          <ToolHeader title="Savings Rate Analyzer" subtitle="Your live savings rate vs the 20% rule — and what the gap costs you." onBack={goBack} accentColor="#22C55E" isDay={isDay} textMuted={theme.textMuted} />
-          <div style={{ background: "linear-gradient(145deg, #071A07, #0A1A0A)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 20, padding: 22, marginBottom: 14 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(34,197,94,0.6)" }}>THIS MONTH</p>
-            <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#22C55E", marginTop: 2, marginBottom: 16 }}>Savings Rate Analysis</p>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+          <button onClick={goBack} className="flex items-center" style={{ gap: 8, background: "transparent", border: "none", cursor: "pointer", padding: "4px 0", marginBottom: 14 }}>
+            <span className="flex items-center justify-center" style={{ width: 32, height: 32, borderRadius: "50%", ...card, padding: 0 }}>
+              <ArrowLeft size={15} color={theme.gold} />
+            </span>
+            <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: theme.textPrimary }}>All tools</span>
+          </button>
+
+          <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, marginBottom: 14 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>This month</p>
+            <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 16px" }}>Savings Analyzer</p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 18 }}>
               {[
-                { label: "YOUR RATE", value: `${savingsRate}%`, color: savingsRate >= 20 ? "#22C55E" : savingsRate >= 10 ? "#F59E0B" : "#EF4444" },
-                { label: "RECOMMENDED", value: "20%", color: "#D4AF37" },
-                { label: "YOU SAVE", value: fmt(Math.max(0, monthlySavings)), color: "#22C55E" },
-                { label: "TARGET SAVE", value: fmt(recommended), color: "#D4AF37" },
+                { label: "Your rate", Icon: TrendingUp, value: monthIncome <= 0 ? "—" : overspent ? "Over" : `${savingsRate}%`, color: overspent ? "#EF4444" : savingsRate >= 20 ? "#22C55E" : "#D4AF37" },
+                { label: overspent ? "Shortfall" : "Saved", Icon: Calculator, value: fmt(Math.abs(monthlySavings)), color: overspent ? "#EF4444" : "#22C55E" },
+                { label: "Target", Icon: Target, value: fmt(recommended), color: "#D4AF37" },
               ].map((item) => (
-                <div key={item.label} style={{ background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "12px 10px", border: "1px solid rgba(255,255,255,0.05)" }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 8, letterSpacing: 2, color: "rgba(255,255,255,0.35)", marginBottom: 5 }}>{item.label}</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: item.color }}>{item.value}</p>
+                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
+                    <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
+                    <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.7)", whiteSpace: "nowrap" }}>{item.label}</p>
+                  </div>
+                  <p style={{ fontFamily: "Inter", fontSize: tileFontSize(item.value), fontWeight: 700, color: item.color, lineHeight: "16px", height: 16, whiteSpace: "nowrap", overflow: "hidden" }}>{item.value}</p>
                 </div>
               ))}
             </div>
-            <div style={{ marginBottom: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: "rgba(255,255,255,0.4)" }}>Savings rate</span>
-                <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: savingsRate >= 20 ? "#22C55E" : "#F59E0B" }}>{savingsRate}% / 20% goal</span>
-              </div>
-              <div style={{ height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", position: "relative" }}>
-                <div style={{ height: "100%", width: `${Math.min(100, savingsRate)}%`, background: savingsRate >= 20 ? "linear-gradient(90deg, #22C55E, #16A34A)" : "linear-gradient(90deg, #F59E0B, #D97706)", borderRadius: 99 }} />
-                <div style={{ position: "absolute", top: 0, bottom: 0, left: "20%", width: 2, background: "rgba(212,175,55,0.8)" }} />
-              </div>
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", marginTop: 4 }}>Gold line = 20% recommended savings rate</p>
+
+            <div className="flex items-center justify-between" style={{ marginBottom: 7, fontFamily: "Inter", fontSize: 11, fontWeight: 700 }}>
+              <span style={{ color: "rgba(255,255,255,0.75)" }}>Progress to 20% savings rule</span>
+              <span style={{ color: "#D4AF37" }}>{progress}%</span>
+            </div>
+            <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
+              <div style={{ width: `${progress}%`, height: "100%", background: "linear-gradient(90deg, #D4AF37, #F0C040)", borderRadius: 99 }} />
             </div>
           </div>
-          {savingsGap > 0 && monthIncome > 0 && (
-            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 16, padding: 16, marginBottom: 14 }}>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, fontWeight: 600, marginBottom: 6 }}>Savings Gap: <span style={{ color: "#F59E0B" }}>{fmt(savingsGap)}/month</span></p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>To reach 20% on {fmt(monthIncome)} income, save an additional {fmt(savingsGap)}/month.</p>
-              <div style={{ marginTop: 12 }}>
-                <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 8 }}>Invested at 12% annually, that extra {fmt(savingsGap)}/month becomes:</p>
-                {[1, 3, 5].map((yr) => (
-                  <div key={yr} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                    <span style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted }}>{yr} year{yr > 1 ? "s" : ""}</span>
-                    <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#D4AF37" }}>{fmt(compound(savingsGap, 12, yr, 0))}</span>
-                  </div>
-                ))}
-              </div>
+
+          {monthIncome <= 0 && (
+            <div style={card}>
+              <p style={heading}>No income recorded this month</p>
+              <p style={body}>Add your income to see your savings analysis.</p>
             </div>
           )}
-          {savingsRate >= 20 && (
-            <div style={{ background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.2)", borderRadius: 16, padding: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <Trophy size={16} color="#22C55E" />
-                <span style={{ fontFamily: "Inter", fontSize: 12, color: "#22C55E", fontWeight: 700 }}>Excellent savings discipline</span>
-              </div>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", lineHeight: 1.6 }}>You are saving {savingsRate}% of your income — above the recommended 20%. Keep this discipline and your wealth will compound significantly over time.</p>
+
+          {monthIncome > 0 && overspent && (
+            <div style={card}>
+              <p style={{ ...heading, color: "#DC2626" }}>Close the shortfall first</p>
+              <p style={body}>You have spent {fmt(Math.abs(monthlySavings))} more than the {fmt(monthIncome)} you earned this month. Check that your entries are correct, then pause non-essential spending before setting a savings target.</p>
             </div>
           )}
-          {monthIncome === 0 && (
-            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 20, textAlign: "center" }}>
-              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary }}>No income recorded this month</p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Add your income to see your savings rate analysis.</p>
+
+          {monthIncome > 0 && !overspent && savingsGap > 0 && (
+            <div style={card}>
+              <p style={heading}>Savings gap: <span style={{ color: theme.gold }}>{fmt(savingsGap)} a month</span></p>
+              <p style={body}>Save this much more to reach 20% of your {fmt(monthIncome)} income.</p>
+              <p style={{ ...body, margin: "12px 0 4px" }}>If invested monthly at an assumed 12% a year (not guaranteed):</p>
+              {[1, 3, 5].map((yr) => (
+                <div key={yr} className="flex justify-between" style={{ padding: "8px 0", borderTop: "1px solid rgba(168,134,12,0.18)", fontFamily: "Inter", fontSize: 13 }}>
+                  <span style={{ color: theme.textMuted, fontWeight: 600 }}>{yr} year{yr > 1 ? "s" : ""}</span>
+                  <span style={{ color: theme.textPrimary, fontWeight: 700 }}>{fmt(compound(savingsGap, 12, yr, 0))}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {monthIncome > 0 && savingsRate >= 20 && (
+            <div style={card}>
+              <div className="flex items-center" style={{ gap: 8, marginBottom: 6 }}>
+                <Trophy size={16} color={theme.gold} />
+                <p style={{ ...heading, marginBottom: 0 }}>Excellent savings discipline</p>
+              </div>
+              <p style={body}>You are saving {savingsRate}% of your income, above the recommended 20%. Keep it up.</p>
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* ── TOOL 2: WHAT-IF ── */}
       {activeTool === "whatif" && (
