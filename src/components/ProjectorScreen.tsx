@@ -593,7 +593,7 @@ export function ProjectorScreen() {
       {/* ── TOOL 3: GOAL PATH ── */}
       {activeTool === "goalpath" && (
         <div className="px-5" style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
-          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor=(isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2]) jewel={JEWELS.goalpath} isDay={isDay} textMuted={theme.textMuted} />
+          <ToolHeader title="Goal Path Calculator" subtitle="Select a goal and get the exact monthly savings plan to hit it on time." onBack={goBack} accentColor={isDay ? JEWELS.goalpath[1] : JEWELS.goalpath[2]} jewel={JEWELS.goalpath} isDay={isDay} textMuted={theme.textMuted} />
           {goals.length === 0 ? (
             <div style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px dashed ${theme.surfaceBorder}`, borderRadius: 16, padding: 24, textAlign: "center" }}>
               <Target size={28} color="#D4AF37" style={{ opacity: 0.3, margin: "0 auto 10px" }} />
