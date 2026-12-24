@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Sparkles, Trophy, TrendingUp, Scissors, Target,
   CreditCard, ChevronRight, Calculator, ArrowLeft,
@@ -124,8 +124,8 @@ function monthsToTarget(pmt: number, annualRate: number, pv: number, target: num
   return null;
 }
 
-function yearsToMillion(pmt: number, annualRate: number, pv: number) {
-  const m = monthsToTarget(pmt, annualRate, pv, 1_000_000);
+function timeToTarget(pmt: number, annualRate: number, pv: number, target: number) {
+  const m = monthsToTarget(pmt, annualRate, pv, target);
   if (m === null) return null;
   return { years: Math.floor(m / 12), months: m % 12 };
 }
@@ -146,6 +146,7 @@ const JEWELS = {
   whatif:   ["#B08C14", "#5E4804", "#F0D478"],
   goalpath: ["#6A4AA8", "#35225F", "#C9B5F5"],
   debt:     ["#A83A4A", "#591722", "#F5AAB6"],
+  compound: ["#24628F", "#0E2F4A", "#A9D4F5"],
 } as const;
 
 function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", jewel, isDay, textMuted }: {
@@ -168,6 +169,35 @@ function ToolHeader({ title, subtitle, onBack, accentColor = "#D4AF37", jewel, i
       </div>
     </div>
   );
+}
+
+// Longest horizon in the compound calculator.
+const MAX_HORIZON = 50;
+
+// Counts smoothly from the last value to the new one as inputs change.
+function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const start = from.current;
+    const t0 = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - t0) / 500);
+      const next = start + (value - start) * (1 - Math.pow(1 - t, 3));
+      from.current = next;
+      setShown(next);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{fmt(shown)}</>;
 }
 
 // Same tile sizing as the Home hero card.
@@ -219,19 +249,7 @@ export function ProjectorScreen() {
   const [rate, setRate] = useState("12");
   const [years, setYears] = useState(5);
   const [starting, setStarting] = useState("0");
-  const [compoundResult, setCompoundResult] = useState<{
-    fv: number; totalSaved: number; interest: number;
-    growthPct: number; monthly: number; rate: number;
-    years: number; isDemo: boolean;
-  }>(() => {
-    const pmt = 5000; const r = 12; const yr = 5; const pv = 0;
-    const fv = compound(pmt, r, yr, pv);
-    const totalSaved = pmt * yr * 12 + pv;
-    const interest = fv - totalSaved;
-    return { fv, totalSaved, interest, growthPct: (interest / Math.max(totalSaved, 1)) * 100, monthly: pmt, rate: r, years: yr, isDemo: true };
-  });
-
-  const [whatifCat, setWhatifCat] = useState("Food");
+  const [target, setTarget] = useState("1000000");
   const [whatifCut, setWhatifCut] = useState("2000");
   const [whatifYears, setWhatifYears] = useState(5);
   const [whatifRate, setWhatifRate] = useState("12");
@@ -261,26 +279,21 @@ export function ProjectorScreen() {
     return acc;
   }, {});
 
-  const calculateCompound = () => {
-    const pmt = parseFloat(monthly) || 0;
-    const r = parseFloat(rate) || 0;
-    const pv = parseFloat(starting) || 0;
-    const fv = compound(pmt, r, safeYears, pv);
-    const totalSaved = pmt * safeYears * 12 + pv;
-    const interest = fv - totalSaved;
-    setCompoundResult({ fv, totalSaved, interest, growthPct: totalSaved > 0 ? (interest / totalSaved) * 100 : 0, monthly: pmt, rate: r, years: safeYears, isDemo: false });
-  };
-
-  const barHeights = (() => {
-    const finalFv = compound(compoundResult.monthly, compoundResult.rate, compoundResult.years, 0);
-    return Array.from({ length: 5 }, (_, i) => {
-      const yr = ((i + 1) / 5) * compoundResult.years;
-      const fv = compound(compoundResult.monthly, compoundResult.rate, yr, 0);
-      return finalFv > 0 ? (fv / finalFv) * 100 : 0;
-    });
-  })();
-
-  const milestone = yearsToMillion(compoundResult.monthly, compoundResult.rate, 0);
+  const cPmt = Math.max(0, parseFloat(monthly) || 0);
+  const cRate = Math.max(0, Math.min(30, parseFloat(rate) || 0));
+  const cStart = Math.max(0, parseFloat(starting) || 0);
+  const cFv = compound(cPmt, cRate, years, cStart);
+  const cPaidIn = cPmt * years * 12 + cStart;
+  const cInterest = Math.max(0, cFv - cPaidIn);
+  const barCount = Math.min(8, years);
+  const bars = Array.from({ length: barCount }, (_, i) => {
+    const yr = Math.round(((i + 1) * years) / barCount);
+    return { yr, h: cFv > 0 ? (compound(cPmt, cRate, yr, cStart) / cFv) * 100 : 0 };
+  });
+  const targetAmount = Math.max(0, parseFloat(target) || 0);
+  const milestone = targetAmount > 0 ? timeToTarget(cPmt, cRate, cStart, targetAmount) : null;
+  // What the result would buy today, assuming 6% yearly inflation
+  const cToday = cFv / Math.pow(1.06, years);
   const cutAmount = parseFloat(whatifCut) || 0;
   const whatifFv = compound(cutAmount, parseFloat(whatifRate) || 12, safeWhatifYears, 0);
   const currentCatSpend = spendByCat[whatifCat] || 0;
@@ -368,7 +381,7 @@ export function ProjectorScreen() {
 
             <div style={{ height: 1, background: "rgba(212,175,55,0.1)", marginBottom: 12 }} />
             <div className="flex items-center justify-between" style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>
-              <span>Projection: <b style={{ color: "#FFFFFF" }}>{maxYears} years</b></span>
+              <span>Projection: <b style={{ color: "#FFFFFF" }}>Up to {MAX_HORIZON} years</b></span>
               <span style={{ color: monthlySavings < 0 ? "#EF4444" : "#D4AF37" }}>{monthlySavings < 0 ? "Spending exceeds income" : `20% target: ${fmt(recommended)}`}</span>
             </div>
           </div>
@@ -707,109 +720,117 @@ export function ProjectorScreen() {
       )}
 
       {/* ── TOOL 5: COMPOUND ── */}
-      {activeTool === "compound" && (
+      {activeTool === "compound" && (() => {
+        const accent = isDay ? JEWELS.compound[1] : JEWELS.compound[2];
+        const label = { ...labelStyle, fontWeight: 700, color: theme.textPrimary };
+        const field = { ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.compound[0]}55` };
+        const card = { background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${JEWELS.compound[0]}55`, borderRadius: 20, padding: 20 };
+        const prefix = { position: "absolute" as const, left: 14, top: "50%", transform: "translateY(-50%)", color: accent, fontFamily: "Inter", fontSize: 12, fontWeight: 700 };
+        return (
         <div className="px-5" style={{ marginTop: 18 }}>
-          <ToolHeader title="Compound Calculator" subtitle="See how consistent saving builds extraordinary wealth over time." onBack={goBack} accentColor="#F59E0B" isDay={isDay} textMuted={theme.textMuted} />
+          <ToolHeader title="Compound Calculator" subtitle="Move the numbers and watch your wealth grow." onBack={goBack} jewel={JEWELS.compound} isDay={isDay} textMuted={theme.textMuted} />
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div>
-              <label style={labelStyle}>Monthly Savings (KES)</label>
-              <div style={{ position: "relative" }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#D4AF37", fontFamily: "Inter", fontSize: 12, fontWeight: 600 }}>KES</span>
-                <input type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
+            {/* Live result stays above the controls, so changes are visible */}
+            <div style={card} aria-live="off">
+              <p style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: accent }}>In {years} year{years > 1 ? "s" : ""} you could have</p>
+              <p style={{ fontFamily: "Inter", fontSize: 32, fontWeight: 800, color: theme.textPrimary, fontVariantNumeric: "tabular-nums", margin: "4px 0 14px", overflowWrap: "anywhere" }}>
+                <CountUp value={cFv} />
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                {[{ name: "You put in", value: cPaidIn }, { name: "Growth earned", value: cInterest }].map((r) => (
+                  <div key={r.name} style={{ background: `${JEWELS.compound[0]}14`, borderRadius: 12, padding: "10px 12px", minWidth: 0 }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: theme.textMuted }}>{r.name}</p>
+                    <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}><CountUp value={r.value} /></p>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: theme.textMuted, marginTop: 10 }}>
+                In today's money, about <b style={{ color: theme.textPrimary }}>{fmt(cToday)}</b> (assuming 6% yearly inflation).
+              </p>
+              <div style={{ display: "flex", alignItems: "flex-end", height: 90, gap: 6, marginTop: 16 }}>
+                {bars.map((bar) => (
+                  <div key={bar.yr} style={{ flex: 1, height: `${Math.max(bar.h, 4)}%`, background: `linear-gradient(180deg, ${JEWELS.compound[0]}, ${JEWELS.compound[1]})`, borderTop: "2px solid #D4AF37", borderRadius: "5px 5px 0 0", transition: "height 0.5s ease" }} />
+                ))}
+              </div>
+              <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                {bars.map((bar) => (
+                  <div key={bar.yr} style={{ flex: 1, textAlign: "center", fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: theme.textMuted }}>Y{bar.yr}</div>
+                ))}
               </div>
             </div>
+
             <div>
-              <label style={labelStyle}>Expected Annual Return (%)</label>
+              <div className="flex items-center justify-between">
+                <label style={label} htmlFor="horizon">How long will you invest?</label>
+                <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 800, color: accent }}>{years} yr{years > 1 ? "s" : ""}</span>
+              </div>
+              <input id="horizon" type="range" min={1} max={MAX_HORIZON} step={1} value={years} onChange={(e) => setYears(Number(e.target.value))} style={{ width: "100%", accentColor: JEWELS.compound[0], margin: "8px 0 10px" }} />
+              <div style={{ display: "flex", gap: 8 }}>
+                {[5, 10, 20, 30, 50].map((y) => (
+                  <button key={y} onClick={() => setYears(y)} style={{ flex: 1, borderRadius: 999, padding: "9px 0", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: "pointer", background: years === y ? `linear-gradient(135deg, ${JEWELS.compound[0]}, ${JEWELS.compound[1]})` : isDay ? "#FBF6E9" : "#1A1A1A", border: `1px solid ${JEWELS.compound[0]}44`, color: years === y ? "#FFFFFF" : theme.textMuted }}>
+                    {y} yrs
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label style={label}>Monthly savings (KES)</label>
               <div style={{ position: "relative" }}>
-                <input type="number" value={rate} onChange={(e) => setRate(e.target.value)} style={{ ...inputStyle, paddingRight: 36 }} inputMode="decimal" />
+                <span style={prefix}>KES</span>
+                <input type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={{ ...field, paddingLeft: 52 }} inputMode="numeric" />
+              </div>
+              <input type="range" aria-label="Monthly savings" min={500} max={100000} step={500} value={Math.min(100000, cPmt)} onChange={(e) => setMonthly(e.target.value)} style={{ width: "100%", accentColor: JEWELS.compound[0], marginTop: 10 }} />
+            </div>
+
+            <div>
+              <label style={label}>Expected annual return (%, up to 30)</label>
+              <div style={{ position: "relative" }}>
+                <input type="number" value={rate} onChange={(e) => setRate(e.target.value)} style={{ ...field, paddingRight: 36 }} inputMode="decimal" />
                 <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", color: theme.textMuted, fontFamily: "Inter", fontSize: 12 }}>%</span>
               </div>
             </div>
+
             <div>
-              <label style={labelStyle}>Investment Period</label>
-              <div style={{ display: "flex", gap: 8 }}>
-                {PERIODS.map((p) => {
-                  const isActive = safeYears === p.years;
-                  return (
-                    <button
-                      key={p.label}
-                      onClick={() => {
-                        setYears(p.years);
-                      }}
-                      style={{
-                        flex: 1, position: "relative" as const,
-                        background: isActive ? "linear-gradient(135deg, #D4AF37, #A8860C)" : isDay ? "#F0E8D8" : "#1A1A1A",
-                        border: isActive ? "1px solid transparent" : `1px solid ${isDay ? "rgba(139,105,20,0.15)" : "#2A2A2A"}`,
-                        color: isActive ? "#0A0A0A" : theme.textMuted,
-                        borderRadius: 999, padding: "10px 0",
-                        fontFamily: "Inter", fontSize: 12, fontWeight: isActive ? 700 : 500,
-                        cursor: "pointer",
-                        display: "flex", alignItems: "center", justifyContent: "center", gap: 3,
-                      }}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <label style={labelStyle}>Starting Amount (KES) — Optional</label>
+              <label style={label}>Starting amount (KES), optional</label>
               <div style={{ position: "relative" }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#D4AF37", fontFamily: "Inter", fontSize: 12, fontWeight: 600 }}>KES</span>
-                <input type="number" value={starting} onChange={(e) => setStarting(e.target.value)} style={{ ...inputStyle, paddingLeft: 52 }} inputMode="numeric" />
+                <span style={prefix}>KES</span>
+                <input type="number" value={starting} onChange={(e) => setStarting(e.target.value)} style={{ ...field, paddingLeft: 52 }} inputMode="numeric" />
               </div>
             </div>
-            <button onClick={calculateCompound} style={{ height: 50, background: "linear-gradient(135deg, #D4AF37, #A8860C)", color: "#0A0A0A", fontFamily: "Inter", fontWeight: 700, fontSize: 15, borderRadius: 12, width: "100%", border: "none", cursor: "pointer" }}>
-              Calculate My Wealth
-            </button>
-            <div style={{ background: isDay ? "#FFFFFF" : "#111111", border: `1px solid ${isDay ? "rgba(212,175,55,0.3)" : "rgba(212,175,55,0.25)"}`, borderRadius: 20, padding: 22 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <span style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 2 }}>PROJECTION RESULT</span>
-                {compoundResult.isDemo && <span style={{ background: "rgba(34,197,94,0.15)", color: "#22C55E", fontFamily: "Inter", fontSize: 10, borderRadius: 999, padding: "3px 10px" }}>DEMO</span>}
+
+            {/* The user's own wealth milestone */}
+            <div style={{ background: `linear-gradient(145deg, ${JEWELS.compound[0]}, ${JEWELS.compound[1]} 75%)`, border: "1px solid rgba(212,175,55,0.55)", borderRadius: 20, padding: 18 }}>
+              <div className="flex items-center" style={{ gap: 6, marginBottom: 10 }}>
+                <Trophy size={16} color="#F0D478" />
+                <label htmlFor="target" style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#F0D478" }}>Your wealth milestone</label>
               </div>
-              <p className="font-display" style={{ fontSize: 34, fontWeight: 700, color: "#D4AF37", lineHeight: 1.1 }}>{fmt(compoundResult.fv)}</p>
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6, marginTop: 8 }}>Based on {fmt(compoundResult.monthly)}/month at {compoundResult.rate}% over {compoundResult.years} years.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 16 }}>
-                {[
-                  { label: "TOTAL SAVED", value: fmt(compoundResult.totalSaved) },
-                  { label: "INTEREST", value: fmt(compoundResult.interest) },
-                  { label: "GROWTH", value: `${Math.round(compoundResult.growthPct)}%` },
-                ].map((p) => (
-                  <div key={p.label} style={{ background: isDay ? "#F5F0E8" : "#1A1A1A", borderRadius: 10, padding: "10px 8px" }}>
-                    <p style={{ fontFamily: "Inter", fontSize: 8, color: theme.textMuted, letterSpacing: 1.5, marginBottom: 4 }}>{p.label}</p>
-                    <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: theme.textPrimary }}>{p.value}</p>
-                  </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 12, padding: "10px 12px", marginBottom: 10 }}>
+                <span style={{ fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#F0D478" }}>KES</span>
+                <input id="target" type="number" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value)} style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", fontFamily: "Inter", fontSize: 16, fontWeight: 700, color: "#FFFFFF" }} />
+              </div>
+              <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+                {[["1M", 1_000_000], ["5M", 5_000_000], ["10M", 10_000_000], ["50M", 50_000_000]].map(([name, v]) => (
+                  <button key={name} onClick={() => setTarget(String(v))} style={{ flex: 1, borderRadius: 999, padding: "7px 0", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "1px solid rgba(212,175,55,0.55)", background: targetAmount === v ? "#F0D478" : "transparent", color: targetAmount === v ? "#14100A" : "#FFFFFF" }}>
+                    {name}
+                  </button>
                 ))}
               </div>
-              <div style={{ height: 1, background: "rgba(212,175,55,0.1)", margin: "18px 0 14px" }} />
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>Year-by-Year Growth</p>
-              <div style={{ display: "flex", alignItems: "flex-end", height: 80, gap: 8 }}>
-                {barHeights.map((h, i) => (
-                  <div key={i} style={{ flex: 1, height: "100%", display: "flex", alignItems: "flex-end" }}>
-                    <div style={{ width: "100%", height: `${Math.max(h, 6)}%`, background: "linear-gradient(180deg, #D4AF37, #A8860C)", borderRadius: "4px 4px 0 0" }} />
-                  </div>
-                ))}
-              </div>
-              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                {[1, 2, 3, 4, 5].map((y) => (
-                  <div key={y} style={{ flex: 1, textAlign: "center", fontFamily: "Inter", fontSize: 10, color: theme.textMuted }}>Y{y}</div>
-                ))}
-              </div>
+              <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 600, color: "#FFFFFF", lineHeight: 1.6 }}>
+                {targetAmount <= 0 ? "Enter an amount to see how long it takes."
+                  : !milestone ? "At this pace it takes more than 100 years. Try saving more each month."
+                  : milestone.years === 0 && milestone.months === 0 ? "You are already there."
+                  : `You reach ${fmt(targetAmount)} in ${milestone.years} year${milestone.years === 1 ? "" : "s"} and ${milestone.months} month${milestone.months === 1 ? "" : "s"}.`}
+              </p>
             </div>
-            {milestone && (
-              <div style={{ background: "#0A1A0A", border: "1px solid rgba(34,197,94,0.2)", borderRadius: 16, padding: 18 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <Trophy size={16} color="#22C55E" />
-                  <span style={{ fontFamily: "Inter", fontSize: 10, color: "#22C55E", letterSpacing: 2 }}>WEALTH MILESTONE</span>
-                </div>
-                <p style={{ fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", lineHeight: 1.6 }}>At this rate, you reach KES 1,000,000 in <span style={{ color: "#22C55E", fontWeight: 700 }}>{milestone.years} years and {milestone.months} months.</span></p>
-                <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginTop: 6 }}>Consistent action today creates extraordinary results tomorrow.</p>
-              </div>
-            )}
+
+            <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 500, color: theme.textMuted, lineHeight: 1.6 }}>
+              An estimate, not a promise. Returns are not guaranteed, and inflation means money will buy less in future than it does today.
+            </p>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       <BottomNav />
     </div>
