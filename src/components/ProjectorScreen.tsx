@@ -250,6 +250,7 @@ export function ProjectorScreen() {
   const [years, setYears] = useState(5);
   const [starting, setStarting] = useState("0");
   const [target, setTarget] = useState("1000000");
+  const [whatifCat, setWhatifCat] = useState("Food");
   const [whatifCut, setWhatifCut] = useState("2000");
   const [whatifYears, setWhatifYears] = useState(5);
   const [whatifRate, setWhatifRate] = useState("12");
