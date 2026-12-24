@@ -1,12 +1,5 @@
 import { useState, useEffect } from "react";
-import {
-  Plus, Target, CalendarDays,
-  ShoppingBag, Car, Home, Zap, Film,
-  Heart, BookOpen, Package, AlertTriangle,
-  CheckCircle, TrendingUp, PieChart,
-  PlusCircle, Edit3, ChevronDown, ChevronUp,
-  Trash2, Flame, RefreshCw, Star, Receipt,
-} from "lucide-react";
+import { Plus, Target, CalendarDays, ShoppingBag, Car, Home, Zap, Film, Heart, BookOpen, Package, AlertTriangle, CheckCircle, TrendingUp, PieChart, PlusCircle, Edit3, ChevronDown, ChevronUp, Trash2, Flame, RefreshCw, Star, Receipt, ArrowUpRight, Wallet } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import {
   useGoals, useTransactions, useBudgets,
@@ -248,6 +241,16 @@ function RolloverToggle({
 // ═══════════════════════════════════════════════════════════════════
 // MAIN EXPORT
 // ═══════════════════════════════════════════════════════════════════
+// Same tile sizing as the Home hero card.
+function tileFontSize(finalText: string): number {
+  const n = finalText.length;
+  if (n <= 11) return 12;
+  if (n === 12) return 11;
+  if (n === 13) return 10;
+  if (n === 14) return 9;
+  return 8;
+}
+
 export function GoalsScreen() {
   useRequireAuth();
   const { user } = useAuth();
@@ -416,8 +419,8 @@ export function GoalsScreen() {
 
   // ── Theme surface helpers ──────────────────────────────────────
   const pageBg       = theme.pageBg;
-  const surfaceBg    = isDay ? "#FFFFFF" : "#111111";
-  const surfaceBorder = isDay ? "rgba(139,105,20,0.15)" : "rgba(212,175,55,0.12)";
+  const surfaceBg    = isDay ? "#FBF6E9" : "#111111";
+  const surfaceBorder = isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)";
   const inputBg      = isDay ? "#FFFFFF" : "#1A1A1A";
   const inputBorder  = isDay ? "rgba(139,105,20,0.3)" : "rgba(212,175,55,0.4)";
   const divider      = isDay ? "rgba(0,0,0,0.06)" : "#1A1A1A";
@@ -501,120 +504,49 @@ export function GoalsScreen() {
                 <div style={{ position: "absolute", top: 0, bottom: 0, width: "30%", background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.06), transparent)", animation: "budget-card-shimmer 5s ease-in-out infinite" }} />
               </div>
 
-              {/* ── Header row ── */}
-              <div className="flex items-center justify-between" style={{ marginBottom: 16, position: "relative", zIndex: 1 }}>
-                <div>
-                  <p style={{ fontFamily: "Inter", fontSize: 10, letterSpacing: 3, color: "rgba(212,175,55,0.55)" }}>MONTHLY BUDGET</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 15, fontWeight: 700, color: "#D4AF37", marginTop: 3, letterSpacing: 0.2 }}>
-                    {monthName} Overview
-                  </p>
-                </div>
-                {/* Premium "X% used" pill */}
-                <div style={{
-                  background: "rgba(212,175,55,0.08)",
-                  border: "1px solid rgba(212,175,55,0.2)",
-                  borderRadius: 10, padding: "6px 14px",
-                  boxShadow: "0 2px 8px rgba(212,175,55,0.1)",
-                }}>
-                  <span style={{ fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 700, letterSpacing: 0.3 }}>
-                    {budgetUsedPct}% used
-                  </span>
-                </div>
-              </div>
+              <div style={{ position: "relative", zIndex: 1 }}>
+                <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>{monthName}</p>
+                <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 16px" }}>Monthly Budget</p>
 
-              {/* ── 4-metric grid container ── */}
-              <div style={{
-                display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8,
-                background: "rgba(0,0,0,0.4)", borderRadius: 14, padding: 12,
-                marginBottom: 16, position: "relative", zIndex: 1,
-              }}>
-                {/* BUDGETED */}
-                <div style={{
-                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
-                  padding: "12px 8px",
-                  borderLeft: "2px solid #D4AF37",
-                }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Budgeted</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: "#D4AF37", lineHeight: 1.2 }}>{fmt(totalBudgeted)}</p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 18 }}>
+                  {[
+                    { label: "Budgeted",  value: fmt(totalBudgeted), color: "#D4AF37", Icon: Target },
+                    { label: "Spent",     value: fmt(totalSpent),    color: "#EF4444", Icon: ArrowUpRight },
+                    { label: "Remaining", value: `${totalRemaining < 0 ? "-" : ""}${fmt(Math.abs(totalRemaining))}`, color: totalRemaining < 0 ? "#EF4444" : "#22C55E", Icon: Wallet },
+                  ].map((item) => (
+                    <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
+                      <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
+                        <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
+                        <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: "rgba(255,255,255,0.7)" }}>{item.label}</p>
+                      </div>
+                      <p style={{ fontFamily: "Inter", fontSize: tileFontSize(item.value), fontWeight: 700, color: item.color, lineHeight: "16px", height: 16, whiteSpace: "nowrap", overflow: "hidden" }}>
+                        {item.value}
+                      </p>
+                    </div>
+                  ))}
                 </div>
 
-                {/* SPENT */}
-                <div style={{
-                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
-                  padding: "12px 8px",
-                  borderLeft: "2px solid #EF4444",
-                }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Spent</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: "#EF4444", lineHeight: 1.2 }}>{fmt(totalSpent)}</p>
+                <div className="flex items-center justify-between" style={{ marginBottom: 7, fontFamily: "Inter", fontSize: 11, fontWeight: 700 }}>
+                  <span style={{ color: "rgba(255,255,255,0.75)" }}>Budget used</span>
+                  <span style={{ color: budgetUsedPct >= 80 ? "#EF4444" : "#D4AF37" }}>{budgetUsedPct}%</span>
+                </div>
+                <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", marginBottom: 14 }}>
+                  <div style={{ height: "100%", width: `${budgetUsedPct}%`, borderRadius: 99, background: budgetUsedPct >= 80 ? "linear-gradient(90deg, #EF4444, #DC2626)" : "linear-gradient(90deg, #D4AF37, #F0C040)", transition: "width 0.8s ease" }} />
                 </div>
 
-                {/* REMAINING */}
-                <div style={{
-                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
-                  padding: "12px 8px",
-                  borderLeft: `2px solid ${totalRemaining >= 0 ? "#22C55E" : "#EF4444"}`,
-                }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Remaining</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: totalRemaining >= 0 ? "#22C55E" : "#EF4444", lineHeight: 1.2 }}>
-                    {fmt(Math.max(0, totalRemaining))}
-                  </p>
+                <div style={{ height: 1, background: "rgba(212,175,55,0.1)", marginBottom: 12 }} />
+                <div className="flex items-center justify-between" style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>
+                  <span>Transactions: <b style={{ color: "#FFFFFF" }}>{currentMonthTxnCount}</b></span>
+                  <span style={{ color: "#D4AF37" }}>Day {dayOfMonth} of {daysInMonth}</span>
                 </div>
-
-                {/* TRANSACTIONS */}
-                <div style={{
-                  background: "rgba(255,255,255,0.02)", borderRadius: 8,
-                  padding: "12px 8px",
-                  borderLeft: "2px solid #22C55E",
-                }}>
-                  <p style={{ fontFamily: "Inter", fontSize: 7, letterSpacing: 2, color: "rgba(255,255,255,0.30)", marginBottom: 6, textTransform: "uppercase" as const }}>Transactions</p>
-                  <p style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: "#22C55E", lineHeight: 1.2 }}>
-                    {currentMonthTxnCount}
-                  </p>
-                </div>
-              </div>
-
-              {/* ── Progress bar — 8px, glowing tip ── */}
-              <div style={{
-                height: 8,
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.1)",
-                borderRadius: 99, overflow: "hidden",
-                position: "relative", zIndex: 1,
-              }}>
-                <div style={{
-                  height: "100%",
-                  width: `${budgetUsedPct}%`,
-                  borderRadius: 99,
-                  background: budgetUsedPct >= 90
-                    ? "linear-gradient(90deg, #EF4444, #DC2626)"
-                    : budgetUsedPct >= 70
-                    ? "linear-gradient(90deg, #F59E0B, #D97706)"
-                    : "linear-gradient(90deg, #D4AF37, #F0C040)",
-                  transition: "width 0.8s cubic-bezier(0.4,0,0.2,1)",
-                  boxShadow: budgetUsedPct > 0
-                    ? `0 0 12px ${budgetUsedPct >= 90 ? "rgba(239,68,68,0.6)" : budgetUsedPct >= 70 ? "rgba(245,158,11,0.6)" : "rgba(212,175,55,0.6)"}`
-                    : "none",
-                }} />
-              </div>
-
-              {/* ── Footer — motivating day counter ── */}
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12, position: "relative", zIndex: 1 }}>
-                <CalendarDays size={13} color="rgba(212,175,55,0.7)" />
-                <p style={{
-                  fontFamily: "Inter", fontSize: 10, fontWeight: 600,
-                  color: "rgba(212,175,55,0.8)",
-                  letterSpacing: 0.2,
-                }}>
-                  Day {dayOfMonth} of {daysInMonth} – {Math.round((dayOfMonth / daysInMonth) * 100)}% through {monthName}. Keep the momentum.
-                </p>
               </div>
             </div>
           </div>
 
           {/* ── Category cards ───────────────────────────────────── */}
           <div className="px-5" style={{ marginTop: 16 }}>
-            <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 1.5, color: theme.textMuted, marginBottom: 12 }}>
-              CATEGORY BUDGETS
+            <p style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 12 }}>
+              Category budgets
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {BUDGET_CATEGORIES.map(({ key, icon: Icon, color }) => {
@@ -635,7 +567,7 @@ export function GoalsScreen() {
                   <div key={key} style={{
                     background: surfaceBg,
                     border: `1px solid ${isOver ? "rgba(239,68,68,0.3)" : isWarning ? "rgba(245,158,11,0.25)" : surfaceBorder}`,
-                    borderRadius: 16, overflow: "hidden",
+                    borderRadius: 20, overflow: "hidden",
                   }}>
                     <div style={{ padding: 16 }}>
                       {/* Row 1: icon + name + grade + pct */}
@@ -646,19 +578,19 @@ export function GoalsScreen() {
                           </div>
                           <div>
                             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <p style={{ fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, fontWeight: 600 }}>{key}</p>
-                              <span style={{ fontFamily: "Inter", fontSize: 9, fontWeight: 800, color: grade.color, background: `${grade.color}18`, border: `1px solid ${grade.color}44`, borderRadius: 6, padding: "1px 6px", letterSpacing: 0.5 }}>
+                              <p style={{ fontFamily: "Inter", fontSize: 14, color: theme.textPrimary, fontWeight: 700 }}>{key}</p>
+                              <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 800, color: grade.color, background: `${grade.color}18`, border: `1px solid ${grade.color}44`, borderRadius: 6, padding: "1px 6px", }}>
                                 {grade.grade}
                               </span>
                             </div>
-                            <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 1 }}>{fmt(spent)} of {fmt(limit)}</p>
+                            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 1 }}>{fmt(spent)} of {fmt(limit)}</p>
                           </div>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           {isOver && <AlertTriangle size={14} color="#EF4444" />}
                           <div style={{ textAlign: "right" }}>
                             <p style={{ fontFamily: "Inter", fontSize: 13, fontWeight: 700, color: isOver ? "#EF4444" : isWarning ? "#F59E0B" : "#D4AF37" }}>{pct}%</p>
-                            <p style={{ fontFamily: "Inter", fontSize: 10, color: isOver ? "#EF4444" : theme.textMuted }}>
+                            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: isOver ? "#EF4444" : theme.textMuted }}>
                               {isOver ? `+${fmt(Math.abs(remaining))} over` : `${fmt(remaining)} left`}
                             </p>
                           </div>
@@ -676,10 +608,10 @@ export function GoalsScreen() {
                           {velocity.icon === "flame"   && <Flame         size={11} color={velocity.color} />}
                           {velocity.icon === "check"   && <CheckCircle   size={11} color={velocity.color} />}
                           {velocity.icon === "warning" && <AlertTriangle size={11} color={velocity.color} />}
-                          <span style={{ fontFamily: "Inter", fontSize: 10, color: velocity.color, fontWeight: 600 }}>{velocity.label}</span>
+                          <span style={{ fontFamily: "Inter", fontSize: 11, color: velocity.color, fontWeight: 600 }}>{velocity.label}</span>
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                          <p style={{ fontFamily: "Inter", fontSize: 8, color: isDay ? "#888" : "#444", letterSpacing: 1 }}>4-MONTH TREND</p>
+                          <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: isDay ? "#888" : "#444", }}>4-month trend</p>
                           <div style={{ width: 60 }}><MiniSparkline data={sparkData} color={color} /></div>
                         </div>
                       </div>
@@ -688,7 +620,7 @@ export function GoalsScreen() {
                       {suggestion !== null && Math.abs(suggestion - limit) > 500 && (
                         <div style={{ background: "rgba(212,175,55,0.05)", border: "1px solid rgba(212,175,55,0.15)", borderRadius: 8, padding: "7px 10px", display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
                           <Star size={11} color="#D4AF37" />
-                          <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, lineHeight: 1.4 }}>
+                          <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: theme.textMuted, lineHeight: 1.4 }}>
                             Based on last 3 months, you avg{" "}
                             <span style={{ color: "#D4AF37", fontWeight: 700 }}>{fmt(suggestion)}</span>
                             {" "}on {key}.{" "}
@@ -707,15 +639,15 @@ export function GoalsScreen() {
                         <div style={{ display: "flex", gap: 8 }}>
                           <div style={{ position: "relative", flex: 1 }}>
                             <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontFamily: "Inter", fontSize: 11, color: "#D4AF37", fontWeight: 600 }}>KES</span>
-                            <input type="number" value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus style={{ width: "100%", background: inputBg, border: `1px solid ${inputBorder}`, borderRadius: 8, padding: "8px 12px 8px 42px", fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, outline: "none", boxSizing: "border-box" }} />
+                            <input type="number" value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus style={{ fontWeight: 600, width: "100%", background: inputBg, border: `1px solid ${inputBorder}`, borderRadius: 8, padding: "8px 12px 8px 42px", fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, outline: "none", boxSizing: "border-box" }} />
                           </div>
                           <button onClick={() => saveEditBudget(key)} disabled={upsertBudget.isPending} style={{ background: "linear-gradient(135deg, #D4AF37, #A8860C)", border: "none", borderRadius: 8, padding: "8px 16px", fontFamily: "Inter", fontSize: 12, fontWeight: 700, color: "#0A0A0A", cursor: "pointer" }}>
                             {upsertBudget.isPending ? "..." : "Save"}
                           </button>
-                          <button onClick={() => setEditingBudget(null)} style={{ background: cancelBg, border: "none", borderRadius: 8, padding: "8px 12px", fontFamily: "Inter", fontSize: 12, color: theme.textMuted, cursor: "pointer" }}>Cancel</button>
+                          <button onClick={() => setEditingBudget(null)} style={{ fontWeight: 600, background: cancelBg, border: "none", borderRadius: 8, padding: "8px 12px", fontFamily: "Inter", fontSize: 12, color: theme.textMuted, cursor: "pointer" }}>Cancel</button>
                         </div>
                       ) : (
-                        <button onClick={() => startEditBudget(key)} style={{ background: "transparent", border: `1px solid ${surfaceBorder}`, borderRadius: 8, padding: "6px 12px", fontFamily: "Inter", fontSize: 11, color: theme.textMuted, cursor: "pointer", width: "100%" }}>
+                        <button onClick={() => startEditBudget(key)} style={{ fontWeight: 600, background: "transparent", border: `1px solid ${surfaceBorder}`, borderRadius: 8, padding: "6px 12px", fontFamily: "Inter", fontSize: 11, color: theme.textMuted, cursor: "pointer", width: "100%" }}>
                           Edit limit — currently {fmt(limit)}/month
                         </button>
                       )}
@@ -746,11 +678,11 @@ export function GoalsScreen() {
 
                         {isQuickAdding && (
                           <div style={{ padding: "14px 16px", background: `${color}08`, borderTop: `1px solid ${color}22` }}>
-                            <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 1, marginBottom: 10 }}>LOG EXPENSE TO {key.toUpperCase()}</p>
+                            <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>LOG EXPENSE TO {key.toUpperCase()}</p>
                             <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                               <div style={{ position: "relative", flex: 1 }}>
                                 <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontFamily: "Inter", fontSize: 11, color, fontWeight: 600 }}>KES</span>
-                                <input type="number" value={quickAddAmount} onChange={(e) => setQuickAddAmount(e.target.value)} placeholder="0" autoFocus style={{ width: "100%", background: inputBg, border: `1px solid ${color}44`, borderRadius: 10, padding: "10px 12px 10px 42px", fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, outline: "none", boxSizing: "border-box" }} />
+                                <input type="number" value={quickAddAmount} onChange={(e) => setQuickAddAmount(e.target.value)} placeholder="0" autoFocus style={{ fontWeight: 600, width: "100%", background: inputBg, border: `1px solid ${color}44`, borderRadius: 10, padding: "10px 12px 10px 42px", fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, outline: "none", boxSizing: "border-box" }} />
                               </div>
                               <button
                                 onClick={() => handleQuickAdd(key)}
@@ -760,7 +692,7 @@ export function GoalsScreen() {
                                 {quickAddSaving ? "..." : "Log"}
                               </button>
                             </div>
-                            <input type="text" value={quickAddNote} onChange={(e) => setQuickAddNote(e.target.value)} placeholder="Note (optional) — e.g. Naivas grocery run" style={{ width: "100%", background: inputBg, border: `1px solid ${isDay ? "rgba(0,0,0,0.1)" : "#2A2A2A"}`, borderRadius: 10, padding: "9px 12px", fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, outline: "none", boxSizing: "border-box" }} />
+                            <input type="text" value={quickAddNote} onChange={(e) => setQuickAddNote(e.target.value)} placeholder="Note (optional) — e.g. Naivas grocery run" style={{ fontWeight: 600, width: "100%", background: inputBg, border: `1px solid ${isDay ? "rgba(0,0,0,0.1)" : "#2A2A2A"}`, borderRadius: 10, padding: "9px 12px", fontFamily: "Inter", fontSize: 12, color: theme.textPrimary, outline: "none", boxSizing: "border-box" }} />
                           </div>
                         )}
                       </div>
@@ -773,9 +705,9 @@ export function GoalsScreen() {
 
           {/* 50/30/20 tip */}
           <div className="px-5" style={{ marginTop: 16 }}>
-            <div style={{ background: tipBg, border: "1px solid rgba(34,197,94,0.15)", borderRadius: 14, padding: 16, display: "flex", alignItems: "flex-start", gap: 12 }}>
+            <div style={{ background: surfaceBg, border: `1px solid ${surfaceBorder}`, borderRadius: 20, padding: 16, display: "flex", alignItems: "flex-start", gap: 12 }}>
               <TrendingUp size={16} color="#22C55E" style={{ flexShrink: 0, marginTop: 2 }} />
-              <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>
+              <p style={{ fontWeight: 600, fontFamily: "Inter", fontSize: 12, color: theme.textMuted, lineHeight: 1.6 }}>
                 The <span style={{ color: theme.textPrimary }}>50/30/20 rule</span> recommends: 50% of income on needs (Rent, Food, Utilities), 30% on wants, and 20% on savings and investments.
               </p>
             </div>
