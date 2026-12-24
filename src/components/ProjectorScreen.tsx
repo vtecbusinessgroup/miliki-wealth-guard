@@ -380,8 +380,22 @@ export function ProjectorScreen() {
               const accent = alert ? "#DC2626" : theme.gold;
               return (
               <button key={key} onClick={() => setActiveTool(key)} style={{ background: isDay ? "#FBF6E9" : "#111111", border: `1px solid ${isDay ? "rgba(168,134,12,0.28)" : "rgba(212,175,55,0.12)"}`, borderRadius: 20, padding: 16, display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left" }}>
-                <div style={{ width: 46, height: 46, borderRadius: 14, background: `linear-gradient(145deg, ${jewel[0]}, ${jewel[1]})`, border: "1px solid rgba(212,175,55,0.55)", boxShadow: `0 4px 10px ${jewel[1]}40, inset 0 1px 0 rgba(255,255,255,0.18)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Icon size={21} color="#FBF0C9" strokeWidth={2} />
+                {/* Glass tile: a jewel orb behind a frosted pane */}
+                <div style={{ position: "relative", width: 52, height: 52, flexShrink: 0 }}>
+                  <div style={{ position: "absolute", top: 0, left: 0, width: 34, height: 34, borderRadius: "50%", background: `linear-gradient(145deg, ${jewel[0]}, ${jewel[1]})` }} />
+                  <div style={{
+                    position: "absolute", right: 0, bottom: 0, width: 44, height: 44, borderRadius: 14,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    background: isDay
+                      ? `linear-gradient(145deg, rgba(255,255,255,0.55), ${jewel[0]}26)`
+                      : `linear-gradient(145deg, rgba(255,255,255,0.16), ${jewel[0]}40)`,
+                    backdropFilter: "blur(7px) saturate(160%)",
+                    WebkitBackdropFilter: "blur(7px) saturate(160%)",
+                    border: `1px solid ${isDay ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.22)"}`,
+                    boxShadow: `0 6px 16px ${jewel[1]}33, inset 0 1px 0 rgba(255,255,255,0.6)`,
+                  }}>
+                    <Icon size={21} color={isDay ? jewel[1] : "#FBF0C9"} strokeWidth={2.2} />
+                  </div>
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontFamily: "Inter", fontSize: 14, color: theme.textPrimary, fontWeight: 700, marginBottom: 3 }}>{label}</p>
