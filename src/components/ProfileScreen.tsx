@@ -169,26 +169,35 @@ function formatJoinDate(dateStr: string | null | undefined): string {
   catch { return "2025"; }
 }
 
+// Shared card style for everything below the account card.
+const cardStyle = (theme: any, radius = 18) => ({
+  background: theme.mode === "day" ? "#FBF6E9" : theme.surfaceBg,
+  border: `1px solid ${theme.mode === "day" ? "rgba(168,134,12,0.28)" : theme.surfaceBorder}`,
+  borderRadius: radius,
+  overflow: "hidden" as const,
+});
+const DIVIDER = "1px solid rgba(168,134,12,0.18)";
+
 function ThemeToggleRow() {
   const { theme, setMode } = useThemeControls();
   const isDay = theme.mode === "day";
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid #1A1A1A", background: "transparent" }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: DIVIDER, background: "transparent" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        {isDay ? <Sun size={16} color="#D4AF37" /> : <Moon size={16} color="#D4AF37" />}
+        {isDay ? <Sun size={16} color={theme.gold} /> : <Moon size={16} color={theme.gold} />}
         <div>
-          <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", display: "block" }}>Appearance</span>
-          <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 1, display: "block" }}>{isDay ? "Light theme active" : "Dark theme active"}</span>
+          <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 600, color: theme.textPrimary, display: "block" }}>Appearance</span>
+          <span style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 1, display: "block" }}>{isDay ? "Light theme active" : "Dark theme active"}</span>
         </div>
       </div>
-      <div style={{ display: "flex", background: "#1A1A1A", border: "1px solid #2A2A2A", borderRadius: 10, padding: 3, gap: 2 }}>
+      <div style={{ display: "flex", background: isDay ? "#F1E7CF" : "#1A1A1A", border: isDay ? DIVIDER : "1px solid #2A2A2A", borderRadius: 10, padding: 3, gap: 2 }}>
         <button onClick={() => setMode("day")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: isDay ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent", cursor: "pointer" }}>
-          <Sun size={12} color={isDay ? "#0A0A0A" : "#555"} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#0A0A0A" : "#555" }}>Light</span>
+          <Sun size={12} color={isDay ? "#0A0A0A" : "#777"} />
+          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#0A0A0A" : "#777" }}>Light</span>
         </button>
         <button onClick={() => setMode("night")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: !isDay ? "linear-gradient(135deg, #2A2A2A, #1A1A1A)" : "transparent", cursor: "pointer" }}>
-          <Moon size={12} color={!isDay ? "#D4AF37" : "#555"} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: !isDay ? "#D4AF37" : "#555" }}>Dark</span>
+          <Moon size={12} color={!isDay ? "#D4AF37" : theme.textMuted} />
+          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: !isDay ? "#D4AF37" : theme.textMuted }}>Dark</span>
         </button>
       </div>
     </div>
@@ -457,11 +466,7 @@ export function ProfileScreen() {
       </div>
 
       <div className="px-5" style={{ marginTop: 16 }}>
-        <div style={{
-          background: theme.mode === "day" ? "#FBF6E9" : theme.surfaceBg,
-          border: `1px solid ${theme.mode === "day" ? "rgba(168,134,12,0.28)" : theme.surfaceBorder}`,
-          borderRadius: 18, overflow: "hidden",
-        }}>
+        <div style={cardStyle(theme)}>
           <div className="flex items-center justify-between" style={{ padding: "14px 16px 4px", fontFamily: "Inter" }}>
             <h3 style={{ fontSize: 14, fontWeight: 700, color: theme.textPrimary, margin: 0 }}>Financial snapshot</h3>
             <span style={{ fontSize: 11, color: theme.textMuted }}>All time</span>
@@ -492,34 +497,34 @@ export function ProfileScreen() {
       </div>
 
       <div className="px-5" style={{ marginTop: 24 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
-        <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
+        <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: theme.textMuted, letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
+        <div style={cardStyle(theme)}>
           <ThemeToggleRow />
           {SETTINGS.map((item, i) => (
             <button
               key={item.label}
               onClick={() => item.to ? navigate({ to: item.to }) : item.modal ? setOpenModal(item.modal) : null}
               className="flex items-center justify-between w-full"
-              style={{ padding: "16px 20px", borderBottom: i < SETTINGS.length - 1 ? "1px solid #1A1A1A" : "none", background: "transparent", cursor: "pointer" }}
+              style={{ padding: "14px 16px", borderBottom: i < SETTINGS.length - 1 ? DIVIDER : "none", background: "transparent", cursor: "pointer" }}
             >
               <div className="flex items-center" style={{ gap: 12 }}>
-                <item.icon size={16} color="#D4AF37" />
-                <span style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF" }}>{item.label}</span>
+                <item.icon size={16} color={theme.gold} />
+                <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 600, color: theme.textPrimary }}>{item.label}</span>
               </div>
               {item.badge
-                ? <span style={{ background: "rgba(212,175,55,0.15)", color: "#D4AF37", fontFamily: "Inter", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "3px 8px", letterSpacing: 1 }}>{item.badge}</span>
-                : <ChevronRight size={14} color="#555555" />}
+                ? <span style={{ background: "rgba(212,175,55,0.15)", color: theme.gold, fontFamily: "Inter", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "3px 8px", letterSpacing: 1 }}>{item.badge}</span>
+                : <ChevronRight size={14} color={theme.textMuted} />}
             </button>
           ))}
         </div>
       </div>
 
       <div className="px-5" style={{ marginTop: 24 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#EF4444", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
-        <div style={{ background: "#111111", borderRadius: 16, overflow: "hidden" }}>
-          <button onClick={handleSignOut} className="flex items-center w-full" style={{ padding: "16px 20px", gap: 12, background: "transparent", cursor: "pointer" }}>
-            <LogOut size={16} color="#EF4444" />
-            <span style={{ fontFamily: "Inter", fontSize: 14, color: "#EF4444" }}>Sign Out</span>
+        <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: "#DC2626", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
+        <div style={cardStyle(theme)}>
+          <button onClick={handleSignOut} className="flex items-center w-full" style={{ padding: "14px 16px", gap: 12, background: "transparent", cursor: "pointer" }}>
+            <LogOut size={16} color="#DC2626" />
+            <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 600, color: "#DC2626" }}>Sign Out</span>
           </button>
         </div>
       </div>
@@ -534,8 +539,8 @@ export function ProfileScreen() {
             <img src="/vtec-icon-512.png" alt="VTEC Business Group" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
         </div>
-        <p style={{ fontFamily: "Inter", fontSize: 11, color: "#555555", marginTop: 10 }}>MILIKI by VTEC Business Group</p>
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: "#333333", marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
+        <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 10 }}>MILIKI by VTEC Business Group</p>
+        <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, marginTop: 2 }}>Version {APP_VERSION} · vtecgroup.co.ke</p>
       </div>
 
       <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
