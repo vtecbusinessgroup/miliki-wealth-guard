@@ -28,7 +28,7 @@ export function BottomNav() {
         <ul className="flex items-stretch justify-around px-2 pt-2 pb-5">
           {tabs.map(({ to, label, icon: Icon }) => {
             const active = pathname === to;
-            const color = active ? "#D4AF37" : "#555555";
+            const color = active ? "#D4AF37" : "#8C8C8C";
             return (
               <li key={to} className="flex-1">
                 <Link
@@ -37,7 +37,7 @@ export function BottomNav() {
                   style={{ color }}
                 >
                   <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
-                  <span className="text-[10px] font-medium tracking-wide">{label}</span>
+                  <span className={`text-[10.5px] whitespace-nowrap ${active ? "font-bold" : "font-semibold"}`} style={{ fontFamily: "Inter" }}>{label}</span>
                 </Link>
               </li>
             );
