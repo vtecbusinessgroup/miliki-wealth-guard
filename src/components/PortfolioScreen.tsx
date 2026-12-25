@@ -107,11 +107,11 @@ function GreetingBlock({ title, subtitle, textPrimary, textMuted }: { title: str
 // ────────────────────────────────────────────────────────────────────────────
 
 const ASSET_CONFIG: Record<string, { icon: any; color: string; bg: string; border: string; gradient: string }> = {
-  Savings:   { icon: Wallet,    color: "#22C55E", bg: "rgba(34,197,94,0.08)",   border: "rgba(34,197,94,0.25)",   gradient: "linear-gradient(135deg, #0A1A0A, #111111)" },
-  Stocks:    { icon: TrendingUp,color: "#D4AF37", bg: "rgba(212,175,55,0.08)",  border: "rgba(212,175,55,0.25)",  gradient: "linear-gradient(135deg, #1A1200, #111111)" },
-  Sacco:     { icon: Building2, color: "#3B82F6", bg: "rgba(59,130,246,0.08)",  border: "rgba(59,130,246,0.25)",  gradient: "linear-gradient(135deg, #0A0A1A, #111111)" },
-  "T-Bills": { icon: Landmark,  color: "#F59E0B", bg: "rgba(245,158,11,0.08)",  border: "rgba(245,158,11,0.25)",  gradient: "linear-gradient(135deg, #1A1100, #111111)" },
-  Other:     { icon: Sparkles,  color: "#A884FF", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.25)", gradient: "linear-gradient(135deg, #0F0A1A, #111111)" },
+  Savings:   { icon: Wallet,    color: "#12835C", bg: "rgba(34,197,94,0.08)",   border: "rgba(34,197,94,0.25)",   gradient: "linear-gradient(135deg, #0A1A0A, #111111)" },
+  Stocks:    { icon: TrendingUp,color: "#8B6914", bg: "rgba(212,175,55,0.08)",  border: "rgba(212,175,55,0.25)",  gradient: "linear-gradient(135deg, #1A1200, #111111)" },
+  Sacco:     { icon: Building2, color: "#2563EB", bg: "rgba(59,130,246,0.08)",  border: "rgba(59,130,246,0.25)",  gradient: "linear-gradient(135deg, #0A0A1A, #111111)" },
+  "T-Bills": { icon: Landmark,  color: "#B45309", bg: "rgba(245,158,11,0.08)",  border: "rgba(245,158,11,0.25)",  gradient: "linear-gradient(135deg, #1A1100, #111111)" },
+  Other:     { icon: Sparkles,  color: "#6A4AA8", bg: "rgba(168,132,255,0.08)", border: "rgba(168,132,255,0.25)", gradient: "linear-gradient(135deg, #0F0A1A, #111111)" },
 };
 
 const BUBBLE_COLORS = [
@@ -168,6 +168,7 @@ export function PortfolioScreen() {
   const [visible, setVisible] = useState(true); // default: SHOW
   const { data: assets = [] } = useAssets();
 
+  const sumOf = (type: string) => assets.filter((a) => a.asset_type === type).reduce((s, a) => s + Number(a.current_value), 0);
   const total  = assets.reduce((s, a) => s + Number(a.current_value), 0);
   const mmf    = assets.filter((a) => a.asset_type === "T-Bills").reduce((s, a) => s + Number(a.current_value), 0);
   const ireit  = assets.filter((a) => a.asset_type === "Sacco").reduce((s, a) => s + Number(a.current_value), 0);
@@ -218,6 +219,17 @@ export function PortfolioScreen() {
         </button>
       </div>
 
+      {/* ── How it works ── */}
+      <div className="mx-5 mt-5" style={{ background: cardSurface, border: `1px solid ${cardBorder}`, borderRadius: 20, padding: "14px 16px", fontFamily: "Inter", flexShrink: 0 }}>
+        <p style={{ fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 8 }}>How it works</p>
+        {["Invest where you already do: NSE, your SACCO, bank or fund.", "Record it here with the + button.", "Tap an asset to update its value and track your progress."].map((step, i) => (
+          <p key={step} style={{ display: "flex", gap: 8, fontSize: 12, fontWeight: 500, color: theme.textMuted, lineHeight: 1.6 }}>
+            <b style={{ color: theme.gold }}>{i + 1}</b>{step}
+          </p>
+        ))}
+        <p style={{ fontSize: 11, fontWeight: 600, color: theme.textPrimary, marginTop: 8 }}>MILIKI only tracks. It does not hold or invest your money.</p>
+      </div>
+
       {/* ── TOTAL PORTFOLIO VALUE CARD ──────────────────── */}
       <div className="mx-5 mt-5">
         <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, position: "relative", overflow: "hidden", fontFamily: "Inter" }}>
@@ -244,9 +256,12 @@ export function PortfolioScreen() {
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
               {[
-                { label: "T-Bills", value: fmt(mmf),   color: "#22C55E", Icon: Banknote },
-                { label: "SACCO",   value: fmt(ireit), color: "#C9B5F5", Icon: Landmark },
-                { label: "Other",   value: fmt(other), color: "#D4AF37", Icon: Wallet },
+                { label: "Savings", value: fmt(sumOf("Savings")), color: "#22C55E", Icon: Wallet },
+                { label: "Stocks",  value: fmt(sumOf("Stocks")),  color: "#D4AF37", Icon: TrendingUp },
+                { label: "SACCO",   value: fmt(ireit),            color: "#C9B5F5", Icon: Building2 },
+                { label: "T-Bills", value: fmt(mmf),              color: "#FBBF24", Icon: Landmark },
+                { label: "Other",   value: fmt(sumOf("Other")),   color: "#93C5FD", Icon: Sparkles },
+                { label: "Assets",  value: String(assets.length), color: "#FFFFFF", Icon: PieChart },
               ].map((item) => (
                 <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
                   <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
@@ -258,18 +273,6 @@ export function PortfolioScreen() {
               ))}
             </div>
 
-            {total > 0 && (
-              <div style={{ marginTop: 16 }}>
-                <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden", display: "flex" }}>
-                  <div style={{ width: `${(mmf / total) * 100}%`, background: "#22C55E" }} />
-                  <div style={{ width: `${(ireit / total) * 100}%`, background: "#C9B5F5" }} />
-                  <div style={{ width: `${(other / total) * 100}%`, background: "#D4AF37" }} />
-                </div>
-                <p style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.7)", marginTop: 8 }}>
-                  {assets.length} asset{assets.length !== 1 ? "s" : ""} tracked
-                </p>
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -289,7 +292,7 @@ export function PortfolioScreen() {
               No assets tracked yet.
             </p>
             <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginTop: 5, maxWidth: 240, lineHeight: 1.6 }}>
-              Add your savings, MMF holdings, or T-Bills to see your allocation.
+              Add your savings, shares, SACCO or T-Bills. Log money market funds under Other.
             </p>
             <button
               onClick={() => setModal(true)}
@@ -377,16 +380,12 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
     finally { setEditSaving(false); }
   };
 
-  const partnerLink =
-    asset.asset_type === "T-Bills" ? "MMF partners below (Etica Capital or Old Mutual)" :
-    asset.asset_type === "Sacco"   ? "I-REIT partner below (Vuka by Acorn)" : null;
-
-  const divider  = isDay ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.05)";
+  const divider  = isDay ? "rgba(0,0,0,0.06)" : "rgba(168,134,12,0.18)";
   const inputBg  = isDay ? "#FFFFFF" : "#1A1A1A";
 
   return (
     <div style={{
-      background: config.gradient,
+      background: isDay ? "#FBF6E9" : "#111111",
       border: `1px solid ${config.border}`,
       borderRadius: 18, overflow: "hidden",
       transition: "all 0.3s ease",
@@ -402,44 +401,44 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
               <Icon size={18} color={config.color} strokeWidth={1.75} />
             </div>
             <div>
-              <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 14, color: theme.textPrimary, fontWeight: 700 }}>
                 {asset.name}
               </p>
-              <p style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0", letterSpacing: 1, marginTop: 2 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted, letterSpacing: 1, marginTop: 2 }}>
                 {asset.asset_type.toUpperCase()} · Manual
               </p>
             </div>
           </div>
           <div style={{ textAlign: "right" }}>
-            <p className="font-display" style={{ fontSize: 18, color: config.color, fontWeight: 700 }}>
+            <p style={{ fontFamily: "Inter", fontSize: 18, color: config.color, fontWeight: 700 }}>
               {fmt(Number(asset.current_value))}
             </p>
             <button
               onClick={() => { setExpanded(!expanded); setAction(null); setEditMode(null); setNewName(asset.name); }}
               style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 0", display: "flex", alignItems: "center", gap: 3, marginLeft: "auto" }}
             >
-              <span style={{ fontFamily: "Inter", fontSize: 10, color: "#A0A0A0" }}>
+              <span style={{ fontFamily: "Inter", fontSize: 10, color: theme.textMuted }}>
                 {expanded ? "Less" : "Manage"}
               </span>
-              {expanded ? <ChevronUp size={12} color="#A0A0A0" /> : <ChevronDown size={12} color="#A0A0A0" />}
+              {expanded ? <ChevronUp size={12} color={theme.textMuted} /> : <ChevronDown size={12} color={theme.textMuted} />}
             </button>
           </div>
         </div>
 
         {asset.notes && (
-          <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 10 }}>
+          <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 10 }}>
             {asset.notes}
           </p>
         )}
 
         {asset.purchase_value && Number(asset.purchase_value) > 0 && (
           <div style={{
-            marginTop: 10, background: "rgba(255,255,255,0.03)",
+            marginTop: 10, background: "rgba(168,134,12,0.07)",
             borderRadius: 8, padding: "8px 12px",
             display: "flex", justifyContent: "space-between",
           }}>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0" }}>Purchase value</span>
-            <span style={{ fontFamily: "Inter", fontSize: 11, color: "#FFFFFF", fontWeight: 600 }}>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted }}>Purchase value</span>
+            <span style={{ fontFamily: "Inter", fontSize: 11, color: theme.textPrimary, fontWeight: 600 }}>
               {fmt(Number(asset.purchase_value))}
             </span>
           </div>
@@ -472,7 +471,7 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                 flex: 1, padding: "12px 0",
                 background: action === "withdraw" ? "rgba(239,68,68,0.08)" : "transparent",
                 border: "none", borderRight: `1px solid ${divider}`,
-                color: action === "withdraw" ? "#EF4444" : "#A0A0A0",
+                color: action === "withdraw" ? "#EF4444" : theme.textMuted,
                 fontFamily: "Inter", fontSize: 12, fontWeight: 600,
                 cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
@@ -486,7 +485,7 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                 flex: 1, padding: "12px 0",
                 background: editMode ? "rgba(212,175,55,0.08)" : "transparent",
                 border: "none",
-                color: editMode ? "#D4AF37" : "#A0A0A0",
+                color: editMode ? "#D4AF37" : theme.textMuted,
                 fontFamily: "Inter", fontSize: 12, fontWeight: 600,
                 cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
@@ -496,14 +495,6 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
             </button>
           </div>
 
-          {partnerLink && !editMode && (
-            <div style={{ padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderTop: `1px solid ${divider}` }}>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", lineHeight: 1.5 }}>
-                To invest in this asset type, explore our{" "}
-                <span style={{ color: config.color }}>{partnerLink}</span>.
-              </p>
-            </div>
-          )}
 
           {action && (
             <div style={{
@@ -511,7 +502,7 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
               background: action === "add" ? config.bg : "rgba(239,68,68,0.04)",
               borderTop: `1px solid ${divider}`,
             }}>
-              <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginBottom: 10 }}>
+              <p style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>
                 {action === "add"
                   ? "How much are you adding to this asset?"
                   : "How much are you withdrawing from this asset?"}
@@ -531,7 +522,7 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                       width: "100%", background: inputBg,
                       border: `1px solid ${action === "add" ? config.border : "rgba(239,68,68,0.3)"}`,
                       borderRadius: 10, padding: "10px 12px 10px 42px",
-                      fontFamily: "Inter", fontSize: 13, color: "#FFFFFF",
+                      fontFamily: "Inter", fontSize: 13, color: theme.textPrimary,
                       outline: "none", boxSizing: "border-box",
                     }}
                   />
@@ -569,7 +560,7 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                       flex: 1, background: inputBg,
                       border: "1px solid rgba(212,175,55,0.3)",
                       borderRadius: 10, padding: "10px 12px",
-                      fontFamily: "Inter", fontSize: 13, color: "#FFFFFF", outline: "none",
+                      fontFamily: "Inter", fontSize: 13, color: theme.textPrimary, outline: "none",
                     }}
                   />
                   <button
@@ -609,9 +600,9 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                   </button>
                 ) : (
                   <div>
-                    <p style={{ fontFamily: "Inter", fontSize: 12, color: "#A0A0A0", marginBottom: 10, lineHeight: 1.5 }}>
+                    <p style={{ fontFamily: "Inter", fontSize: 12, color: theme.textMuted, marginBottom: 10, lineHeight: 1.5 }}>
                       This will permanently delete{" "}
-                      <span style={{ color: "#FFFFFF", fontWeight: 600 }}>{asset.name}</span>.
+                      <span style={{ color: theme.textPrimary, fontWeight: 600 }}>{asset.name}</span>.
                       This cannot be undone.
                     </p>
                     <div style={{ display: "flex", gap: 8 }}>
@@ -619,8 +610,8 @@ function AssetCard({ asset, theme }: { asset: Asset; theme: ReturnType<typeof us
                         onClick={() => setEditMode("rename")}
                         style={{
                           flex: 1, height: 42, borderRadius: 10,
-                          background: "transparent", border: "1px solid rgba(255,255,255,0.1)",
-                          color: "#A0A0A0", fontFamily: "Inter", fontSize: 12, fontWeight: 600,
+                          background: "transparent", border: "1px solid rgba(168,134,12,0.3)",
+                          color: theme.textMuted, fontFamily: "Inter", fontSize: 12, fontWeight: 600,
                           cursor: "pointer",
                           display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                         }}
