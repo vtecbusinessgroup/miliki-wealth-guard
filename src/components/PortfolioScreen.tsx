@@ -221,20 +221,19 @@ export function PortfolioScreen() {
 
       {/* ── TOTAL PORTFOLIO VALUE CARD ──────────────────── */}
       <div className="mx-5 mt-5">
-        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, position: "relative", overflow: "hidden", fontFamily: "Inter" }}>
+        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: "14px 18px 16px", position: "relative", overflow: "hidden", fontFamily: "Inter" }}>
           <RisingBubbles />
           <div style={{ position: "relative", zIndex: 1 }}>
             <div className="flex items-center justify-between">
-              <p style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>Portfolio</p>
+              <p style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>Total value</p>
               <button onClick={() => setVisible((v) => !v)} className="flex items-center" style={{ gap: 5, background: "rgba(212,175,55,0.08)", border: "1px solid rgba(212,175,55,0.25)", borderRadius: 999, padding: "4px 11px", cursor: "pointer" }}>
                 {visible ? <Eye size={11} color="#D4AF37" /> : <EyeOff size={11} color="#D4AF37" />}
                 <span style={{ fontSize: 11, color: "#D4AF37", fontWeight: 700 }}>{visible ? "Hide" : "Show"}</span>
               </button>
             </div>
-            <p style={{ fontSize: 17, fontWeight: 700, color: "#D4AF37", marginTop: 4 }}>Total Value</p>
 
-            <div className="flex items-center justify-between" style={{ gap: 8, margin: "6px 0 16px" }}>
-              <p style={{ fontSize: 30, fontWeight: 800, color: "#FFFFFF", lineHeight: 1.2, ...blurVal(true) }}>{fmt(total)}</p>
+            <div className="flex items-center justify-between" style={{ gap: 8, margin: "4px 0 10px" }}>
+              <p style={{ fontSize: 23, fontWeight: 800, color: "#FFFFFF", lineHeight: 1.25, ...blurVal(true) }}>{fmt(total)}</p>
               {totalPurchase > 0 && (
                 <span className="flex items-center" style={{ gap: 3, fontSize: 11, fontWeight: 700, color: isPositive ? "#22C55E" : "#EF4444", ...blurVal() }}>
                   {isPositive ? <ArrowUpRight size={12} /> : <TrendingDown size={12} />}
@@ -243,7 +242,7 @@ export function PortfolioScreen() {
               )}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
               {[
                 { label: "Savings", value: fmt(sumOf("Savings")), color: "#22C55E", Icon: Wallet },
                 { label: "Stocks",  value: fmt(sumOf("Stocks")),  color: "#D4AF37", Icon: TrendingUp },
@@ -252,8 +251,8 @@ export function PortfolioScreen() {
                 { label: "Other",   value: fmt(sumOf("Other")),   color: "#93C5FD", Icon: Sparkles },
                 { label: "Assets",  value: String(assets.length), color: "#FFFFFF", Icon: PieChart },
               ].map((item) => (
-                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 12, padding: "10px 8px", border: "1px solid rgba(255,255,255,0.06)" }}>
-                  <div className="flex items-center" style={{ gap: 4, marginBottom: 5 }}>
+                <div key={item.label} style={{ minWidth: 0, background: "rgba(255,255,255,0.04)", borderRadius: 11, padding: "6px 8px 7px", border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div className="flex items-center" style={{ gap: 4, marginBottom: 2 }}>
                     <item.Icon size={9} color={item.color} style={{ opacity: 0.7 }} />
                     <p style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>{item.label}</p>
                   </div>
