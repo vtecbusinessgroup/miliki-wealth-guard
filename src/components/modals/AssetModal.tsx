@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BottomSheet, inputStyle, labelStyle, goldButton, PillRow } from "./BottomSheet";
+import { BottomSheet, inputStyle, labelStyle, goldButton } from "./BottomSheet";
+import { useTheme } from "@/hooks/useTheme";
 import { useAddAsset } from "@/hooks/useMilikiData";
 import { notify } from "@/lib/notify";
 
@@ -12,6 +13,10 @@ export function AssetModal({ open, onClose }: { open: boolean; onClose: () => vo
   const [purchase, setPurchase] = useState("");
   const [notes, setNotes] = useState("");
   const add = useAddAsset();
+  const theme = useTheme();
+  const isDay = theme.mode === "day";
+  const label = { ...labelStyle, color: theme.textPrimary, fontWeight: 700 };
+  const field = { ...inputStyle, background: isDay ? "#FBF6E9" : "#1A1A1A", color: theme.textPrimary, border: `1px solid ${isDay ? "rgba(168,134,12,0.35)" : "#2A2A2A"}` };
 
   const submit = async () => {
     if (!name.trim()) return notify.warning("Enter an asset name");
@@ -40,47 +45,53 @@ export function AssetModal({ open, onClose }: { open: boolean; onClose: () => vo
     <BottomSheet open={open} onClose={onClose} title="Add Asset">
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div>
-          <label style={labelStyle}>Asset Name</label>
+          <label style={label}>Asset Name</label>
           <input
             type="text"
             placeholder="e.g. KCB Savings Account"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            style={inputStyle}
+            style={field}
           />
         </div>
         <div>
-          <label style={labelStyle}>Asset Type</label>
-          <PillRow options={TYPES} value={assetType} onChange={setAssetType} />
+          <label style={label}>Asset Type</label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {TYPES.map((t) => (
+              <button key={t} type="button" onClick={() => setAssetType(t)} style={{ borderRadius: 999, padding: "8px 16px", fontFamily: "Inter", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "1px solid rgba(168,134,12,0.35)", background: assetType === t ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent", color: assetType === t ? "#0A0A0A" : theme.textMuted }}>
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
         <div>
-          <label style={labelStyle}>Current Value (KES)</label>
+          <label style={label}>Current Value (KES)</label>
           <input
             type="number"
             placeholder="0.00"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
-            style={inputStyle}
+            style={field}
           />
         </div>
         <div>
-          <label style={labelStyle}>Purchase Value (KES, optional)</label>
+          <label style={label}>Purchase Value (KES, optional)</label>
           <input
             type="number"
             placeholder="0.00"
             value={purchase}
             onChange={(e) => setPurchase(e.target.value)}
-            style={inputStyle}
+            style={field}
           />
         </div>
         <div>
-          <label style={labelStyle}>Notes (optional)</label>
+          <label style={label}>Notes (optional)</label>
           <input
             type="text"
             placeholder="e.g. Joint account"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            style={inputStyle}
+            style={field}
           />
         </div>
         <button onClick={submit} disabled={add.isPending} style={goldButton}>
