@@ -20,6 +20,7 @@ export type PartnerInfo = {
   accent: string;
   website: string;
   websiteBtnLabel: string;
+  logo?: string;
 };
 
 // ── PartnerHeader ─────────────────────────────────────────────────────────────
@@ -46,7 +47,7 @@ function PartnerHeader({ p }: { p: PartnerInfo }) {
           fontSize: p.avatarText.length > 2 ? 13 : 18,
         }}
       >
-        {p.avatarText}
+        {p.logo ? <img src={p.logo} alt={`${p.name} logo`} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} /> : p.avatarText}
       </div>
 
       {/* Partner name — was hardcoded #FFFFFF */}
@@ -95,9 +96,10 @@ function SectionLabel({
     <p
       style={{
         fontFamily: "Inter",
-        fontSize: 10,
-        color,               // was hardcoded #A0A0A0
-        letterSpacing: 2,
+        fontSize: 12,
+        fontWeight: 700,
+        color,
+        letterSpacing: 1,
         ...style,
       }}
     >
@@ -127,7 +129,7 @@ export function WaitlistModal({
   if (!partner) return null;
 
   const isCreate = interestType === "create_account";
-  const title = `${isCreate ? "Create Account" : "Invest Now"} — ${partner.name}`;
+  const title = `Waitlist: ${partner.name}`;
 
   const submit = async () => {
     if (!email.trim() || !email.includes("@")) return notify.warning("Enter a valid email");
@@ -137,8 +139,8 @@ export function WaitlistModal({
       onClose();
       notify.success(
         isCreate
-          ? `You are on the list! We will notify you when ${partner.name} goes live.`
-          : "We will notify you the moment investing goes live."
+          ? "You are on the list. We will email you with any news."
+          : "You are on the list. We will email you with any news."
       );
     } catch (e: any) {
       notify.warning(e.message ?? "Could not join waitlist");
@@ -173,8 +175,8 @@ export function WaitlistModal({
           }}
         >
           {isCreate
-            ? `Direct account creation with ${partner.name} is coming to MILIKI soon.`
-            : "Direct investing from MILIKI is coming in Version 2."}
+            ? "Join the waitlist for investing through MILIKI."
+            : "Investing from inside MILIKI is coming soon."}
         </p>
 
         {/* Secondary copy — was hardcoded #A0A0A0 */}
@@ -190,8 +192,8 @@ export function WaitlistModal({
           }}
         >
           {isCreate
-            ? "Join our waitlist to be the first to invest directly without leaving the app."
-            : `You will be able to invest directly into ${partner.name} without leaving the MILIKI app. No paperwork, no branches.`}
+            ? "We will email you if this becomes available. No partnership is confirmed yet."
+            : "We will email you if this becomes available. No partnership is confirmed yet."}
         </p>
 
         <input
@@ -276,7 +278,7 @@ export function PartnerDetailModal({
         </p>
 
         {/* ── How it works ───────────────────────────────────────────── */}
-        <SectionLabel color={textMuted} style={{ marginTop: 16 }}>HOW IT WORKS</SectionLabel>
+        <SectionLabel color={textMuted} style={{ marginTop: 16 }}>HOW TO USE THIS TODAY</SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
           {partner.steps.map((s, i) => (
             <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
@@ -326,7 +328,7 @@ export function PartnerDetailModal({
         <SectionLabel color={textMuted}>RISK DISCLOSURE</SectionLabel>
         {/* Disclosure body — was hardcoded #555555 */}
         <p style={{ fontFamily: "Inter", fontSize: 11, color: textSecondary, lineHeight: 1.6, marginTop: 8 }}>
-          Investments carry risk. Returns are not guaranteed and may vary based on market conditions.
+          Figures shown are indicative; confirm them with the provider. MILIKI has no confirmed partnership with this provider yet. Investments carry risk. Returns are not guaranteed and may vary based on market conditions.
           Past performance is not indicative of future results.
         </p>
 
@@ -383,25 +385,26 @@ export function PartnerDetailModal({
 
 export const PARTNERS: Record<string, PartnerInfo> = {
   etica: {
+    logo: "/1782389024011.jpg",
     name: "Etica Capital",
     avatarText: "EC",
     avatarBg: "#1A3A1A",
     avatarColor: "#22C55E",
-    subtitle: "CMA Licensed Money Market Fund",
-    badgeLabel: "CMA License: Active",
-    badgeColor: "#22C55E",
+    subtitle: "Money Market Fund",
+    badgeLabel: "Coming soon to MILIKI",
+    badgeColor: "#8B6914",
     accent: "#22C55E",
     stats: [
-      { label: "ANNUAL RETURN", value: "10 - 12%", valueColor: "#22C55E" },
+      { label: "ANNUAL RETURN", value: "Varies", valueColor: "#22C55E" },
       { label: "MIN. INVEST",   value: "KES 100",  valueColor: "#FFFFFF" },
       { label: "RISK LEVEL",    value: "Low",       valueColor: "#22C55E" },
     ],
     about:
       "Etica Capital MMF is a CMA-licensed money market fund that invests in low-risk instruments including Treasury Bills, Treasury Bonds, and bank deposits. It offers competitive returns on idle cash while maintaining high liquidity — you can access your funds within 2-3 business days.",
     steps: [
-      "Open your Etica Capital account directly through MILIKI",
-      "Deposit as little as KES 100 to start earning",
-      "Watch your money grow at 10-12% annually",
+      "Read the current terms on the provider's own website",
+      "If it suits you, open an account and invest with them directly",
+      "Record it in your MILIKI Portfolio and update its value",
     ],
     features: [
       "Minimum investment of just KES 100",
@@ -413,25 +416,26 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     websiteBtnLabel: "Visit Etica Capital Website",
   },
   oldmutual: {
+    logo: "/1782389105336.jpg",
     name: "Old Mutual",
     avatarText: "OM",
     avatarBg: "#1A1A3A",
     avatarColor: "#3B82F6",
-    subtitle: "Old Mutual Money Market Fund",
-    badgeLabel: "CMA Licensed — Active",
-    badgeColor: "#3B82F6",
+    subtitle: "Money Market Fund",
+    badgeLabel: "Coming soon to MILIKI",
+    badgeColor: "#8B6914",
     accent: "#3B82F6",
     stats: [
-      { label: "ANNUAL RETURN", value: "9 - 11%",   valueColor: "#3B82F6" },
+      { label: "ANNUAL RETURN", value: "Varies",   valueColor: "#3B82F6" },
       { label: "MIN. INVEST",   value: "KES 1,000", valueColor: "#FFFFFF" },
       { label: "RISK LEVEL",    value: "Low",        valueColor: "#3B82F6" },
     ],
     about:
       "Old Mutual is one of Africa's largest financial services groups with over 175 years of experience. Their Money Market Fund invests in short-term, high-quality debt instruments to deliver stable returns with capital preservation.",
     steps: [
-      "Open your Old Mutual account through MILIKI",
-      "Start investing from KES 1,000",
-      "Earn 9-11% annually with monthly payouts",
+      "Read the current terms on the provider's own website",
+      "If it suits you, open an account and invest with them directly",
+      "Record it in your MILIKI Portfolio and update its value",
     ],
     features: [
       "Backed by 175+ years of financial expertise",
@@ -443,25 +447,26 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     websiteBtnLabel: "Visit Old Mutual Website",
   },
   vuka: {
+    logo: "/1782389049135.jpg",
     name: "Vuka by Acorn",
     avatarText: "VK",
     avatarBg: "#1A0F2E",
     avatarColor: "#A884FF",
     subtitle: "Income Real Estate Investment Trust",
-    badgeLabel: "CMA Licensed I-REIT",
-    badgeColor: "#A884FF",
+    badgeLabel: "Coming soon to MILIKI",
+    badgeColor: "#8B6914",
     accent: "#A884FF",
     stats: [
-      { label: "ANNUAL RETURN", value: "8 - 10%",   valueColor: "#A884FF" },
+      { label: "ANNUAL RETURN", value: "Varies",   valueColor: "#A884FF" },
       { label: "MIN. INVEST",   value: "KES 2,500", valueColor: "#FFFFFF" },
       { label: "RISK LEVEL",    value: "Medium",     valueColor: "#F59E0B" },
     ],
     about:
       "Vuka is an Income REIT by Acorn Holdings that allows retail investors to own a share of purpose-built student accommodation across Nairobi. Properties include Qwetu and Qejani residences — home to thousands of university students.",
     steps: [
-      "Open your Vuka account directly through MILIKI",
-      "Invest from KES 2,500 into real estate",
-      "Earn rental income paid out semi-annually",
+      "Read the current terms on the provider's own website",
+      "If it suits you, open an account and invest with them directly",
+      "Record it in your MILIKI Portfolio and update its value",
     ],
     features: [
       "Own a share of purpose-built student housing",
@@ -478,8 +483,8 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     avatarBg: "linear-gradient(135deg, #D4AF37, #A8860C)",
     avatarColor: "#0A0A0A",
     subtitle: "Kenya's Stock Market",
-    badgeLabel: "CMA Regulated Exchange",
-    badgeColor: "#D4AF37",
+    badgeLabel: "Coming soon to MILIKI",
+    badgeColor: "#8B6914",
     accent: "#D4AF37",
     stats: [
       { label: "MARKET TYPE", value: "Equities", valueColor: "#D4AF37" },
@@ -487,11 +492,11 @@ export const PARTNERS: Record<string, PartnerInfo> = {
       { label: "RISK LEVEL",  value: "Variable", valueColor: "#F59E0B" },
     ],
     about:
-      "The Nairobi Securities Exchange is Kenya's premier stock exchange, listing over 60 companies across banking, telecoms, energy, manufacturing and more. Through MILIKI, you will soon be able to buy and sell shares in companies like Safaricom, KCB, Equity Bank, EABL and Stanbic.",
+      "The Nairobi Securities Exchange is Kenya's premier stock exchange, listing over 60 companies across banking, telecoms, energy, manufacturing and more. Well-known listings include Safaricom, KCB, Equity Bank, EABL and Stanbic.",
     steps: [
-      "Open your CDS account through MILIKI",
-      "Browse and buy shares in 60+ listed companies",
-      "Track your portfolio and dividends in real time",
+      "Read the current terms on the provider's own website",
+      "If it suits you, open an account and invest with them directly",
+      "Record it in your MILIKI Portfolio and update its value",
     ],
     features: [
       "Access to 60+ publicly listed Kenyan companies",
