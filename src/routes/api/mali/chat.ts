@@ -1,5 +1,5 @@
 // File location in your repo: src/routes/api/mali/chat.ts
-// MILIKI AI v2.6 — Deep Supabase Context Injection
+// MILIKI AI v2027.1 — Deep Supabase Context Injection
 
 import { createFileRoute } from '@tanstack/react-router'
 import { createClient } from '@supabase/supabase-js'
@@ -48,6 +48,7 @@ const RESPONSE_SCHEMA = {
 }
 
 type MilikiResult = {
+  pie?: Array<{ name: string; value: number }>
   reply: string
   insights: Array<{ type: string; title: string; detail: string; severity: string }>
   suggested_actions: Array<{ label: string; action_type: string }>
@@ -243,6 +244,28 @@ ${historyText ? `=== RECENT CONVERSATION ===\n${historyText}\n` : ''}
 User's new message: ${userMessage}`
 }
 
+// Answers that need no AI: free, instant, and private details never leave MILIKI.
+function localReply(msg: string, me: { name: string; email: string; id: string; since: string }, goals: any[]) {
+  const m = msg.toLowerCase()
+  const short = m.split(/\s+/).length <= 14
+  if (short && /(who am i|\bmy (miliki )?(account )?(id|name|e-?mail|account (details|number|info))\b)/.test(m) && /(what|who|show|tell|give|which)/.test(m))
+    return `Here is your MILIKI profile 👤\n\n| Detail | Value |\n|---|---|\n| Name | ${me.name} |\n| Email | ${me.email} |\n| Account ID | ${me.id} |\n| Member since | ${me.since} |`
+  if (/goal/.test(m) && /(table|breakdown|list)/.test(m) && goals.length)
+    return `Here are your active goals 🎯\n\n| Goal | Saved | Target | Progress |\n|---|---|---|---|\n` + goals.map(g =>
+      `| ${String(g.name).replace(/\|/g, '/')} | KES ${Number(g.saved_amount).toLocaleString()} | KES ${Number(g.target_amount).toLocaleString()} | ${Math.round((Number(g.saved_amount) / Number(g.target_amount || 1)) * 100)}% |`).join('\n')
+  return null
+}
+
+function spendingPie(msg: string, tx: any[]) {
+  if (!/(spen[dt]|money go|expense|pie|chart|matumizi)/i.test(msg)) return []
+  const month = new Date().toISOString().slice(0, 7)
+  const totals: Record<string, number> = {}
+  tx.filter(t => t.type === 'expense' && t.date?.startsWith(month)).forEach(t => { totals[t.category || 'Other'] = (totals[t.category || 'Other'] ?? 0) + Number(t.amount) })
+  return Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, value]) => ({ name, value }))
+}
+
+const hash = (text: string) => { let h = 5381; for (let i = 0; i < text.length; i++) h = (h * 33) ^ text.charCodeAt(i); return (h >>> 0).toString(36) }
+
 async function callGemini(prompt: string, apiKey: string): Promise<MilikiResult> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
     method: 'POST',
@@ -304,10 +327,10 @@ export const Route = createFileRoute('/api/mali/chat')({
           { data: history },
           { data: budgets },
         ] = await Promise.all([
-          supabase.from('profiles').select('full_name, nickname').eq('id', userId).single(),
+          supabase.from('profiles').select('full_name, nickname, miliki_id, created_at').eq('id', userId).single(),
           supabase.from('goals').select('name, target_amount, saved_amount, target_date').eq('status', 'active'),
           supabase.from('transactions').select('type, amount, category, date').gte('date', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)),
-          supabase.from('assets').select('current_value'),
+          supabase.from('assets').select('name, asset_type, current_value'),
           supabase.from('portfolio').select('total_shares, average_buy_price'),
           supabase.from('mali_conversations').select('role, content').order('created_at', { ascending: false }).limit(10),
           // Budget categories — spending limits per category
@@ -317,6 +340,8 @@ export const Route = createFileRoute('/api/mali/chat')({
         // Current month transaction count
         const thisMonth = new Date().toISOString().slice(0, 7)
         const currentMonthTxCount = (transactions ?? []).filter(t => t.date?.startsWith(thisMonth)).length
+
+        const today0 = new Date().toISOString().slice(0, 10)
 
         // Save user message
         await supabase.from('mali_conversations').insert({ user_id: userId, role: 'user', content: message })
@@ -331,14 +356,44 @@ export const Route = createFileRoute('/api/mali/chat')({
           currentMonthTxCount,
         })
 
+        const holdings = (assets ?? []).map((x: any) => `${x.name} (${x.asset_type}): KES ${Number(x.current_value).toLocaleString()}`).join('\n')
         const prompt = buildSystemPrompt(ctx, message, (history ?? []).slice().reverse())
+          + `\n\nTracked assets:\n${holdings || 'None yet.'}\n\nStyle: warm, local Kenyan voice. Reply in the user's language (English, Swahili or Sheng). Use one to three fitting emojis. When figures compare better side by side, include a markdown table. A spending pie chart is added by the app, so never draw one in text. Never invent figures.`
 
-        let result: MilikiResult
-        try {
-          result = await callGemini(prompt, GEMINI_API_KEY)
-        } catch {
-          result = { reply: "Let me recalculate that in a moment — the wealth engine is warming up.", insights: [], suggested_actions: [] }
+        const local = localReply(message, {
+          name: profile?.full_name ?? ctx.name,
+          email: userData.user.email ?? 'Not set',
+          id: profile?.miliki_id ?? 'Not assigned',
+          since: profile?.created_at ? new Date(profile.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Unknown',
+        }, goals ?? [])
+
+        // Same question on the same figures today: reuse the answer and save quota.
+        const cacheKey = message.trim().split(/\s+/).length >= 4
+          ? hash(JSON.stringify([message.trim().toLowerCase(), today0, ctx, holdings])) : null
+        const fallback = (reply: string): MilikiResult => ({ reply, insights: [], suggested_actions: [] })
+
+        let result: MilikiResult | null = local ? fallback(local) : null
+        let cacheable = false
+        if (!result && cacheKey) {
+          const { data: hit } = await supabase.from('mali_conversations').select('content, insights').eq('user_id', userId).eq('role', 'assistant').eq('insights->>cacheKey', cacheKey).limit(1).maybeSingle()
+          if (hit) { result = { reply: hit.content, insights: (hit.insights as any)?.insights ?? [], suggested_actions: (hit.insights as any)?.suggested_actions ?? [] }; cacheable = true }
         }
+        if (!result) {
+          const { count } = await supabase.from('mali_conversations').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('role', 'user').gte('created_at', new Date(Date.now() - 60_000).toISOString())
+          if ((count ?? 0) > 6) result = fallback('Pole, that was quick fire ⏳ Give me a minute, then ask again.')
+        }
+        if (!result) {
+          try {
+            result = await callGemini(prompt, GEMINI_API_KEY)
+            cacheable = true
+          } catch (e: any) {
+            console.error('MILIKI AI:', e?.message)
+            result = fallback(String(e?.message).includes('429')
+              ? 'Many people are asking me at once 😅 Please try again in a minute. Your profile and goal tables still work.'
+              : 'I could not finish that one. Please try again shortly.')
+          }
+        }
+        result.pie = spendingPie(message, transactions ?? [])
 
         // ── Dynamic forecast: only include if message triggers it ──
         const lowerMessage = message.toLowerCase()
@@ -350,7 +405,7 @@ export const Route = createFileRoute('/api/mali/chat')({
           user_id: userId,
           role: 'assistant',
           content: result.reply,
-          insights: { insights: result.insights, suggested_actions: result.suggested_actions, forecast: result.forecast },
+          insights: { insights: result.insights, suggested_actions: result.suggested_actions, forecast: result.forecast, pie: result.pie, cacheKey: cacheable ? cacheKey : null },
         })
 
         // Update daily usage counter
