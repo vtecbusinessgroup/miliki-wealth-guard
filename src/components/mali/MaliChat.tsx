@@ -1,5 +1,5 @@
 // File location in your repo: src/components/mali/MaliChat.tsx
-// MILIKI AI v2.6 — Context-Aware Intelligence & Email Reporting
+// MILIKI AI v2027.1 — Context-Aware Intelligence & Email Reporting
 // Theme: light (day) + dark (night) via useTheme()
 
 import { useEffect, useRef, useState } from 'react'
@@ -12,6 +12,7 @@ import {
 import {
   LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend,
 } from 'recharts'
 import { supabase } from '@/integrations/supabase/client'
 import { useTheme } from '@/hooks/useTheme'
@@ -31,7 +32,7 @@ interface ForecastPoint {
 }
 interface ChatMessage {
   id: string; role: 'user' | 'assistant'; content: string
-  insights?: Insight[]; suggestedActions?: SuggestedAction[]; forecast?: ForecastPoint[]
+  insights?: Insight[]; suggestedActions?: SuggestedAction[]; forecast?: ForecastPoint[]; pie?: { name: string; value: number }[]
 }
 
 // ── Fixed accent colours that work on both themes ──────────────────────────
@@ -94,10 +95,10 @@ function useColors() {
     goldIconBg:         d ? 'rgba(139,105,20,0.10)' : 'rgba(212,175,106,0.10)',
     goldIconBorder:     d ? 'rgba(139,105,20,0.15)' : 'rgba(212,175,106,0.15)',
     // Cards / surfaces
-    cardBg:             d ? '#FFFFFF' : '#0D0E12',
+    cardBg:             d ? '#FBF6E9' : '#0D0E12',
     cardBorder:         d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
     // Chat bubbles
-    botBubbleBg:        d ? '#FFFFFF' : 'rgba(17,18,24,0.90)',
+    botBubbleBg:        d ? '#FBF6E9' : 'rgba(17,18,24,0.90)',
     botBubbleBorder:    d ? 'rgba(168,134,12,0.15)' : '#1E2029',
     userBubbleFrom:     d ? '#C9A227' : '#D4AF6A',
     userBubbleTo:       d ? '#8B6914' : '#E3C388',
@@ -129,12 +130,12 @@ function useColors() {
     chartAxis:          d ? '#9A8250' : '#686A75',
     chartLegendText:    d ? '#6B5A2A' : '#9A9A9F',
     // Insight cards
-    insightCardBg:      d ? '#FFFFFF' : '#111218',
+    insightCardBg:      d ? '#FBF6E9' : '#111218',
     insightCardBdr:     d ? 'rgba(168,134,12,0.18)' : '#1E2029',
     insightTitle:       d ? '#1A1400' : '#FFFFFF',
     insightDetail:      d ? '#6B5A2A' : '#9A9A9F',
     // Table
-    tableBg:            d ? '#FFFFFF' : '#0D0E12',
+    tableBg:            d ? '#FBF6E9' : '#0D0E12',
     tableBorder:        d ? 'rgba(168,134,12,0.18)' : '#232530',
     tableHeaderBg:      d ? '#F5ECD7' : '#111218',
     tableHeaderBorder:  d ? 'rgba(168,134,12,0.18)' : '#232530',
@@ -143,7 +144,7 @@ function useColors() {
     tableRowText:       d ? '#1A1400' : '#F1EEE6',
     tableRowDivider:    d ? 'rgba(168,134,12,0.12)' : '#1A1C24',
     // Thinking indicator
-    thinkingBubbleBg:   d ? '#FFFFFF' : '#111218',
+    thinkingBubbleBg:   d ? '#FBF6E9' : '#111218',
     thinkingBubbleBdr:  d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
     // Avatar
     avatarOuterBg:      d ? 'rgba(139,105,20,0.12)' : 'rgba(212,175,106,0.20)',
@@ -158,10 +159,10 @@ function useColors() {
     brainBorder:        d ? 'rgba(139,105,20,0.20)' : 'rgba(212,175,106,0.25)',
     brainGlow:          d ? 'rgba(139,105,20,0.10)' : 'rgba(212,175,106,0.10)',
     // Capability grid
-    capCardBg:          d ? '#FFFFFF' : '#0D0E12',
+    capCardBg:          d ? '#FBF6E9' : '#0D0E12',
     capCardBorder:      d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
     // Quick-start prompts
-    promptBg:           d ? '#FFFFFF' : '#111218',
+    promptBg:           d ? '#FBF6E9' : '#111218',
     promptBorder:       d ? 'rgba(168,134,12,0.18)' : '#1C1D24',
     promptHoverBorder:  d ? 'rgba(139,105,20,0.50)' : 'rgba(212,175,106,0.40)',
     promptHoverBg:      d ? 'rgba(139,105,20,0.06)' : 'rgba(212,175,106,0.05)',
@@ -407,6 +408,20 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       )}
 
       {/* Insight cards */}
+        {!!message.pie?.length && (
+          <div style={{ marginTop: 10, border: `1px solid ${c.chartBorder}`, background: c.chartBg, borderRadius: 16, padding: 10, height: 250 }}>
+            <p style={{ fontSize: 12, fontWeight: 700, color: c.tableRowText }}>Spending this month (KES)</p>
+            <ResponsiveContainer width="100%" height="90%">
+              <PieChart>
+                <Pie data={message.pie} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75} paddingAngle={2}>
+                  {message.pie.map((p, i) => <Cell key={p.name} fill={['#B08C14', '#12835C', '#6A4AA8', '#A83A4A', '#24628F', '#8C8C8C'][i % 6]} />)}
+                </Pie>
+                <Tooltip formatter={(v: number) => `KES ${Math.round(v).toLocaleString()}`} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       {!!message.insights?.length && (
         <div style={{ marginLeft: 38, display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
           {message.insights.map((insight, i) => {
@@ -495,6 +510,7 @@ export function MilikiChat() {
         insights:         row.insights?.insights        ?? [],
         suggestedActions: row.insights?.suggested_actions ?? [],
         forecast:         row.insights?.forecast          ?? [],
+          pie:              row.insights?.pie ?? [],
       })))
       setLoadingHistory(false)
     }
@@ -569,6 +585,7 @@ export function MilikiChat() {
         insights:         result.insights         ?? [],
         suggestedActions: result.suggested_actions ?? [],
         forecast:         result.forecast          ?? [],
+        pie:              result.pie ?? [],
       }])
     } catch {
       setError('MILIKI AI could not reach the wealth engine. Try again in a moment.')
@@ -641,7 +658,7 @@ export function MilikiChat() {
                   background: 'rgba(16,185,129,0.10)',
                   border: '1px solid rgba(16,185,129,0.20)',
                 }}>
-                  v2.6
+                  v2027.1
                 </span>
               </span>
             </div>
