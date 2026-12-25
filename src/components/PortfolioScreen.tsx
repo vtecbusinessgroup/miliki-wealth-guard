@@ -219,17 +219,6 @@ export function PortfolioScreen() {
         </button>
       </div>
 
-      {/* ── How it works ── */}
-      <div className="mx-5 mt-5" style={{ background: cardSurface, border: `1px solid ${cardBorder}`, borderRadius: 20, padding: "14px 16px", fontFamily: "Inter", flexShrink: 0 }}>
-        <p style={{ fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 8 }}>How it works</p>
-        {["Invest where you already do: NSE, your SACCO, bank or fund.", "Record it here with the + button.", "Tap an asset to update its value and track your progress."].map((step, i) => (
-          <p key={step} style={{ display: "flex", gap: 8, fontSize: 12, fontWeight: 500, color: theme.textMuted, lineHeight: 1.6 }}>
-            <b style={{ color: theme.gold }}>{i + 1}</b>{step}
-          </p>
-        ))}
-        <p style={{ fontSize: 11, fontWeight: 600, color: theme.textPrimary, marginTop: 8 }}>MILIKI only tracks. It does not hold or invest your money.</p>
-      </div>
-
       {/* ── TOTAL PORTFOLIO VALUE CARD ──────────────────── */}
       <div className="mx-5 mt-5">
         <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, position: "relative", overflow: "hidden", fontFamily: "Inter" }}>
@@ -275,6 +264,17 @@ export function PortfolioScreen() {
 
           </div>
         </div>
+      </div>
+
+      {/* ── How it works ── */}
+      <div className="mx-5 mt-5" style={{ background: cardSurface, border: `1px solid ${cardBorder}`, borderRadius: 20, padding: "14px 16px", fontFamily: "Inter", flexShrink: 0 }}>
+        <p style={{ fontSize: 14, fontWeight: 700, color: theme.textPrimary, marginBottom: 8 }}>How it works</p>
+        {["Invest where you already do: NSE, your SACCO, bank or fund.", "Record it here with the + button.", "Tap an asset to update its value and track your progress."].map((step, i) => (
+          <p key={step} style={{ display: "flex", gap: 8, fontSize: 12, fontWeight: 500, color: theme.textMuted, lineHeight: 1.6 }}>
+            <b style={{ color: theme.gold }}>{i + 1}</b>{step}
+          </p>
+        ))}
+        <p style={{ fontSize: 11, fontWeight: 600, color: theme.textPrimary, marginTop: 8 }}>MILIKI only tracks. It does not hold or invest your money.</p>
       </div>
 
       {/* ── Assets section ──────────────────────────────── */}
