@@ -477,34 +477,4 @@ export const PARTNERS: Record<string, PartnerInfo> = {
     website: "https://acornholdingsafrica.com",
     websiteBtnLabel: "Visit Acorn Holdings Website",
   },
-  nse: {
-    name: "Nairobi Securities Exchange",
-    avatarText: "NSE",
-    avatarBg: "linear-gradient(135deg, #D4AF37, #A8860C)",
-    avatarColor: "#0A0A0A",
-    subtitle: "Kenya's Stock Market",
-    badgeLabel: "Coming soon to MILIKI",
-    badgeColor: "#8B6914",
-    accent: "#D4AF37",
-    stats: [
-      { label: "MARKET TYPE", value: "Equities", valueColor: "#D4AF37" },
-      { label: "LISTED COS",  value: "60+",      valueColor: "#FFFFFF" },
-      { label: "RISK LEVEL",  value: "Variable", valueColor: "#F59E0B" },
-    ],
-    about:
-      "The Nairobi Securities Exchange is Kenya's premier stock exchange, listing over 60 companies across banking, telecoms, energy, manufacturing and more. Well-known listings include Safaricom, KCB, Equity Bank, EABL and Stanbic.",
-    steps: [
-      "Read the current terms on the provider's own website",
-      "If it suits you, open an account and invest with them directly",
-      "Record it in your MILIKI Portfolio and update its value",
-    ],
-    features: [
-      "Access to 60+ publicly listed Kenyan companies",
-      "Buy blue-chip stocks like Safaricom and KCB",
-      "Earn dividends and long-term capital growth",
-      "Fully CMA regulated marketplace",
-    ],
-    website: "https://nse.co.ke",
-    websiteBtnLabel: "Visit NSE Website",
-  },
 };
