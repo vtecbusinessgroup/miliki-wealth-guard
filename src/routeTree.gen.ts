@@ -22,7 +22,6 @@ import { Route as ProjectorRouteImport } from './routes/projector'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiMaliChatRouteImport } from './routes/api/mali/chat'
 import { Route as ApiMaliSendReportRouteImport } from './routes/api/mali/send-report'
-import { Route as ApiSupportChatRouteImport } from './routes/api/support/chat'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -89,12 +88,6 @@ const ApiMaliSendReportRoute = ApiMaliSendReportRouteImport.update({
   path: '/api/mali/send-report',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSupportChatRoute = ApiSupportChatRouteImport.update({
-  id: '/api/support/chat',
-  path: '/api/support/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
@@ -109,7 +102,6 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/api/mali/chat': typeof ApiMaliChatRoute
   '/api/mali/send-report': typeof ApiMaliSendReportRoute
-  '/api/support/chat': typeof ApiSupportChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -125,7 +117,6 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/api/mali/chat': typeof ApiMaliChatRoute
   '/api/mali/send-report': typeof ApiMaliSendReportRoute
-  '/api/support/chat': typeof ApiSupportChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -142,7 +133,6 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/api/mali/chat': typeof ApiMaliChatRoute
   '/api/mali/send-report': typeof ApiMaliSendReportRoute
-  '/api/support/chat': typeof ApiSupportChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -160,7 +150,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/api/mali/chat'
     | '/api/mali/send-report'
-    | '/api/support/chat'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -176,7 +165,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/api/mali/chat'
     | '/api/mali/send-report'
-    | '/api/support/chat'
   id:
     | '__root__'
     | '/'
@@ -192,7 +180,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/api/mali/chat'
     | '/api/mali/send-report'
-    | '/api/support/chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -209,7 +196,6 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiMaliChatRoute: typeof ApiMaliChatRoute
   ApiMaliSendReportRoute: typeof ApiMaliSendReportRoute
-  ApiSupportChatRoute: typeof ApiSupportChatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -305,13 +291,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMaliSendReportRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/support/chat': {
-      id: '/api/support/chat'
-      path: '/api/support/chat'
-      fullPath: '/api/support/chat'
-      preLoaderRoute: typeof ApiSupportChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -329,7 +308,6 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiMaliChatRoute: ApiMaliChatRoute,
   ApiMaliSendReportRoute: ApiMaliSendReportRoute,
-  ApiSupportChatRoute: ApiSupportChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
