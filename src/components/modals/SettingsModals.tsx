@@ -1,3 +1,4 @@
+import { SupportDesk } from "@/components/SupportDesk";
 import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -649,55 +650,9 @@ function SocialCard({
 }
 
 export function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const th     = useTheme();
-  const isDay  = th.mode === "day";
-  const textMuted = isDay ? "#5C4A1E" : "#A0A0A0";
-
   return (
     <BottomSheet open={open} onClose={onClose} title="Help & Support">
-      <div style={{ paddingBottom: 80 }}>
-        <p style={{ fontFamily: "Inter", fontSize: 13, color: textMuted, marginBottom: 20, lineHeight: 1.5 }}>
-          We are here to help. Reach us through any of the channels below.
-        </p>
-
-        <button
-          onClick={() => window.open("https://wa.me/254116644204", "_blank")}
-          className="flex items-center w-full"
-          style={{ gap: 14, background: "#1A2A1A", border: "1px solid rgba(37,211,102,0.3)", borderRadius: 14, padding: "16px 20px", marginBottom: 12, cursor: "pointer", textAlign: "left" }}
-        >
-          <div className="flex items-center justify-center" style={{ width: 40, height: 40, borderRadius: "50%", background: "#25D366", flexShrink: 0 }}>
-            <MessageCircle size={20} color="#FFFFFF" />
-          </div>
-          <div>
-            <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>WhatsApp Support</p>
-            <p style={{ fontFamily: "Inter", fontSize: 12, color: "#25D366", marginTop: 2 }}>+254 116 644 204</p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>Typically replies within 1 hour</p>
-          </div>
-        </button>
-
-        <button
-          onClick={() => window.open("mailto:support@vtecgroup.co.ke")}
-          className="flex items-center w-full"
-          style={{ gap: 14, background: "#1A1A2A", border: "1px solid rgba(66,133,244,0.3)", borderRadius: 14, padding: "16px 20px", marginBottom: 20, cursor: "pointer", textAlign: "left" }}
-        >
-          <div className="flex items-center justify-center" style={{ width: 40, height: 40, borderRadius: "50%", background: "#4285F4", flexShrink: 0 }}>
-            <Mail size={20} color="#FFFFFF" />
-          </div>
-          <div>
-            <p style={{ fontFamily: "Inter", fontSize: 14, color: "#FFFFFF", fontWeight: 700 }}>Email Support</p>
-            <p style={{ fontFamily: "Inter", fontSize: 12, color: "#4285F4", marginTop: 2 }}>support@vtecgroup.co.ke</p>
-            <p style={{ fontFamily: "Inter", fontSize: 11, color: "#A0A0A0", marginTop: 2 }}>Response within 24 hours</p>
-          </div>
-        </button>
-
-        <p style={{ fontFamily: "Inter", fontSize: 10, color: textMuted, letterSpacing: 2, marginBottom: 16, fontWeight: 700 }}>FOLLOW US</p>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <SocialCard onClick={() => window.open("https://facebook.com/VTECBusinessGroup", "_blank")}   bg="#1A1F2E" border="1px solid rgba(24,119,242,0.3)"    circleBg="#1877F2"  letter="f"  label="Facebook"   handle="@VTECBusinessGroup" handleColor="#1877F2"  />
-          <SocialCard onClick={() => window.open("https://tiktok.com/@VTECBusinessGroup", "_blank")}    bg="#1A1A1A" border="1px solid rgba(255,255,255,0.15)"   circleBg="#000000" circleBorder="1px solid #FFFFFF" letter="Tt" label="TikTok"    handle="@VTECBusinessGroup" handleColor="#A0A0A0"  />
-          <SocialCard onClick={() => window.open("https://instagram.com/VTECBusinessGroup", "_blank")}  bg="#1A0F1A" border="1px solid rgba(225,48,108,0.3)"    circleBg="linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)" letter="In" label="Instagram" handle="@VTECBusinessGroup" handleColor="#E1306C" />
-          <SocialCard onClick={() => window.open("https://linkedin.com/company/VTECBusinessGroup", "_blank")} bg="#0A1520" border="1px solid rgba(10,102,194,0.3)" circleBg="#0A66C2" letter="in" label="LinkedIn"  handle="@VTECBusinessGroup" handleColor="#0A66C2"  />
-        </div>
-      </div>
+      {open && <SupportDesk />}
     </BottomSheet>
   );
 }
