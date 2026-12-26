@@ -660,6 +660,7 @@ function SignInForm({ onDone, onForgot }: { onDone: () => void; onForgot: () => 
           }}>
             Forgot Password?
           </button>
+          <a href="mailto:support@vtecgroup.co.ke?subject=MILIKI%20sign-in%20help" style={{ display: "block", fontSize: 12, color: "#D4AF37", marginTop: 6 }}>Can't sign in? Email support</a>
         </div>
         <SecureBadge />
       </div>
