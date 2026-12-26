@@ -79,9 +79,9 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>(getInitialMode);
+  const [mode, setModeState] = useState<ThemeMode>("day"); // MILIKI is light-only
 
-  const theme = mode === "day" ? DAY : NIGHT;
+  const theme = DAY;
 
   // Persist page background on <html> so there's no flash on nav
   useEffect(() => {
