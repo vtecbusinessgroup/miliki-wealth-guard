@@ -1,3 +1,4 @@
+import { SocialChannels } from "@/components/SocialChannels";
 import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -492,6 +493,8 @@ export function ProfileScreen() {
           ))}
         </div>
       </div>
+
+      <SocialChannels />
 
       <div className="px-5" style={{ marginTop: 24 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: "#DC2626", letterSpacing: 3, marginBottom: 8 }}>ACCOUNT</p>
