@@ -1,3 +1,4 @@
+import { HeroBubbles } from "@/components/HeroBubbles";
 import { useMemo, useState, useEffect, useRef } from "react";
 import {
   Bell,
@@ -75,57 +76,6 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 // ── Animated rising bubbles ──────────────────────────────────────
-const HERO_BUBBLES = [
-  { left: "8%",  size: 10, delay: "0s",    dur: "4s",   color: "rgba(212,175,55,0.22)" },
-  { left: "18%", size: 6,  delay: "0.7s",  dur: "3.2s", color: "rgba(34,197,94,0.18)"  },
-  { left: "30%", size: 14, delay: "1.2s",  dur: "5s",   color: "rgba(212,175,55,0.14)" },
-  { left: "42%", size: 8,  delay: "0.3s",  dur: "3.8s", color: "rgba(168,132,255,0.16)"},
-  { left: "55%", size: 5,  delay: "1.8s",  dur: "4.2s", color: "rgba(34,197,94,0.14)"  },
-  { left: "65%", size: 12, delay: "0.5s",  dur: "3.5s", color: "rgba(212,175,55,0.18)" },
-  { left: "75%", size: 7,  delay: "2.1s",  dur: "4.8s", color: "rgba(240,192,64,0.20)" },
-  { left: "85%", size: 9,  delay: "1.0s",  dur: "3.9s", color: "rgba(168,132,255,0.14)"},
-  { left: "22%", size: 5,  delay: "2.5s",  dur: "5.2s", color: "rgba(212,175,55,0.12)" },
-  { left: "48%", size: 11, delay: "0.9s",  dur: "4.5s", color: "rgba(34,197,94,0.12)"  },
-  { left: "70%", size: 6,  delay: "1.6s",  dur: "3.1s", color: "rgba(212,175,55,0.16)" },
-  { left: "92%", size: 8,  delay: "0.2s",  dur: "4.3s", color: "rgba(240,192,64,0.18)" },
-];
-
-function HeroBubbles() {
-  return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 24, pointerEvents: "none", zIndex: 0 }}>
-      <style>{`
-        @keyframes miliki-rise {
-          0%   { transform: translateY(0) scale(1);    opacity: 0; }
-          15%  { opacity: 1; }
-          75%  { opacity: 0.7; }
-          100% { transform: translateY(-140px) scale(0.5); opacity: 0; }
-        }
-        @keyframes miliki-sway {
-          0%   { margin-left: 0px; }
-          33%  { margin-left: 6px; }
-          66%  { margin-left: -4px; }
-          100% { margin-left: 0px; }
-        }
-      `}</style>
-      {HERO_BUBBLES.map((b, i) => (
-        <div
-          key={i}
-          style={{
-            position: "absolute",
-            bottom: -16,
-            left: b.left,
-            width: b.size,
-            height: b.size,
-            borderRadius: "50%",
-            background: b.color,
-            boxShadow: `0 0 ${b.size * 1.5}px ${b.color}`,
-            animation: `miliki-rise ${b.dur} ${b.delay} ease-in-out infinite, miliki-sway ${parseFloat(b.dur) * 1.3}s ${b.delay} ease-in-out infinite`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 
 type LucideIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
@@ -1031,7 +981,7 @@ export function HomePlaceholder(_props: { title?: string }) {
 
       {/* ── THIS MONTH hero card ────────────────────────────────── */}
       <div className="px-5" style={{ marginTop: 14 }}>
-        <div style={{ background: theme.heroGradient, border: `1px solid ${theme.cardBorder}`, borderRadius: 24, padding: 22, boxShadow: theme.heroGlow, position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: theme.heroGradient, border: `1px solid ${theme.cardBorder}`, borderRadius: 24, padding: 22, boxShadow: theme.heroGlow }}>
           <HeroBubbles />
           <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent)", zIndex: 1 }} />
           <div style={{ position: "relative", zIndex: 1 }}>
