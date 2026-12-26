@@ -1,3 +1,4 @@
+import { HeroBubbles } from "@/components/HeroBubbles";
 import { useState, useEffect } from "react";
 import { Plus, Target, CalendarDays, ShoppingBag, Car, Home, Zap, Film, Heart, BookOpen, Package, AlertTriangle, CheckCircle, TrendingUp, PieChart, PlusCircle, Edit3, ChevronDown, ChevronUp, Trash2, Flame, RefreshCw, Star, Receipt, ArrowUpRight, Wallet } from "lucide-react";
 import { BottomNav } from "./BottomNav";
@@ -489,15 +490,14 @@ export function GoalsScreen() {
         <>
           {/* ── Monthly overview card — premium radial gradient ── */}
           <div className="px-5" style={{ marginTop: 16 }}>
-            <div style={{
+            <div style={{ position: "relative", overflow: "hidden", isolation: "isolate",
               background: "radial-gradient(ellipse at top left, #2A2500 0%, #0D0C00 70%)",
               border: "1px solid rgba(212,175,55,0.35)",
               borderRadius: 22,
               padding: 22,
               boxShadow: "inset 0 1px 0 rgba(212,175,55,0.25), 0 8px 32px rgba(0,0,0,0.6)",
-              position: "relative",
-              overflow: "hidden",
             }}>
+              <HeroBubbles />
               {/* Subtle shimmer strip */}
               <style>{`@keyframes budget-card-shimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(230%) skewX(-12deg)}}`}</style>
               <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
@@ -729,7 +729,8 @@ export function GoalsScreen() {
 
           {/* ── Goals overview ── */}
           <div className="px-5" style={{ marginTop: 14 }}>
-            <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22 }}>
+            <div style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22 }}>
+              <HeroBubbles />
               <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>Savings</p>
               <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 16px" }}>Goals Overview</p>
 
