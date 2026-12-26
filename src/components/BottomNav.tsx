@@ -1,6 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { House, Target, BarChart2, Briefcase, Sparkles, User, type LucideIcon } from "lucide-react";
-import { FeedbackButton } from "./FeedbackButton";
 
 const tabs: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/home", label: "Home", icon: House },
@@ -16,7 +15,6 @@ export function BottomNav() {
 
   return (
     <>
-      <FeedbackButton />
       <nav
         className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50"
         style={{
