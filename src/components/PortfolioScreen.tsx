@@ -1,3 +1,4 @@
+import { HeroBubbles } from "@/components/HeroBubbles";
 import { useState, useEffect } from "react";
 import {
   Plus, ArrowUpRight, Clock, Wallet, Building2, Landmark,
@@ -119,35 +120,6 @@ const BUBBLE_COLORS = [
   "rgba(168,132,255,0.12)", "rgba(59,130,246,0.10)", "rgba(245,158,11,0.12)",
 ];
 
-function RisingBubbles() {
-  const bubbles = Array.from({ length: 12 }, (_, i) => ({
-    id: i, left: `${8 + (i * 7.5) % 85}%`,
-    size: 6 + (i * 3) % 14,
-    delay: `${(i * 0.4) % 3}s`,
-    duration: `${3 + (i * 0.5) % 3}s`,
-    color: BUBBLE_COLORS[i % BUBBLE_COLORS.length],
-  }));
-  return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 20, pointerEvents: "none" }}>
-      <style>{`
-        @keyframes rise {
-          0%   { transform: translateY(0) scale(1); opacity: 0; }
-          20%  { opacity: 1; }
-          80%  { opacity: 0.6; }
-          100% { transform: translateY(-120px) scale(0.6); opacity: 0; }
-        }
-      `}</style>
-      {bubbles.map((b) => (
-        <div key={b.id} style={{
-          position: "absolute", bottom: -10, left: b.left,
-          width: b.size, height: b.size, borderRadius: "50%",
-          background: b.color,
-          animation: `rise ${b.duration} ${b.delay} ease-in-out infinite`,
-        }} />
-      ))}
-    </div>
-  );
-}
 
 // ── Main screen ───────────────────────────────────────────────
 // Same tile sizing as the Home hero card.
@@ -221,8 +193,8 @@ export function PortfolioScreen() {
 
       {/* ── TOTAL PORTFOLIO VALUE CARD ──────────────────── */}
       <div className="mx-5 mt-5">
-        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: "14px 18px 16px", position: "relative", overflow: "hidden", fontFamily: "Inter" }}>
-          <RisingBubbles />
+        <div style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: "14px 18px 16px", fontFamily: "Inter" }}>
+          <HeroBubbles />
           <div style={{ position: "relative", zIndex: 1 }}>
             <div className="flex items-center justify-between">
               <p style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>Total value</p>
