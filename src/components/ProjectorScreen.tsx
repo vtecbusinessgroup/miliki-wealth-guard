@@ -1,3 +1,4 @@
+import { HeroBubbles } from "@/components/HeroBubbles";
 import { useState, useEffect, useRef } from "react";
 import {
   Sparkles, Trophy, TrendingUp, Scissors, Target,
@@ -350,7 +351,8 @@ export function ProjectorScreen() {
       {activeTool === "landing" && (
         <div className="px-5" style={{ marginTop: 20 }}>
           {/* ── Snapshot card ── */}
-          <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, marginBottom: 24 }}>
+          <div style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 22, marginBottom: 24 }}>
+            <HeroBubbles />
             <p style={{ fontFamily: "Inter", fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)", textTransform: "uppercase" }}>This month</p>
             <p style={{ fontFamily: "Inter", fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 16px" }}>Your Snapshot</p>
 
