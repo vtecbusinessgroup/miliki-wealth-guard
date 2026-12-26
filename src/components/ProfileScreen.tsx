@@ -178,31 +178,6 @@ const cardStyle = (theme: any, radius = 18) => ({
 });
 const DIVIDER = "1px solid rgba(168,134,12,0.18)";
 
-function ThemeToggleRow() {
-  const { theme, setMode } = useThemeControls();
-  const isDay = theme.mode === "day";
-  return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: DIVIDER, background: "transparent" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        {isDay ? <Sun size={16} color={theme.gold} /> : <Moon size={16} color={theme.gold} />}
-        <div>
-          <span style={{ fontFamily: "Inter", fontSize: 14, fontWeight: 600, color: theme.textPrimary, display: "block" }}>Appearance</span>
-          <span style={{ fontFamily: "Inter", fontSize: 11, color: theme.textMuted, marginTop: 1, display: "block" }}>{isDay ? "Light theme active" : "Dark theme active"}</span>
-        </div>
-      </div>
-      <div style={{ display: "flex", background: isDay ? "#F1E7CF" : "#1A1A1A", border: isDay ? DIVIDER : "1px solid #2A2A2A", borderRadius: 10, padding: 3, gap: 2 }}>
-        <button onClick={() => setMode("day")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: isDay ? "linear-gradient(135deg, #D4AF37, #A8860C)" : "transparent", cursor: "pointer" }}>
-          <Sun size={12} color={isDay ? "#0A0A0A" : "#777"} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: isDay ? "#0A0A0A" : "#777" }}>Light</span>
-        </button>
-        <button onClick={() => setMode("night")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: !isDay ? "linear-gradient(135deg, #2A2A2A, #1A1A1A)" : "transparent", cursor: "pointer" }}>
-          <Moon size={12} color={!isDay ? "#D4AF37" : theme.textMuted} />
-          <span style={{ fontFamily: "Inter", fontSize: 11, fontWeight: 700, color: !isDay ? "#D4AF37" : theme.textMuted }}>Dark</span>
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function useStreak(transactions: any[]) {
   const [streak, setStreak] = useState(0);
@@ -499,7 +474,6 @@ export function ProfileScreen() {
       <div className="px-5" style={{ marginTop: 24 }}>
         <p style={{ fontFamily: "Inter", fontSize: 10, fontWeight: 700, color: theme.textMuted, letterSpacing: 3, marginBottom: 8 }}>SETTINGS</p>
         <div style={cardStyle(theme)}>
-          <ThemeToggleRow />
           {SETTINGS.map((item, i) => (
             <button
               key={item.label}
