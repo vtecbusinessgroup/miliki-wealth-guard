@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect } from "react";
+import { FaWhatsapp } from "react-icons/fa6";
 import {
   Globe, GraduationCap, Crown, Rocket, Briefcase,
   Users, CheckCircle, ArrowLeft, ExternalLink,
@@ -112,373 +113,113 @@ const COMMUNITIES: Community[] = [
   },
 ];
 
-const PILLARS = [
-  { label: "GROW",     color: "#4ADE80", bg: "rgba(22,163,74,0.15)",  border: "rgba(22,163,74,0.4)",  Icon: TrendingUp },
-  { label: "CONNECT",  color: "#60A5FA", bg: "rgba(30,64,175,0.15)",  border: "rgba(30,64,175,0.4)",  Icon: Globe      },
-  { label: "EMPOWER",  color: GOLD,      bg: "rgba(212,175,55,0.12)", border: "rgba(212,175,55,0.4)", Icon: Lightbulb  },
-  { label: "INNOVATE", color: "#A78BFA", bg: "rgba(139,92,246,0.15)", border: "rgba(139,92,246,0.4)", Icon: Sparkles   },
-];
+export function VTECCommunityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: profile } = useProfile();
+  const { setIsOpen } = useVTECCommunity();
+  const [joined, setJoined] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
 
-// ─── Component ───────────────────────────────────────────────────────────────
-export function VTECCommunityModal({
-  open,
-  onClose,
-}: {
-  open:    boolean;
-  onClose: () => void;
-}) {
-  const { data: profile }               = useProfile();
-  const { setIsOpen }                   = useVTECCommunity();
-  const [joinedSlugs,  setJoinedSlugs]  = useState<Set<string>>(new Set());
-  const [memberCounts, setMemberCounts] = useState<Record<string, number>>({});
-  const [loadingSlug,  setLoadingSlug]  = useState<string | null>(null);
-  const [fetching,     setFetching]     = useState(false);
-
-  // Tell root shell to unmount <SupportChatButton>
   useEffect(() => {
     setIsOpen(open);
     return () => setIsOpen(false);
   }, [open, setIsOpen]);
 
-  // Prevent body scroll + kick off data fetch
   useEffect(() => {
-    if (!open) { document.body.style.overflow = ""; return; }
+    if (!open) return;
     document.body.style.overflow = "hidden";
-    void fetchData();
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("community_members").select("community_slug").eq("miliki_id", user.id);
+      setJoined(new Set((data ?? []).map((r) => r.community_slug)));
+    })();
     return () => { document.body.style.overflow = ""; };
   }, [open]);
 
-  async function fetchData() {
-    setFetching(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { data: rows }     = await supabase
-        .from("community_members")
-        .select("community_slug, miliki_id");
-
-      if (rows) {
-        const counts: Record<string, number> = {};
-        rows.forEach((r) => { counts[r.community_slug] = (counts[r.community_slug] ?? 0) + 1; });
-        setMemberCounts(counts);
-        if (user) {
-          setJoinedSlugs(new Set(
-            rows.filter((r) => r.miliki_id === user.id).map((r) => r.community_slug),
-          ));
-        }
-      }
-    } catch (e) {
-      console.error("[VTEC Community] fetchData:", e);
-    } finally {
-      setFetching(false);
-    }
-  }
-
-  async function handleJoin(c: Community) {
-    setLoadingSlug(c.slug);
+  async function join(c: Community) {
+    setBusy(c.slug);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { notify.warning("Sign in to join the community."); return; }
-
-      await supabase.from("community_members").upsert(
-        {
-          miliki_id:      user.id,
-          user_name:      profile?.full_name ?? "",
-          email:          profile?.email ?? user.email ?? "",
-          community_slug: c.slug,
-        },
-        { onConflict: "miliki_id,community_slug" },
+      const { error } = await supabase.from("community_members").upsert(
+        { miliki_id: user.id, user_name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "", community_slug: c.slug },
+        { onConflict: "miliki_id,community_slug", ignoreDuplicates: true },
       );
-
-      setJoinedSlugs((prev) => new Set([...prev, c.slug]));
-      setMemberCounts((prev) => ({ ...prev, [c.slug]: (prev[c.slug] ?? 0) + 1 }));
-      notify.success(`Welcome to ${c.name}!`);
-      setTimeout(() => window.open(c.whatsapp, "_blank"), 400);
-    } catch (e: any) {
-      notify.warning(e?.message ?? "Could not join. Please try again.");
+      if (error) throw error;
+      setJoined((prev) => new Set([...prev, c.slug]));
+      window.open(c.whatsapp, "_blank");
+    } catch {
+      notify.warning("Could not join. Please try again.");
     } finally {
-      setLoadingSlug(null);
+      setBusy(null);
     }
   }
 
   if (!open) return null;
 
+  const ink = "#1A1400", muted = "#6B5A2E", gold = "#8B6914", edge = "1px solid rgba(168,134,12,0.28)";
+
   return (
-    <>
+    <div style={{ position: "fixed", inset: 0, zIndex: 99999, background: "#EDE0C4", overflowY: "auto", fontFamily: "Inter", animation: "vtec-in .28s ease both" }}>
       <style>{`
-        @keyframes vtec-in {
-          from { opacity: 0; transform: translateY(16px); }
-          to   { opacity: 1; transform: translateY(0);    }
-        }
+        @keyframes vtec-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { div { animation: none !important; } }
       `}</style>
 
-      <div style={{
-        position:  "fixed",
-        inset:     0,
-        zIndex:    99999,
-        background: BG,
-        overflowY: "auto",
-        overflowX: "hidden",
-        WebkitOverflowScrolling: "touch" as any,
-        animation: "vtec-in 0.28s cubic-bezier(0.22,1,0.36,1) both",
-      }}>
-
-        {/* Sticky header */}
-        <div style={{
-          position:   "sticky",
-          top:        0,
-          zIndex:     10,
-          background: `linear-gradient(180deg,${BG} 80%,transparent)`,
-          padding:    "52px 20px 14px",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <button
-              onClick={onClose}
-              style={{
-                width: 40, height: 40, borderRadius: "50%", flexShrink: 0,
-                background: "rgba(30,64,175,0.15)", border: `1px solid ${CARD_BORDER}`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                cursor: "pointer",
-              }}
-            >
-              <ArrowLeft size={18} color={TEXT} />
-            </button>
-            <div>
-              <p style={{ fontFamily: "Inter,sans-serif", fontSize: 18, fontWeight: 800, color: TEXT, lineHeight: 1.1 }}>
-                VTEC <span style={{ color: GREEN }}>Community</span>
-              </p>
-              <p style={{ fontFamily: "Inter,sans-serif", fontSize: 9, color: GOLD, letterSpacing: 2.5, marginTop: 2 }}>
-                BUILDING AFRICA'S DIGITAL ECONOMY
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Body */}
-        <div style={{ padding: "8px 20px 72px" }}>
-
-          {/* Hero */}
-          <div style={{
-            background:   "linear-gradient(145deg,#0D1B3D,#0A1628)",
-            border:       "1px solid rgba(22,163,74,0.28)",
-            borderRadius: 20,
-            padding:      20,
-            marginBottom: 28,
-            position:     "relative",
-            overflow:     "hidden",
-          }}>
-            <div style={{
-              position: "absolute", top: 0, left: 0, right: 0, height: 3,
-              background: `linear-gradient(90deg,${BLUE} 0%,${GREEN} 40%,${GOLD} 70%,#A78BFA 100%)`,
-            }} />
-
-            <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 14, marginTop: 6 }}>
-              <div style={{
-                width: 58, height: 58, borderRadius: 16, flexShrink: 0,
-                background: "rgba(30,64,175,0.12)", border: "1.5px solid rgba(22,163,74,0.35)",
-                display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
-              }}>
-                <img
-                  src="/community/vtec-community-hub.png"
-                  alt="VTEC Community"
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                  onError={(e) => {
-                    const img = e.target as HTMLImageElement;
-                    img.style.display = "none";
-                    const fb = img.nextElementSibling as HTMLElement | null;
-                    if (fb) fb.style.display = "flex";
-                  }}
-                />
-                <div style={{ display: "none", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
-                  <Globe size={28} color={GREEN} />
-                </div>
-              </div>
-              <div>
-                <p style={{ fontFamily: "Inter,sans-serif", fontSize: 22, fontWeight: 900, color: TEXT, lineHeight: 1.1 }}>
-                  VTEC <span style={{ color: GREEN }}>Community</span>
-                </p>
-                <p style={{ fontFamily: "Inter,sans-serif", fontSize: 9, color: GOLD, letterSpacing: 2.5, marginTop: 5 }}>
-                  BUILDING AFRICA'S DIGITAL ECONOMY
-                </p>
-              </div>
-            </div>
-
-            <p style={{ fontFamily: "Inter,sans-serif", fontSize: 13, color: MUTED, lineHeight: 1.75, marginBottom: 18 }}>
-              A connected ecosystem for builders, entrepreneurs, investors, students and innovators across Africa.
-              One network. Five specialized communities. A shared ambition to grow, connect, empower and innovate together.
-            </p>
-
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {PILLARS.map((p) => (
-                <span key={p.label} style={{
-                  fontFamily: "Inter,sans-serif", fontSize: 9, fontWeight: 700,
-                  color: p.color, background: p.bg, border: `1px solid ${p.border}`,
-                  borderRadius: 99, padding: "5px 12px", letterSpacing: 1,
-                }}>
-                  ● {p.label}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Section header */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
-            <p style={{ fontFamily: "Inter,sans-serif", fontSize: 9, color: GOLD, letterSpacing: 3, fontWeight: 700, whiteSpace: "nowrap" }}>
-              OUR ECOSYSTEM
-            </p>
-            <div style={{ flex: 1, height: 1, background: "rgba(212,175,55,0.2)" }} />
-            <p style={{ fontFamily: "Inter,sans-serif", fontSize: 9, color: MUTED, whiteSpace: "nowrap" }}>
-              5 communities
-            </p>
-          </div>
-
-          {/* Cards */}
-          {COMMUNITIES.map((c) => {
-            const isJoined      = joinedSlugs.has(c.slug);
-            const count         = memberCounts[c.slug] ?? 0;
-            const isJoiningThis = loadingSlug === c.slug;
-
-            return (
-              <div key={c.slug} style={{
-                background:   `linear-gradient(145deg,${NAVY},#0A1628)`,
-                borderRadius: 18,
-                overflow:     "hidden",
-                border:       `1px solid ${CARD_BORDER}`,
-                marginBottom: 16,
-              }}>
-                <div style={{ height: 3, background: `linear-gradient(90deg,${c.accent},${c.accent}77)` }} />
-
-                <div style={{ padding: "16px 18px" }}>
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 12 }}>
-                    <div style={{
-                      width: 56, height: 56, borderRadius: 14, flexShrink: 0,
-                      background: `${c.accent}14`, border: `1.5px solid ${c.accent}44`,
-                      display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
-                    }}>
-                      <img
-                        src={c.logoPath} alt={c.name}
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        onError={(e) => {
-                          const img = e.target as HTMLImageElement;
-                          img.style.display = "none";
-                          const fb = img.nextElementSibling as HTMLElement | null;
-                          if (fb) fb.style.display = "flex";
-                        }}
-                      />
-                      <div style={{ display: "none", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
-                        <c.Icon size={24} color={c.accent} />
-                      </div>
-                    </div>
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontFamily: "Inter,sans-serif", fontSize: 14, fontWeight: 800, color: TEXT, marginBottom: 3, lineHeight: 1.2 }}>
-                        {c.name}
-                      </p>
-                      <p style={{ fontFamily: "Inter,sans-serif", fontSize: 10, color: c.accent, fontWeight: 600, marginBottom: 8 }}>
-                        {c.tagline}
-                      </p>
-                      <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                        {c.tags.map((t) => (
-                          <span key={t} style={{
-                            fontFamily: "Inter,sans-serif", fontSize: 9, fontWeight: 600,
-                            color: c.accent, background: `${c.accent}14`,
-                            border: `1px solid ${c.accent}33`,
-                            borderRadius: 99, padding: "3px 8px",
-                          }}>
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <p style={{ fontFamily: "Inter,sans-serif", fontSize: 12.5, color: MUTED, lineHeight: 1.75, marginBottom: 12 }}>
-                    {c.desc}
-                  </p>
-
-                  <div style={{
-                    background: `${c.accent}08`, border: `1px solid ${c.accent}22`,
-                    borderLeft: `3px solid ${c.accent}`, borderRadius: 10,
-                    padding: "9px 13px", marginBottom: 14,
-                  }}>
-                    <p style={{ fontFamily: "Inter,sans-serif", fontSize: 10, color: c.accent, fontWeight: 700, letterSpacing: 0.5 }}>
-                      {c.mission}
-                    </p>
-                  </div>
-
-                  <div style={{ height: 1, background: CARD_BORDER, marginBottom: 14 }} />
-
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <Users size={13} color={MUTED} />
-                      <span style={{ fontFamily: "Inter,sans-serif", fontSize: 11, color: MUTED }}>
-                        {fetching ? "—" : `${count.toLocaleString()} member${count !== 1 ? "s" : ""}`}
-                      </span>
-                    </div>
-
-                    {isJoined ? (
-                      <div style={{
-                        display: "flex", alignItems: "center", gap: 6,
-                        fontFamily: "Inter,sans-serif", fontSize: 11, fontWeight: 700,
-                        color: GREEN, background: "rgba(22,163,74,0.12)",
-                        border: "1px solid rgba(22,163,74,0.3)",
-                        borderRadius: 9, padding: "8px 14px",
-                      }}>
-                        <CheckCircle size={13} color={GREEN} />
-                        Joined
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => handleJoin(c)}
-                        disabled={isJoiningThis}
-                        style={{
-                          display: "flex", alignItems: "center", gap: 7,
-                          fontFamily: "Inter,sans-serif", fontSize: 11, fontWeight: 700,
-                          color: c.accentText, background: c.accent,
-                          border: "none", borderRadius: 9, padding: "8px 16px",
-                          cursor: isJoiningThis ? "wait" : "pointer",
-                          opacity: isJoiningThis ? 0.7 : 1,
-                          transition: "opacity 0.15s",
-                        }}
-                      >
-                        <ExternalLink size={12} color={c.accentText} />
-                        {isJoiningThis ? "Joining…" : "Join on WhatsApp"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Footer */}
-          <div style={{
-            background: "rgba(30,64,175,0.07)", border: `1px solid ${CARD_BORDER}`,
-            borderRadius: 16, padding: "18px 20px", marginTop: 4,
-            display: "flex", gap: 14, alignItems: "flex-start",
-          }}>
-            <div style={{
-              width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-              background: "rgba(30,64,175,0.15)", border: `1px solid ${CARD_BORDER}`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }}>
-              <Globe size={17} color={GREEN} />
-            </div>
-            <div>
-              <p style={{ fontFamily: "Inter,sans-serif", fontSize: 12, color: TEXT, fontWeight: 700, marginBottom: 5 }}>
-                Building Africa's Digital Economy Together
-              </p>
-              <p style={{ fontFamily: "Inter,sans-serif", fontSize: 11, color: MUTED, lineHeight: 1.65 }}>
-                VTEC Community is an initiative of VTEC Business Group — a connected ecosystem supporting the builders,
-                entrepreneurs, investors and innovators shaping Africa's next chapter.
-              </p>
-              <p style={{ fontFamily: "Inter,sans-serif", fontSize: 10, color: GOLD, marginTop: 10, fontWeight: 600 }}>
-                vtecgroup.co.ke
-              </p>
-            </div>
-          </div>
-
-        </div>
+      <div className="flex items-center" style={{ position: "sticky", top: 0, zIndex: 10, background: "#EDE0C4", gap: 12, padding: "calc(env(safe-area-inset-top, 0px) + 40px) 20px 12px" }}>
+        <button onClick={onClose} aria-label="Back" style={{ width: 38, height: 38, borderRadius: "50%", background: "#FBF6E9", border: edge, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          <ArrowLeft size={17} color={gold} />
+        </button>
+        <p style={{ fontSize: 17, fontWeight: 700, color: ink }}>VTEC Community</p>
       </div>
-    </>
+
+      <div style={{ padding: "0 20px 40px" }}>
+        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 18, marginBottom: 20 }}>
+          <p style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)" }}>FIVE COMMUNITIES</p>
+          <p style={{ fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 6px" }}>Building Africa's Digital Economy</p>
+          <p style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.8)", lineHeight: 1.6 }}>
+            Grow, connect and build with entrepreneurs, investors, students and innovators.
+          </p>
+        </div>
+
+        {COMMUNITIES.map((c) => {
+          const isOpen = expanded === c.slug;
+          const isMember = joined.has(c.slug);
+          return (
+            <div key={c.slug} style={{ background: "#FBF6E9", border: edge, borderRadius: 20, padding: 14, marginBottom: 12 }}>
+              <div className="flex items-center" style={{ gap: 12 }}>
+                <img src={c.logoPath} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "contain", background: "#FFFFFF", border: edge, flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ fontSize: 14, fontWeight: 700, color: ink }}>{c.name}</p>
+                  <p style={{ fontSize: 11, fontWeight: 600, color: muted, marginTop: 2 }}>{c.tags.slice(0, 3).join(", ")}</p>
+                </div>
+              </div>
+
+              {isOpen && (
+                <div style={{ marginTop: 12, fontSize: 12, lineHeight: 1.65, color: muted, fontWeight: 500 }}>
+                  <p>{c.desc}</p>
+                  <p style={{ marginTop: 8, fontWeight: 700, color: ink }}>{c.mission}</p>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between" style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid rgba(168,134,12,0.18)", gap: 8 }}>
+                <button onClick={() => setExpanded(isOpen ? null : c.slug)} aria-expanded={isOpen} style={{ background: "none", border: "none", fontSize: 12, fontWeight: 700, color: gold, cursor: "pointer", padding: "8px 0" }}>
+                  {isOpen ? "Show less" : "About"}
+                </button>
+                <button onClick={() => join(c)} disabled={busy === c.slug} style={{ display: "flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "8px 16px", fontSize: 12, fontWeight: 700, cursor: "pointer", border: isMember ? edge : "none", background: isMember ? "transparent" : "linear-gradient(135deg, #D4AF37, #A8860C)", color: ink }}>
+                  <FaWhatsapp size={15} color={isMember ? "#128C4B" : ink} />
+                  {busy === c.slug ? "Joining" : isMember ? "Open group" : "Join"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+
+        <p style={{ fontSize: 11, fontWeight: 500, color: muted, textAlign: "center", lineHeight: 1.6, marginTop: 8 }}>
+          An initiative of VTEC Business Group. Admins will never ask for your PIN or M-Pesa code.
+        </p>
+      </div>
+    </div>
   );
 }
