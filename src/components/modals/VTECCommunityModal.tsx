@@ -1,3 +1,4 @@
+import { HeroBubbles } from "@/components/HeroBubbles";
 /**
  * VTECCommunityModal.tsx  — v2
  * Full-screen VTEC Community page.
@@ -175,7 +176,8 @@ export function VTECCommunityModal({ open, onClose }: { open: boolean; onClose: 
       </div>
 
       <div style={{ padding: "0 20px 40px" }}>
-        <div style={{ background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 18, marginBottom: 20 }}>
+        <div style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "linear-gradient(145deg, #1C1A00, #1A1200, #0D0C00)", border: "1px solid rgba(212,175,55,0.35)", borderRadius: 22, padding: 18, marginBottom: 20 }}>
+          <HeroBubbles />
           <p style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, color: "rgba(212,175,55,0.75)" }}>FIVE COMMUNITIES</p>
           <p style={{ fontSize: 17, fontWeight: 700, color: "#D4AF37", margin: "4px 0 6px" }}>Building Africa's Digital Economy</p>
           <p style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.8)", lineHeight: 1.6 }}>
