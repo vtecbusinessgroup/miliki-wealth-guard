@@ -1,3 +1,4 @@
+import { HeroBubbles } from "@/components/HeroBubbles";
 import { SocialChannels } from "@/components/SocialChannels";
 import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -329,14 +330,14 @@ export function ProfileScreen() {
       `}</style>
 
       <div className="px-5" style={{ marginTop: 14 }}>
-        <div style={{
-          position: "relative", overflow: "hidden",
+        <div style={{ position: "relative", overflow: "hidden", isolation: "isolate",
           background: "linear-gradient(160deg, #1C1900 0%, #111108 45%, #0A0A0A 100%)",
           border: "1px solid rgba(212,175,55,0.35)",
           borderRadius: 22,
           boxShadow: "0 6px 32px rgba(212,175,55,0.10), 0 2px 8px rgba(0,0,0,0.6)",
           animation: "fade-up 0.5s ease both",
         }}>
+          <HeroBubbles />
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 0 }}>
             <div style={{
               position: "absolute", top: 0, bottom: 0, width: "30%",
